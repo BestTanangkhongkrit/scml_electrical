@@ -1,0 +1,4132 @@
+[
+  {
+    "equipment": "372d586b-7709-4bdb-9d06-1167afd9e7c5",
+    "equipmentAssetId": "PD-001",
+    "equipmentName": "ตู้ควบคุมระบบไฟฟ้าประจำพื้นที่ (Electrical Panel MDB) (PD)",
+    "equipmentCategory": "แผงควบคุมกระแสไฟฟ้า",
+    "department": "PD",
+    "responsibleArea": "สายการผลิตและบรรจุกาแฟ (Production Line A-C) - จุดติดตั้งที่ 1",
+    "inspector": "e075bbe3-a630-4c43-8a8b-d94a82bffbe9",
+    "inspectorName": "นายวิชัย สุวรรณ (ตัวแทน PD)",
+    "inspectionMonth": "2026-11",
+    "checklist": [
+      {
+        "item": "1. สภาพตู้ภายนอกดี ไม่บุบ เป็นสนิม หรือฉีกขาด มีกุญแจล็อคประตู ไม่ติดตั้งในที่มีน้ำขัง หรือฝนสาด มีไฟแสดงสถานะ",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "2. การต่อสายไฟภายในเป็นระเบียบไม่ยุ่งเหยิง",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "3. มีป้ายบอกชื่อสายไฟฟ้า (Cable tag)",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "4. มีสายดิน หรือต่อผ่าน safety box (breaker) ต้องติดตั้งระบบ ELCB (ระบบป้องกันกระแสไฟรั่ว)",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "5. ติดคำแนะนำวิธีการใช้งาน ชื่อ รูปภาพ และเบอร์โทรศัพท์ของผู้ดูแล",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "6. สายไฟต้องเป็นไปตามมาตรฐาน ต่อ/ยึดสายมั่นคง สายไม่ฉีกขาด",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "7. มีการตรวจสอบ Breaker (test trip ELCB)",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "8. ติดสัญลักษณ์ความปลอดภัย (Safety sign)",
+        "status": "pass",
+        "note": ""
+      }
+    ],
+    "overallResult": "pass",
+    "photosBefore": [],
+    "photosAfter": [
+      "/uploads/sample_inspection_proof.png"
+    ],
+    "hasDefect": false,
+    "defectDescription": "",
+    "repairStatus": "none",
+    "notes": "สภาพดีเยี่ยมพร้อมใช้งานตามมาตรฐานความปลอดภัย SCML",
+    "submittedAt": "2026-11-24T09:18:34.956Z",
+    "_id": "3a61a7b2-e5f4-4e43-b003-6123842b7755",
+    "id": "3a61a7b2-e5f4-4e43-b003-6123842b7755",
+    "createdAt": "2026-11-24T09:18:34.956Z",
+    "updatedAt": "2026-11-24T09:18:34.956Z",
+    "stickerEligible": true,
+    "stickerIssued": false,
+    "stickerAffixed": false
+  },
+  {
+    "equipment": "225646d9-1379-4226-ad1a-719aaf201278",
+    "equipmentAssetId": "PD-002",
+    "equipmentName": "รอกโซ่ไฟฟ้ายกของ (Electric Chain Hoist) (PD)",
+    "equipmentCategory": "เครนและรอก",
+    "department": "PD",
+    "responsibleArea": "สายการผลิตและบรรจุกาแฟ (Production Line A-C) - จุดติดตั้งที่ 2",
+    "inspector": "e075bbe3-a630-4c43-8a8b-d94a82bffbe9",
+    "inspectorName": "นายวิชัย สุวรรณ (ตัวแทน PD)",
+    "inspectionMonth": "2026-11",
+    "checklist": [
+      {
+        "item": "1. น็อตยึดโครงสร้างอยู่ในสภาพดี ไม่ชำรุด",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "2. จานโซ่มีสภาพดี ไม่แตกร้าว",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "3. ประกับ และสลักล็อคคอตะขอไม่แตกร้าว",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "4. ตะขอไม่มีร่องรอยแตกร้าว หรือบิดงอเสียรูปทรง",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "5. โซ่ไม่บิดเบี้ยว หักงอ ไม่เป็นสนิม หรือผุกร่อน",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "6. เมื่อใช้มือดึงโซ่กลับไป-มา ต้องไม่มีการติดขัด",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "7. คาน โครงสร้าง มั่นคงแข็งแรง",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "8. มีเลขบอกพิกัดการใช้งานของรอกชัดเจน",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "9. สวิทช์ควบคุมการยกใช้งานได้ดี",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "10. การเคลื่อนตัวของเครนเป็นปกติ",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "11. สัญญาณเตือนขณะเคลื่อนที่ทำงานเป็นปกติ",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "12. ปุ่มหยุดฉุกเฉิน (Emergency Stop) ทำงานปกติ",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "13. ระบบหยุดอัตโนมัติของเครนทำงานเป็นปกติ",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "14. พื้นที่ทำงานสะอาดเรียบร้อย ไม่มีสิ่งกีดขวางการทำงาน",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "15. ไม่มีบุคคลที่ไม่เกี่ยวข้องในบริเวณจุดปฏิบัติงาน และมีป้ายเตือน",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "16. ผู้ปฏิบัติงานสวมอุปกรณ์ PPE อย่างเหมาะสมกับงาน",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "17. น้ำหนักสิ่งของที่จะทำการยกไม่เกินพิกัดรอก",
+        "status": "pass",
+        "note": ""
+      }
+    ],
+    "overallResult": "pass",
+    "photosBefore": [],
+    "photosAfter": [
+      "/uploads/sample_inspection_proof.png"
+    ],
+    "hasDefect": false,
+    "defectDescription": "",
+    "repairStatus": "none",
+    "notes": "สภาพดีเยี่ยมพร้อมใช้งานตามมาตรฐานความปลอดภัย SCML",
+    "submittedAt": "2026-11-24T05:18:34.959Z",
+    "_id": "ea53c2f8-eeb7-49c3-8402-a85b9d59e2f6",
+    "id": "ea53c2f8-eeb7-49c3-8402-a85b9d59e2f6",
+    "createdAt": "2026-11-24T09:18:34.959Z",
+    "updatedAt": "2026-11-24T09:18:34.959Z",
+    "stickerEligible": true,
+    "stickerIssued": false,
+    "stickerAffixed": false
+  },
+  {
+    "equipment": "34fc6941-d316-404c-8675-24d83ae30052",
+    "equipmentAssetId": "PD-003",
+    "equipmentName": "เครื่องเชื่อมไฟฟ้าอินเวอร์เตอร์ (Inverter Welder) (PD)",
+    "equipmentCategory": "เครื่องเชื่อมไฟฟ้า",
+    "department": "PD",
+    "responsibleArea": "สายการผลิตและบรรจุกาแฟ (Production Line A-C) - จุดติดตั้งที่ 3",
+    "inspector": "e075bbe3-a630-4c43-8a8b-d94a82bffbe9",
+    "inspectorName": "นายวิชัย สุวรรณ (ตัวแทน PD)",
+    "inspectionMonth": "2026-11",
+    "checklist": [
+      {
+        "item": "1. ตู้โหลดจ่ายไฟฟ้า (ตัวตู้แข็งแรง, ป้องกันน้ำได้, มีเบรคเกอร์ควบคุม)",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "2. ระบบสายดิน (มีสายดินที่ตู้โหลดไฟฟ้า และที่ตัวตู้เชื่อม)",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "3. สายไฟฟ้า (สภาพของฉนวน และบริเวณจุดต่อ)",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "4. ขั้วต่อไฟฟ้า (ขั้ว เอาท์-พุต ตู้เชื่อมขันสกรูแน่น พันเทปสายไฟ)",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "5. เบรคเกอร์ประจำเครื่อง (มีเบรคเกอร์เป็นสวิทซ์ปิด-เปิด)",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "6. หัวจับลวดเชื่อม (หัวจับแน่น แข็งแรง ไม่มีกระแสไฟฟ้ารั่ว)",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "7. ถุงมือ และหน้ากาก (มีถุงมือหนัง หน้ากากป้องกันประกายไฟ)",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "8. อุปกรณ์ดับเพลิง (มีถังดับเพลิงมือถือติดตั้งในบริเวณทำงาน)",
+        "status": "pass",
+        "note": ""
+      }
+    ],
+    "overallResult": "pass",
+    "photosBefore": [],
+    "photosAfter": [
+      "/uploads/sample_inspection_proof.png"
+    ],
+    "hasDefect": false,
+    "defectDescription": "",
+    "repairStatus": "none",
+    "notes": "สภาพดีเยี่ยมพร้อมใช้งานตามมาตรฐานความปลอดภัย SCML",
+    "submittedAt": "2026-11-24T01:18:34.961Z",
+    "_id": "06577564-e5bc-48ba-9a77-0078f0b55f96",
+    "id": "06577564-e5bc-48ba-9a77-0078f0b55f96",
+    "createdAt": "2026-11-24T09:18:34.961Z",
+    "updatedAt": "2026-11-24T09:18:34.961Z",
+    "stickerEligible": true,
+    "stickerIssued": false,
+    "stickerAffixed": false
+  },
+  {
+    "equipment": "f072e458-ed11-4b3e-a9e4-f220dd8b789c",
+    "equipmentAssetId": "PD-009",
+    "equipmentName": "เครื่องดูดฝุ่นอุตสาหกรรมแห้ง-เปียก (Vacuum Cleaner) (PD)",
+    "equipmentCategory": "เครื่องดูดฝุ่น",
+    "department": "PD",
+    "responsibleArea": "สายการผลิตและบรรจุกาแฟ (Production Line A-C) - จุดติดตั้งที่ 9",
+    "inspector": "e075bbe3-a630-4c43-8a8b-d94a82bffbe9",
+    "inspectorName": "นายวิชัย สุวรรณ (ตัวแทน PD)",
+    "inspectionMonth": "2026-11",
+    "checklist": [
+      {
+        "item": "1. ตู้โหลดจ่ายไฟ (แข็งแรง ป้องกันน้ำได้ มีเบรคเกอร์ควบคุม)",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "2. โครงสร้างภายนอก (แข็งแรง น็อต สกรูขันแน่นทุกตัว)",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "3. ระบบสายกราวน์ (มีการต่อสายกราวน์ที่ตู้และที่เต้ารับ)",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "4. สวิชต์ปิด - เปิด (ใช้งานได้ดี ไม่ติดขัด)",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "5. สภาพท่อยาง (ต้องไม่แตก หรือมีรอยรั่ว)",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "6. สภาพสายไฟ (เต้าเสียบ ฉนวนต้องไม่ชำรุด เสียงเครื่องไม่ดังผิดปกติ)",
+        "status": "pass",
+        "note": ""
+      }
+    ],
+    "overallResult": "pass",
+    "photosBefore": [],
+    "photosAfter": [
+      "/uploads/sample_inspection_proof.png"
+    ],
+    "hasDefect": false,
+    "defectDescription": "",
+    "repairStatus": "none",
+    "notes": "สภาพดีเยี่ยมพร้อมใช้งานตามมาตรฐานความปลอดภัย SCML",
+    "submittedAt": "2026-11-23T01:18:34.964Z",
+    "_id": "d2964092-a1dd-42fd-a809-33fc2ded7a18",
+    "id": "d2964092-a1dd-42fd-a809-33fc2ded7a18",
+    "createdAt": "2026-11-24T09:18:34.965Z",
+    "updatedAt": "2026-11-24T09:18:34.965Z",
+    "stickerEligible": true,
+    "stickerIssued": false,
+    "stickerAffixed": false
+  },
+  {
+    "equipment": "10eac6db-1be1-47e0-a0ff-25be73532c57",
+    "equipmentAssetId": "PD-013",
+    "equipmentName": "ปั๊มลมลูกสูบอัดอากาศ (Piston Air Compressor) (PD)",
+    "equipmentCategory": "ปั๊มลม",
+    "department": "PD",
+    "responsibleArea": "สายการผลิตและบรรจุกาแฟ (Production Line A-C) - จุดติดตั้งที่ 13",
+    "inspector": "e075bbe3-a630-4c43-8a8b-d94a82bffbe9",
+    "inspectorName": "นายวิชัย สุวรรณ (ตัวแทน PD)",
+    "inspectionMonth": "2026-11",
+    "checklist": [
+      {
+        "item": "1. สภาพโครงสร้างภายนอกแข็งแรง ใช้งานได้ดี",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "2. ฝาครอบเครื่องยนต์ และสายพานไม่ชำรุด",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "3. สายไฟ และปลั๊กไม่ชำรุด ฉีกขาด",
+        "status": "fail",
+        "note": "สายไฟมีรอยปริแตกใกล้หัวปลั๊ก ต้องซ่อมแซม"
+      },
+      {
+        "item": "4. เกจวัดค่าความดันมีสภาพดี ไม่ชำรุด อ่านค่าได้ชัดเจน",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "5. สายลมมีสภาพดี ไม่แตกลายงา ไม่มีลมรั่ว",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "6. มีอุปกรณ์ป้องกันแรงดันลมเกิน (Safety Relief Valve) และใช้งานได้ดี",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "7. ล้อปั๊มลมสามารถใช้งานได้ดี มั่นคง",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "8. น้ำมันเครื่อง/สารหล่อลื่นมีปริมาณเพียงพอและไม่มีรอยรั่วซึม",
+        "status": "pass",
+        "note": ""
+      }
+    ],
+    "overallResult": "fail",
+    "photosBefore": [],
+    "photosAfter": [
+      "/uploads/sample_inspection_proof.png"
+    ],
+    "hasDefect": true,
+    "defectDescription": "สายไฟชำรุดมีรอยแยกของฉนวนภายนอก",
+    "repairStatus": "pending",
+    "notes": "แจ้งฝ่ายซ่อมบำรุงเข้าพันเทปและเปลี่ยนปลั๊กใหม่",
+    "submittedAt": "2026-11-22T09:18:34.967Z",
+    "_id": "cbc12be0-7fd1-42bf-80fd-26f77de1ee9f",
+    "id": "cbc12be0-7fd1-42bf-80fd-26f77de1ee9f",
+    "createdAt": "2026-11-24T09:18:34.967Z",
+    "updatedAt": "2026-11-24T09:18:34.967Z",
+    "stickerEligible": false,
+    "stickerIssued": false,
+    "stickerAffixed": false
+  },
+  {
+    "equipment": "a9fe65aa-fee1-4bd0-a134-a0b06cc54704",
+    "equipmentAssetId": "PD-018",
+    "equipmentName": "พัดลมอุตสาหกรรมระบายอากาศ 3 ขา (Industrial Fan) (PD)",
+    "equipmentCategory": "พัดลมอุตสาหกรรม",
+    "department": "PD",
+    "responsibleArea": "สายการผลิตและบรรจุกาแฟ (Production Line A-C) - จุดติดตั้งที่ 18",
+    "inspector": "e075bbe3-a630-4c43-8a8b-d94a82bffbe9",
+    "inspectorName": "นายวิชัย สุวรรณ (ตัวแทน PD)",
+    "inspectionMonth": "2026-11",
+    "checklist": [
+      {
+        "item": "1. เต้าเสียบอยู่ในสภาพดี ไม่แตกร้าว",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "2. เต้าเสียบเป็นแบบมีสายดิน (ปลั๊ก 3 ขา)",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "3. สายไฟไม่มีรอยไหม้ และ/หรือไม่มีรอยแยกของเปลือกหุ้มสายไฟด้านนอก",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "4. มีการจัดเก็บสายไฟของอุปกรณ์เรียบร้อย ไม่กีดขวางทางเดิน",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "5. ใบพัดพัดลมต้องอยู่ในสภาพสมบูรณ์ ไม่คดงอหรือแตกร้าว",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "6. มีฝาครอบใบพัด ติดตั้งแข็งแรง และอยู่ในสภาพสมบูรณ์",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "7. เสียงมอเตอร์ทำงานปรกติ",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "8. สวิทซ์ปิด-เปิด ทำงานได้เป็นปรกติ",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "9. พื้นที่ที่ใช้วางอุปกรณ์ไม่ลาดเอียงหรือชำรุด",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "10. พื้นอาคารบริเวณจุดที่ใช้วางอุปกรณ์ไม่มีน้ำหรือของเหลวที่อาจทำให้ลื่น",
+        "status": "pass",
+        "note": ""
+      }
+    ],
+    "overallResult": "pass",
+    "photosBefore": [],
+    "photosAfter": [
+      "/uploads/sample_inspection_proof.png"
+    ],
+    "hasDefect": false,
+    "defectDescription": "",
+    "repairStatus": "none",
+    "notes": "สภาพดีเยี่ยมพร้อมใช้งานตามมาตรฐานความปลอดภัย SCML",
+    "submittedAt": "2026-11-21T13:18:34.969Z",
+    "_id": "4b668bb3-ca05-4227-8b2d-7c3cede34c0f",
+    "id": "4b668bb3-ca05-4227-8b2d-7c3cede34c0f",
+    "createdAt": "2026-11-24T09:18:34.970Z",
+    "updatedAt": "2026-11-24T09:18:34.970Z",
+    "stickerEligible": true,
+    "stickerIssued": false,
+    "stickerAffixed": false
+  },
+  {
+    "equipment": "92ef4bef-c15f-4522-9289-a520b58efa35",
+    "equipmentAssetId": "PD-021",
+    "equipmentName": "เครื่องชั่งน้ำหนักดิจิทัลความเที่ยงตรงสูง (Weighting Machine) (PD)",
+    "equipmentCategory": "เครื่องชั่ง",
+    "department": "PD",
+    "responsibleArea": "สายการผลิตและบรรจุกาแฟ (Production Line A-C) - จุดติดตั้งที่ 21",
+    "inspector": "e075bbe3-a630-4c43-8a8b-d94a82bffbe9",
+    "inspectorName": "นายวิชัย สุวรรณ (ตัวแทน PD)",
+    "inspectionMonth": "2026-11",
+    "checklist": [
+      {
+        "item": "1. เต้าเสียบอยู่ในสภาพดี ไม่แตกร้าว",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "2. เต้าเสียบเป็นแบบมีสายดิน (ปลั๊ก 3 ขา)",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "3. สายไฟไม่มีรอยไหม้ และ/หรือไม่มีรอยแยกของเปลือกหุ้มสายไฟด้านนอก",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "4. มีการจัดเก็บสายไฟของอุปกรณ์เรียบร้อย ไม่กีดขวางทางเดิน",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "5. ปุ่มกด จอแสดงผล หรือฝาครอบของเครื่องอยู่ในสภาพดี ไม่ชำรุด อ่านค่านิ่ง",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "6. พื้นที่ที่ใช้วางอุปกรณ์ได้ระนาบ ไม่ลาดเอียงหรือชำรุด",
+        "status": "pass",
+        "note": ""
+      }
+    ],
+    "overallResult": "pass",
+    "photosBefore": [],
+    "photosAfter": [
+      "/uploads/sample_inspection_proof.png"
+    ],
+    "hasDefect": false,
+    "defectDescription": "",
+    "repairStatus": "none",
+    "notes": "สภาพดีเยี่ยมพร้อมใช้งานตามมาตรฐานความปลอดภัย SCML",
+    "submittedAt": "2026-11-21T01:18:34.972Z",
+    "_id": "44eb9099-5847-4333-852a-746189b401ba",
+    "id": "44eb9099-5847-4333-852a-746189b401ba",
+    "createdAt": "2026-11-24T09:18:34.973Z",
+    "updatedAt": "2026-11-24T09:18:34.973Z",
+    "stickerEligible": true,
+    "stickerIssued": false,
+    "stickerAffixed": false
+  },
+  {
+    "equipment": "ca36d6f4-5698-4a59-8ad9-ab427934b9ef",
+    "equipmentAssetId": "PD-024",
+    "equipmentName": "ตู้กดน้ำดื่มสวัสดิการ ร้อน-เย็น (Water Dispenser) (PD)",
+    "equipmentCategory": "ตู้กดน้ำดื่ม",
+    "department": "PD",
+    "responsibleArea": "สายการผลิตและบรรจุกาแฟ (Production Line A-C) - จุดติดตั้งที่ 24",
+    "inspector": "e075bbe3-a630-4c43-8a8b-d94a82bffbe9",
+    "inspectorName": "นายวิชัย สุวรรณ (ตัวแทน PD)",
+    "inspectionMonth": "2026-11",
+    "checklist": [
+      {
+        "item": "1. เต้าเสียบอยู่ในสภาพดี ไม่แตกร้าว",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "2. เต้าเสียบเป็นแบบมีสายดิน (ปลั๊ก 3 ขา) และต่อสายดินลงดิน",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "3. สายไฟไม่มีรอยไหม้ และ/หรือไม่มีรอยแยกของเปลือกหุ้มสายไฟด้านนอก",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "4. มีการจัดเก็บสายไฟของอุปกรณ์เรียบร้อย ไม่กีดขวางทางเดิน",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "5. ปุ่มกด/ก้าน สำหรับกดน้ำ ทำงานได้เป็นปรกติ ไม่ค้าง",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "6. พื้นที่ที่ใช้วางอุปกรณ์ไม่ลาดเอียงหรือชำรุด",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "7. พื้นอาคารบริเวณจุดที่ใช้วางอุปกรณ์ไม่มีน้ำหรือของเหลวที่อาจทำให้ลื่น ถาดน้ำทิ้งไม่ล้น",
+        "status": "pass",
+        "note": ""
+      }
+    ],
+    "overallResult": "pass",
+    "photosBefore": [],
+    "photosAfter": [
+      "/uploads/sample_inspection_proof.png"
+    ],
+    "hasDefect": false,
+    "defectDescription": "",
+    "repairStatus": "none",
+    "notes": "สภาพดีเยี่ยมพร้อมใช้งานตามมาตรฐานความปลอดภัย SCML",
+    "submittedAt": "2026-11-20T13:18:34.976Z",
+    "_id": "98cfded6-1210-4107-98d2-b282751039c8",
+    "id": "98cfded6-1210-4107-98d2-b282751039c8",
+    "createdAt": "2026-11-24T09:18:34.977Z",
+    "updatedAt": "2026-11-24T09:18:34.977Z",
+    "stickerEligible": true,
+    "stickerIssued": false,
+    "stickerAffixed": false
+  },
+  {
+    "equipment": "b2207461-2209-43b0-b27a-a999671cbad7",
+    "equipmentAssetId": "HR-001",
+    "equipmentName": "ตู้ควบคุมระบบไฟฟ้าประจำพื้นที่ (Electrical Panel MDB) (HR)",
+    "equipmentCategory": "แผงควบคุมกระแสไฟฟ้า",
+    "department": "HR",
+    "responsibleArea": "อาคารสำนักงานและสวัสดิการ (Office & Facility) - จุดติดตั้งที่ 1",
+    "inspector": "8771518f-7fa0-453c-a848-73c4e82d15f2",
+    "inspectorName": "นางสาวสุดา ใจดี (ตัวแทน HR)",
+    "inspectionMonth": "2026-11",
+    "checklist": [
+      {
+        "item": "1. สภาพตู้ภายนอกดี ไม่บุบ เป็นสนิม หรือฉีกขาด มีกุญแจล็อคประตู ไม่ติดตั้งในที่มีน้ำขัง หรือฝนสาด มีไฟแสดงสถานะ",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "2. การต่อสายไฟภายในเป็นระเบียบไม่ยุ่งเหยิง",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "3. มีป้ายบอกชื่อสายไฟฟ้า (Cable tag)",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "4. มีสายดิน หรือต่อผ่าน safety box (breaker) ต้องติดตั้งระบบ ELCB (ระบบป้องกันกระแสไฟรั่ว)",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "5. ติดคำแนะนำวิธีการใช้งาน ชื่อ รูปภาพ และเบอร์โทรศัพท์ของผู้ดูแล",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "6. สายไฟต้องเป็นไปตามมาตรฐาน ต่อ/ยึดสายมั่นคง สายไม่ฉีกขาด",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "7. มีการตรวจสอบ Breaker (test trip ELCB)",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "8. ติดสัญลักษณ์ความปลอดภัย (Safety sign)",
+        "status": "pass",
+        "note": ""
+      }
+    ],
+    "overallResult": "pass",
+    "photosBefore": [],
+    "photosAfter": [
+      "/uploads/sample_inspection_proof.png"
+    ],
+    "hasDefect": false,
+    "defectDescription": "",
+    "repairStatus": "none",
+    "notes": "สภาพดีเยี่ยมพร้อมใช้งานตามมาตรฐานความปลอดภัย SCML",
+    "submittedAt": "2026-11-24T09:18:34.979Z",
+    "_id": "803d95de-0671-45ba-b11a-27657c21e52f",
+    "id": "803d95de-0671-45ba-b11a-27657c21e52f",
+    "createdAt": "2026-11-24T09:18:34.979Z",
+    "updatedAt": "2026-11-24T09:18:34.979Z",
+    "stickerEligible": true,
+    "stickerIssued": false,
+    "stickerAffixed": false
+  },
+  {
+    "equipment": "901c0774-afa4-46ae-98b1-85aae9472ca7",
+    "equipmentAssetId": "HR-002",
+    "equipmentName": "รอกโซ่ไฟฟ้ายกของ (Electric Chain Hoist) (HR)",
+    "equipmentCategory": "เครนและรอก",
+    "department": "HR",
+    "responsibleArea": "อาคารสำนักงานและสวัสดิการ (Office & Facility) - จุดติดตั้งที่ 2",
+    "inspector": "8771518f-7fa0-453c-a848-73c4e82d15f2",
+    "inspectorName": "นางสาวสุดา ใจดี (ตัวแทน HR)",
+    "inspectionMonth": "2026-11",
+    "checklist": [
+      {
+        "item": "1. น็อตยึดโครงสร้างอยู่ในสภาพดี ไม่ชำรุด",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "2. จานโซ่มีสภาพดี ไม่แตกร้าว",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "3. ประกับ และสลักล็อคคอตะขอไม่แตกร้าว",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "4. ตะขอไม่มีร่องรอยแตกร้าว หรือบิดงอเสียรูปทรง",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "5. โซ่ไม่บิดเบี้ยว หักงอ ไม่เป็นสนิม หรือผุกร่อน",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "6. เมื่อใช้มือดึงโซ่กลับไป-มา ต้องไม่มีการติดขัด",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "7. คาน โครงสร้าง มั่นคงแข็งแรง",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "8. มีเลขบอกพิกัดการใช้งานของรอกชัดเจน",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "9. สวิทช์ควบคุมการยกใช้งานได้ดี",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "10. การเคลื่อนตัวของเครนเป็นปกติ",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "11. สัญญาณเตือนขณะเคลื่อนที่ทำงานเป็นปกติ",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "12. ปุ่มหยุดฉุกเฉิน (Emergency Stop) ทำงานปกติ",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "13. ระบบหยุดอัตโนมัติของเครนทำงานเป็นปกติ",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "14. พื้นที่ทำงานสะอาดเรียบร้อย ไม่มีสิ่งกีดขวางการทำงาน",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "15. ไม่มีบุคคลที่ไม่เกี่ยวข้องในบริเวณจุดปฏิบัติงาน และมีป้ายเตือน",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "16. ผู้ปฏิบัติงานสวมอุปกรณ์ PPE อย่างเหมาะสมกับงาน",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "17. น้ำหนักสิ่งของที่จะทำการยกไม่เกินพิกัดรอก",
+        "status": "pass",
+        "note": ""
+      }
+    ],
+    "overallResult": "pass",
+    "photosBefore": [],
+    "photosAfter": [
+      "/uploads/sample_inspection_proof.png"
+    ],
+    "hasDefect": false,
+    "defectDescription": "",
+    "repairStatus": "none",
+    "notes": "สภาพดีเยี่ยมพร้อมใช้งานตามมาตรฐานความปลอดภัย SCML",
+    "submittedAt": "2026-11-24T05:18:34.982Z",
+    "_id": "b25567d8-41bc-4cd0-8fb7-a997cf287eb1",
+    "id": "b25567d8-41bc-4cd0-8fb7-a997cf287eb1",
+    "createdAt": "2026-11-24T09:18:34.983Z",
+    "updatedAt": "2026-11-24T09:18:34.983Z",
+    "stickerEligible": true,
+    "stickerIssued": false,
+    "stickerAffixed": false
+  },
+  {
+    "equipment": "a580d330-9c26-4945-98e6-5fe0ca1807b1",
+    "equipmentAssetId": "HR-003",
+    "equipmentName": "เครื่องเชื่อมไฟฟ้าอินเวอร์เตอร์ (Inverter Welder) (HR)",
+    "equipmentCategory": "เครื่องเชื่อมไฟฟ้า",
+    "department": "HR",
+    "responsibleArea": "อาคารสำนักงานและสวัสดิการ (Office & Facility) - จุดติดตั้งที่ 3",
+    "inspector": "8771518f-7fa0-453c-a848-73c4e82d15f2",
+    "inspectorName": "นางสาวสุดา ใจดี (ตัวแทน HR)",
+    "inspectionMonth": "2026-11",
+    "checklist": [
+      {
+        "item": "1. ตู้โหลดจ่ายไฟฟ้า (ตัวตู้แข็งแรง, ป้องกันน้ำได้, มีเบรคเกอร์ควบคุม)",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "2. ระบบสายดิน (มีสายดินที่ตู้โหลดไฟฟ้า และที่ตัวตู้เชื่อม)",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "3. สายไฟฟ้า (สภาพของฉนวน และบริเวณจุดต่อ)",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "4. ขั้วต่อไฟฟ้า (ขั้ว เอาท์-พุต ตู้เชื่อมขันสกรูแน่น พันเทปสายไฟ)",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "5. เบรคเกอร์ประจำเครื่อง (มีเบรคเกอร์เป็นสวิทซ์ปิด-เปิด)",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "6. หัวจับลวดเชื่อม (หัวจับแน่น แข็งแรง ไม่มีกระแสไฟฟ้ารั่ว)",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "7. ถุงมือ และหน้ากาก (มีถุงมือหนัง หน้ากากป้องกันประกายไฟ)",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "8. อุปกรณ์ดับเพลิง (มีถังดับเพลิงมือถือติดตั้งในบริเวณทำงาน)",
+        "status": "pass",
+        "note": ""
+      }
+    ],
+    "overallResult": "pass",
+    "photosBefore": [],
+    "photosAfter": [
+      "/uploads/sample_inspection_proof.png"
+    ],
+    "hasDefect": false,
+    "defectDescription": "",
+    "repairStatus": "none",
+    "notes": "สภาพดีเยี่ยมพร้อมใช้งานตามมาตรฐานความปลอดภัย SCML",
+    "submittedAt": "2026-11-24T01:18:34.986Z",
+    "_id": "0c4a1200-3ce7-49fd-b133-55b36e4d3ce9",
+    "id": "0c4a1200-3ce7-49fd-b133-55b36e4d3ce9",
+    "createdAt": "2026-11-24T09:18:34.986Z",
+    "updatedAt": "2026-11-24T09:18:34.986Z",
+    "stickerEligible": true,
+    "stickerIssued": false,
+    "stickerAffixed": false
+  },
+  {
+    "equipment": "20b42bfb-2f3f-42d1-898b-cdef3ff75fba",
+    "equipmentAssetId": "HR-009",
+    "equipmentName": "เครื่องดูดฝุ่นอุตสาหกรรมแห้ง-เปียก (Vacuum Cleaner) (HR)",
+    "equipmentCategory": "เครื่องดูดฝุ่น",
+    "department": "HR",
+    "responsibleArea": "อาคารสำนักงานและสวัสดิการ (Office & Facility) - จุดติดตั้งที่ 9",
+    "inspector": "8771518f-7fa0-453c-a848-73c4e82d15f2",
+    "inspectorName": "นางสาวสุดา ใจดี (ตัวแทน HR)",
+    "inspectionMonth": "2026-11",
+    "checklist": [
+      {
+        "item": "1. ตู้โหลดจ่ายไฟ (แข็งแรง ป้องกันน้ำได้ มีเบรคเกอร์ควบคุม)",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "2. โครงสร้างภายนอก (แข็งแรง น็อต สกรูขันแน่นทุกตัว)",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "3. ระบบสายกราวน์ (มีการต่อสายกราวน์ที่ตู้และที่เต้ารับ)",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "4. สวิชต์ปิด - เปิด (ใช้งานได้ดี ไม่ติดขัด)",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "5. สภาพท่อยาง (ต้องไม่แตก หรือมีรอยรั่ว)",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "6. สภาพสายไฟ (เต้าเสียบ ฉนวนต้องไม่ชำรุด เสียงเครื่องไม่ดังผิดปกติ)",
+        "status": "pass",
+        "note": ""
+      }
+    ],
+    "overallResult": "pass",
+    "photosBefore": [],
+    "photosAfter": [
+      "/uploads/sample_inspection_proof.png"
+    ],
+    "hasDefect": false,
+    "defectDescription": "",
+    "repairStatus": "none",
+    "notes": "สภาพดีเยี่ยมพร้อมใช้งานตามมาตรฐานความปลอดภัย SCML",
+    "submittedAt": "2026-11-23T01:18:34.989Z",
+    "_id": "b7866578-3068-4223-9155-7f41b664e38f",
+    "id": "b7866578-3068-4223-9155-7f41b664e38f",
+    "createdAt": "2026-11-24T09:18:34.990Z",
+    "updatedAt": "2026-11-24T09:18:34.990Z",
+    "stickerEligible": true,
+    "stickerIssued": false,
+    "stickerAffixed": false
+  },
+  {
+    "equipment": "08458d41-2502-47a5-8410-b0a19540f99a",
+    "equipmentAssetId": "HR-013",
+    "equipmentName": "ปั๊มลมลูกสูบอัดอากาศ (Piston Air Compressor) (HR)",
+    "equipmentCategory": "ปั๊มลม",
+    "department": "HR",
+    "responsibleArea": "อาคารสำนักงานและสวัสดิการ (Office & Facility) - จุดติดตั้งที่ 13",
+    "inspector": "8771518f-7fa0-453c-a848-73c4e82d15f2",
+    "inspectorName": "นางสาวสุดา ใจดี (ตัวแทน HR)",
+    "inspectionMonth": "2026-11",
+    "checklist": [
+      {
+        "item": "1. สภาพโครงสร้างภายนอกแข็งแรง ใช้งานได้ดี",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "2. ฝาครอบเครื่องยนต์ และสายพานไม่ชำรุด",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "3. สายไฟ และปลั๊กไม่ชำรุด ฉีกขาด",
+        "status": "fail",
+        "note": "สายไฟมีรอยปริแตกใกล้หัวปลั๊ก ต้องซ่อมแซม"
+      },
+      {
+        "item": "4. เกจวัดค่าความดันมีสภาพดี ไม่ชำรุด อ่านค่าได้ชัดเจน",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "5. สายลมมีสภาพดี ไม่แตกลายงา ไม่มีลมรั่ว",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "6. มีอุปกรณ์ป้องกันแรงดันลมเกิน (Safety Relief Valve) และใช้งานได้ดี",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "7. ล้อปั๊มลมสามารถใช้งานได้ดี มั่นคง",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "8. น้ำมันเครื่อง/สารหล่อลื่นมีปริมาณเพียงพอและไม่มีรอยรั่วซึม",
+        "status": "pass",
+        "note": ""
+      }
+    ],
+    "overallResult": "fail",
+    "photosBefore": [],
+    "photosAfter": [
+      "/uploads/sample_inspection_proof.png"
+    ],
+    "hasDefect": true,
+    "defectDescription": "สายไฟชำรุดมีรอยแยกของฉนวนภายนอก",
+    "repairStatus": "pending",
+    "notes": "แจ้งฝ่ายซ่อมบำรุงเข้าพันเทปและเปลี่ยนปลั๊กใหม่",
+    "submittedAt": "2026-11-22T09:18:34.995Z",
+    "_id": "11256a52-9c58-4612-baab-248dfa6230c0",
+    "id": "11256a52-9c58-4612-baab-248dfa6230c0",
+    "createdAt": "2026-11-24T09:18:34.996Z",
+    "updatedAt": "2026-11-24T09:18:34.996Z",
+    "stickerEligible": false,
+    "stickerIssued": false,
+    "stickerAffixed": false
+  },
+  {
+    "equipment": "04e5a197-4b32-400d-b7f1-a7309cd7c33f",
+    "equipmentAssetId": "HR-018",
+    "equipmentName": "พัดลมอุตสาหกรรมระบายอากาศ 3 ขา (Industrial Fan) (HR)",
+    "equipmentCategory": "พัดลมอุตสาหกรรม",
+    "department": "HR",
+    "responsibleArea": "อาคารสำนักงานและสวัสดิการ (Office & Facility) - จุดติดตั้งที่ 18",
+    "inspector": "8771518f-7fa0-453c-a848-73c4e82d15f2",
+    "inspectorName": "นางสาวสุดา ใจดี (ตัวแทน HR)",
+    "inspectionMonth": "2026-11",
+    "checklist": [
+      {
+        "item": "1. เต้าเสียบอยู่ในสภาพดี ไม่แตกร้าว",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "2. เต้าเสียบเป็นแบบมีสายดิน (ปลั๊ก 3 ขา)",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "3. สายไฟไม่มีรอยไหม้ และ/หรือไม่มีรอยแยกของเปลือกหุ้มสายไฟด้านนอก",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "4. มีการจัดเก็บสายไฟของอุปกรณ์เรียบร้อย ไม่กีดขวางทางเดิน",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "5. ใบพัดพัดลมต้องอยู่ในสภาพสมบูรณ์ ไม่คดงอหรือแตกร้าว",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "6. มีฝาครอบใบพัด ติดตั้งแข็งแรง และอยู่ในสภาพสมบูรณ์",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "7. เสียงมอเตอร์ทำงานปรกติ",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "8. สวิทซ์ปิด-เปิด ทำงานได้เป็นปรกติ",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "9. พื้นที่ที่ใช้วางอุปกรณ์ไม่ลาดเอียงหรือชำรุด",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "10. พื้นอาคารบริเวณจุดที่ใช้วางอุปกรณ์ไม่มีน้ำหรือของเหลวที่อาจทำให้ลื่น",
+        "status": "pass",
+        "note": ""
+      }
+    ],
+    "overallResult": "pass",
+    "photosBefore": [],
+    "photosAfter": [
+      "/uploads/sample_inspection_proof.png"
+    ],
+    "hasDefect": false,
+    "defectDescription": "",
+    "repairStatus": "none",
+    "notes": "สภาพดีเยี่ยมพร้อมใช้งานตามมาตรฐานความปลอดภัย SCML",
+    "submittedAt": "2026-11-21T13:18:35.001Z",
+    "_id": "9cbc14e2-1e3e-4054-8f58-cd97a5c2731e",
+    "id": "9cbc14e2-1e3e-4054-8f58-cd97a5c2731e",
+    "createdAt": "2026-11-24T09:18:35.002Z",
+    "updatedAt": "2026-11-24T09:18:35.002Z",
+    "stickerEligible": true,
+    "stickerIssued": false,
+    "stickerAffixed": false
+  },
+  {
+    "equipment": "fead2ae0-7fe4-4790-a169-f9e27aa0ce69",
+    "equipmentAssetId": "HR-021",
+    "equipmentName": "เครื่องชั่งน้ำหนักดิจิทัลความเที่ยงตรงสูง (Weighting Machine) (HR)",
+    "equipmentCategory": "เครื่องชั่ง",
+    "department": "HR",
+    "responsibleArea": "อาคารสำนักงานและสวัสดิการ (Office & Facility) - จุดติดตั้งที่ 21",
+    "inspector": "8771518f-7fa0-453c-a848-73c4e82d15f2",
+    "inspectorName": "นางสาวสุดา ใจดี (ตัวแทน HR)",
+    "inspectionMonth": "2026-11",
+    "checklist": [
+      {
+        "item": "1. เต้าเสียบอยู่ในสภาพดี ไม่แตกร้าว",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "2. เต้าเสียบเป็นแบบมีสายดิน (ปลั๊ก 3 ขา)",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "3. สายไฟไม่มีรอยไหม้ และ/หรือไม่มีรอยแยกของเปลือกหุ้มสายไฟด้านนอก",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "4. มีการจัดเก็บสายไฟของอุปกรณ์เรียบร้อย ไม่กีดขวางทางเดิน",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "5. ปุ่มกด จอแสดงผล หรือฝาครอบของเครื่องอยู่ในสภาพดี ไม่ชำรุด อ่านค่านิ่ง",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "6. พื้นที่ที่ใช้วางอุปกรณ์ได้ระนาบ ไม่ลาดเอียงหรือชำรุด",
+        "status": "pass",
+        "note": ""
+      }
+    ],
+    "overallResult": "pass",
+    "photosBefore": [],
+    "photosAfter": [
+      "/uploads/sample_inspection_proof.png"
+    ],
+    "hasDefect": false,
+    "defectDescription": "",
+    "repairStatus": "none",
+    "notes": "สภาพดีเยี่ยมพร้อมใช้งานตามมาตรฐานความปลอดภัย SCML",
+    "submittedAt": "2026-11-21T01:18:35.007Z",
+    "_id": "336f4a77-3219-4ca8-9546-8004d6b97aa6",
+    "id": "336f4a77-3219-4ca8-9546-8004d6b97aa6",
+    "createdAt": "2026-11-24T09:18:35.008Z",
+    "updatedAt": "2026-11-24T09:18:35.008Z",
+    "stickerEligible": true,
+    "stickerIssued": false,
+    "stickerAffixed": false
+  },
+  {
+    "equipment": "bb4f2f03-024c-496a-9785-cacb8e1652b8",
+    "equipmentAssetId": "HR-024",
+    "equipmentName": "ตู้กดน้ำดื่มสวัสดิการ ร้อน-เย็น (Water Dispenser) (HR)",
+    "equipmentCategory": "ตู้กดน้ำดื่ม",
+    "department": "HR",
+    "responsibleArea": "อาคารสำนักงานและสวัสดิการ (Office & Facility) - จุดติดตั้งที่ 24",
+    "inspector": "8771518f-7fa0-453c-a848-73c4e82d15f2",
+    "inspectorName": "นางสาวสุดา ใจดี (ตัวแทน HR)",
+    "inspectionMonth": "2026-11",
+    "checklist": [
+      {
+        "item": "1. เต้าเสียบอยู่ในสภาพดี ไม่แตกร้าว",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "2. เต้าเสียบเป็นแบบมีสายดิน (ปลั๊ก 3 ขา) และต่อสายดินลงดิน",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "3. สายไฟไม่มีรอยไหม้ และ/หรือไม่มีรอยแยกของเปลือกหุ้มสายไฟด้านนอก",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "4. มีการจัดเก็บสายไฟของอุปกรณ์เรียบร้อย ไม่กีดขวางทางเดิน",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "5. ปุ่มกด/ก้าน สำหรับกดน้ำ ทำงานได้เป็นปรกติ ไม่ค้าง",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "6. พื้นที่ที่ใช้วางอุปกรณ์ไม่ลาดเอียงหรือชำรุด",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "7. พื้นอาคารบริเวณจุดที่ใช้วางอุปกรณ์ไม่มีน้ำหรือของเหลวที่อาจทำให้ลื่น ถาดน้ำทิ้งไม่ล้น",
+        "status": "pass",
+        "note": ""
+      }
+    ],
+    "overallResult": "pass",
+    "photosBefore": [],
+    "photosAfter": [
+      "/uploads/sample_inspection_proof.png"
+    ],
+    "hasDefect": false,
+    "defectDescription": "",
+    "repairStatus": "none",
+    "notes": "สภาพดีเยี่ยมพร้อมใช้งานตามมาตรฐานความปลอดภัย SCML",
+    "submittedAt": "2026-11-20T13:18:35.014Z",
+    "_id": "538113e4-9bfc-404c-98d1-0c7ba7999326",
+    "id": "538113e4-9bfc-404c-98d1-0c7ba7999326",
+    "createdAt": "2026-11-24T09:18:35.014Z",
+    "updatedAt": "2026-11-24T09:18:35.014Z",
+    "stickerEligible": true,
+    "stickerIssued": false,
+    "stickerAffixed": false
+  },
+  {
+    "equipment": "98a42cc3-a012-49b8-8b2c-beaa226589db",
+    "equipmentAssetId": "MT1-001",
+    "equipmentName": "ตู้ควบคุมระบบไฟฟ้าประจำพื้นที่ (Electrical Panel MDB) (MT1)",
+    "equipmentCategory": "แผงควบคุมกระแสไฟฟ้า",
+    "department": "MT1",
+    "responsibleArea": "โรงซ่อมบำรุงกลและไฟฟ้า 1 (Mechanical & Electrical Workshop) - จุดติดตั้งที่ 1",
+    "inspector": "c5e7cb9e-e548-4ae8-8ba2-9f0c5abd9066",
+    "inspectorName": "นายสมศักดิ์ ช่างทอง (ตัวแทน MT1)",
+    "inspectionMonth": "2026-11",
+    "checklist": [
+      {
+        "item": "1. สภาพตู้ภายนอกดี ไม่บุบ เป็นสนิม หรือฉีกขาด มีกุญแจล็อคประตู ไม่ติดตั้งในที่มีน้ำขัง หรือฝนสาด มีไฟแสดงสถานะ",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "2. การต่อสายไฟภายในเป็นระเบียบไม่ยุ่งเหยิง",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "3. มีป้ายบอกชื่อสายไฟฟ้า (Cable tag)",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "4. มีสายดิน หรือต่อผ่าน safety box (breaker) ต้องติดตั้งระบบ ELCB (ระบบป้องกันกระแสไฟรั่ว)",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "5. ติดคำแนะนำวิธีการใช้งาน ชื่อ รูปภาพ และเบอร์โทรศัพท์ของผู้ดูแล",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "6. สายไฟต้องเป็นไปตามมาตรฐาน ต่อ/ยึดสายมั่นคง สายไม่ฉีกขาด",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "7. มีการตรวจสอบ Breaker (test trip ELCB)",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "8. ติดสัญลักษณ์ความปลอดภัย (Safety sign)",
+        "status": "pass",
+        "note": ""
+      }
+    ],
+    "overallResult": "pass",
+    "photosBefore": [],
+    "photosAfter": [
+      "/uploads/sample_inspection_proof.png"
+    ],
+    "hasDefect": false,
+    "defectDescription": "",
+    "repairStatus": "none",
+    "notes": "สภาพดีเยี่ยมพร้อมใช้งานตามมาตรฐานความปลอดภัย SCML",
+    "submittedAt": "2026-11-24T09:18:35.018Z",
+    "_id": "b6711dda-b11c-425b-95be-e0cc52bbab10",
+    "id": "b6711dda-b11c-425b-95be-e0cc52bbab10",
+    "createdAt": "2026-11-24T09:18:35.019Z",
+    "updatedAt": "2026-11-24T09:18:35.019Z",
+    "stickerEligible": true,
+    "stickerIssued": false,
+    "stickerAffixed": false
+  },
+  {
+    "equipment": "c0511930-4272-4594-95b6-eec212c43864",
+    "equipmentAssetId": "MT1-002",
+    "equipmentName": "รอกโซ่ไฟฟ้ายกของ (Electric Chain Hoist) (MT1)",
+    "equipmentCategory": "เครนและรอก",
+    "department": "MT1",
+    "responsibleArea": "โรงซ่อมบำรุงกลและไฟฟ้า 1 (Mechanical & Electrical Workshop) - จุดติดตั้งที่ 2",
+    "inspector": "c5e7cb9e-e548-4ae8-8ba2-9f0c5abd9066",
+    "inspectorName": "นายสมศักดิ์ ช่างทอง (ตัวแทน MT1)",
+    "inspectionMonth": "2026-11",
+    "checklist": [
+      {
+        "item": "1. น็อตยึดโครงสร้างอยู่ในสภาพดี ไม่ชำรุด",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "2. จานโซ่มีสภาพดี ไม่แตกร้าว",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "3. ประกับ และสลักล็อคคอตะขอไม่แตกร้าว",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "4. ตะขอไม่มีร่องรอยแตกร้าว หรือบิดงอเสียรูปทรง",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "5. โซ่ไม่บิดเบี้ยว หักงอ ไม่เป็นสนิม หรือผุกร่อน",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "6. เมื่อใช้มือดึงโซ่กลับไป-มา ต้องไม่มีการติดขัด",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "7. คาน โครงสร้าง มั่นคงแข็งแรง",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "8. มีเลขบอกพิกัดการใช้งานของรอกชัดเจน",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "9. สวิทช์ควบคุมการยกใช้งานได้ดี",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "10. การเคลื่อนตัวของเครนเป็นปกติ",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "11. สัญญาณเตือนขณะเคลื่อนที่ทำงานเป็นปกติ",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "12. ปุ่มหยุดฉุกเฉิน (Emergency Stop) ทำงานปกติ",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "13. ระบบหยุดอัตโนมัติของเครนทำงานเป็นปกติ",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "14. พื้นที่ทำงานสะอาดเรียบร้อย ไม่มีสิ่งกีดขวางการทำงาน",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "15. ไม่มีบุคคลที่ไม่เกี่ยวข้องในบริเวณจุดปฏิบัติงาน และมีป้ายเตือน",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "16. ผู้ปฏิบัติงานสวมอุปกรณ์ PPE อย่างเหมาะสมกับงาน",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "17. น้ำหนักสิ่งของที่จะทำการยกไม่เกินพิกัดรอก",
+        "status": "pass",
+        "note": ""
+      }
+    ],
+    "overallResult": "pass",
+    "photosBefore": [],
+    "photosAfter": [
+      "/uploads/sample_inspection_proof.png"
+    ],
+    "hasDefect": false,
+    "defectDescription": "",
+    "repairStatus": "none",
+    "notes": "สภาพดีเยี่ยมพร้อมใช้งานตามมาตรฐานความปลอดภัย SCML",
+    "submittedAt": "2026-11-24T05:18:35.026Z",
+    "_id": "9f31cd4d-31ec-4a88-b291-42ab8fbb66e8",
+    "id": "9f31cd4d-31ec-4a88-b291-42ab8fbb66e8",
+    "createdAt": "2026-11-24T09:18:35.028Z",
+    "updatedAt": "2026-11-24T09:18:35.028Z",
+    "stickerEligible": true,
+    "stickerIssued": false,
+    "stickerAffixed": false
+  },
+  {
+    "equipment": "e3280f8b-3bcb-4bcb-b4db-71144058a9ed",
+    "equipmentAssetId": "MT1-003",
+    "equipmentName": "เครื่องเชื่อมไฟฟ้าอินเวอร์เตอร์ (Inverter Welder) (MT1)",
+    "equipmentCategory": "เครื่องเชื่อมไฟฟ้า",
+    "department": "MT1",
+    "responsibleArea": "โรงซ่อมบำรุงกลและไฟฟ้า 1 (Mechanical & Electrical Workshop) - จุดติดตั้งที่ 3",
+    "inspector": "c5e7cb9e-e548-4ae8-8ba2-9f0c5abd9066",
+    "inspectorName": "นายสมศักดิ์ ช่างทอง (ตัวแทน MT1)",
+    "inspectionMonth": "2026-11",
+    "checklist": [
+      {
+        "item": "1. ตู้โหลดจ่ายไฟฟ้า (ตัวตู้แข็งแรง, ป้องกันน้ำได้, มีเบรคเกอร์ควบคุม)",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "2. ระบบสายดิน (มีสายดินที่ตู้โหลดไฟฟ้า และที่ตัวตู้เชื่อม)",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "3. สายไฟฟ้า (สภาพของฉนวน และบริเวณจุดต่อ)",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "4. ขั้วต่อไฟฟ้า (ขั้ว เอาท์-พุต ตู้เชื่อมขันสกรูแน่น พันเทปสายไฟ)",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "5. เบรคเกอร์ประจำเครื่อง (มีเบรคเกอร์เป็นสวิทซ์ปิด-เปิด)",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "6. หัวจับลวดเชื่อม (หัวจับแน่น แข็งแรง ไม่มีกระแสไฟฟ้ารั่ว)",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "7. ถุงมือ และหน้ากาก (มีถุงมือหนัง หน้ากากป้องกันประกายไฟ)",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "8. อุปกรณ์ดับเพลิง (มีถังดับเพลิงมือถือติดตั้งในบริเวณทำงาน)",
+        "status": "pass",
+        "note": ""
+      }
+    ],
+    "overallResult": "pass",
+    "photosBefore": [],
+    "photosAfter": [
+      "/uploads/sample_inspection_proof.png"
+    ],
+    "hasDefect": false,
+    "defectDescription": "",
+    "repairStatus": "none",
+    "notes": "สภาพดีเยี่ยมพร้อมใช้งานตามมาตรฐานความปลอดภัย SCML",
+    "submittedAt": "2026-11-24T01:18:35.034Z",
+    "_id": "2859709c-4566-4653-b1b9-ee5bb9e85308",
+    "id": "2859709c-4566-4653-b1b9-ee5bb9e85308",
+    "createdAt": "2026-11-24T09:18:35.036Z",
+    "updatedAt": "2026-11-24T09:18:35.036Z",
+    "stickerEligible": true,
+    "stickerIssued": false,
+    "stickerAffixed": false
+  },
+  {
+    "equipment": "11eb26fa-43d9-4f63-8f5b-8d861d089185",
+    "equipmentAssetId": "MT1-009",
+    "equipmentName": "เครื่องดูดฝุ่นอุตสาหกรรมแห้ง-เปียก (Vacuum Cleaner) (MT1)",
+    "equipmentCategory": "เครื่องดูดฝุ่น",
+    "department": "MT1",
+    "responsibleArea": "โรงซ่อมบำรุงกลและไฟฟ้า 1 (Mechanical & Electrical Workshop) - จุดติดตั้งที่ 9",
+    "inspector": "c5e7cb9e-e548-4ae8-8ba2-9f0c5abd9066",
+    "inspectorName": "นายสมศักดิ์ ช่างทอง (ตัวแทน MT1)",
+    "inspectionMonth": "2026-11",
+    "checklist": [
+      {
+        "item": "1. ตู้โหลดจ่ายไฟ (แข็งแรง ป้องกันน้ำได้ มีเบรคเกอร์ควบคุม)",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "2. โครงสร้างภายนอก (แข็งแรง น็อต สกรูขันแน่นทุกตัว)",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "3. ระบบสายกราวน์ (มีการต่อสายกราวน์ที่ตู้และที่เต้ารับ)",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "4. สวิชต์ปิด - เปิด (ใช้งานได้ดี ไม่ติดขัด)",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "5. สภาพท่อยาง (ต้องไม่แตก หรือมีรอยรั่ว)",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "6. สภาพสายไฟ (เต้าเสียบ ฉนวนต้องไม่ชำรุด เสียงเครื่องไม่ดังผิดปกติ)",
+        "status": "pass",
+        "note": ""
+      }
+    ],
+    "overallResult": "pass",
+    "photosBefore": [],
+    "photosAfter": [
+      "/uploads/sample_inspection_proof.png"
+    ],
+    "hasDefect": false,
+    "defectDescription": "",
+    "repairStatus": "none",
+    "notes": "สภาพดีเยี่ยมพร้อมใช้งานตามมาตรฐานความปลอดภัย SCML",
+    "submittedAt": "2026-11-23T01:18:35.043Z",
+    "_id": "64309827-6760-4557-8e26-901c327f2c24",
+    "id": "64309827-6760-4557-8e26-901c327f2c24",
+    "createdAt": "2026-11-24T09:18:35.045Z",
+    "updatedAt": "2026-11-24T09:18:35.045Z",
+    "stickerEligible": true,
+    "stickerIssued": false,
+    "stickerAffixed": false
+  },
+  {
+    "equipment": "c5ab731c-0356-418c-b671-8496eeaa9d78",
+    "equipmentAssetId": "MT1-013",
+    "equipmentName": "ปั๊มลมลูกสูบอัดอากาศ (Piston Air Compressor) (MT1)",
+    "equipmentCategory": "ปั๊มลม",
+    "department": "MT1",
+    "responsibleArea": "โรงซ่อมบำรุงกลและไฟฟ้า 1 (Mechanical & Electrical Workshop) - จุดติดตั้งที่ 13",
+    "inspector": "c5e7cb9e-e548-4ae8-8ba2-9f0c5abd9066",
+    "inspectorName": "นายสมศักดิ์ ช่างทอง (ตัวแทน MT1)",
+    "inspectionMonth": "2026-11",
+    "checklist": [
+      {
+        "item": "1. สภาพโครงสร้างภายนอกแข็งแรง ใช้งานได้ดี",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "2. ฝาครอบเครื่องยนต์ และสายพานไม่ชำรุด",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "3. สายไฟ และปลั๊กไม่ชำรุด ฉีกขาด",
+        "status": "fail",
+        "note": "สายไฟมีรอยปริแตกใกล้หัวปลั๊ก ต้องซ่อมแซม"
+      },
+      {
+        "item": "4. เกจวัดค่าความดันมีสภาพดี ไม่ชำรุด อ่านค่าได้ชัดเจน",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "5. สายลมมีสภาพดี ไม่แตกลายงา ไม่มีลมรั่ว",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "6. มีอุปกรณ์ป้องกันแรงดันลมเกิน (Safety Relief Valve) และใช้งานได้ดี",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "7. ล้อปั๊มลมสามารถใช้งานได้ดี มั่นคง",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "8. น้ำมันเครื่อง/สารหล่อลื่นมีปริมาณเพียงพอและไม่มีรอยรั่วซึม",
+        "status": "pass",
+        "note": ""
+      }
+    ],
+    "overallResult": "fail",
+    "photosBefore": [],
+    "photosAfter": [
+      "/uploads/sample_inspection_proof.png"
+    ],
+    "hasDefect": true,
+    "defectDescription": "สายไฟชำรุดมีรอยแยกของฉนวนภายนอก",
+    "repairStatus": "pending",
+    "notes": "แจ้งฝ่ายซ่อมบำรุงเข้าพันเทปและเปลี่ยนปลั๊กใหม่",
+    "submittedAt": "2026-11-22T09:18:35.053Z",
+    "_id": "b7b106be-9e88-4a2c-bb5b-781a489ff76d",
+    "id": "b7b106be-9e88-4a2c-bb5b-781a489ff76d",
+    "createdAt": "2026-11-24T09:18:35.055Z",
+    "updatedAt": "2026-11-24T09:18:35.055Z",
+    "stickerEligible": false,
+    "stickerIssued": false,
+    "stickerAffixed": false
+  },
+  {
+    "equipment": "259ef351-1221-4796-a5e9-02712b7eaa2c",
+    "equipmentAssetId": "MT1-018",
+    "equipmentName": "พัดลมอุตสาหกรรมระบายอากาศ 3 ขา (Industrial Fan) (MT1)",
+    "equipmentCategory": "พัดลมอุตสาหกรรม",
+    "department": "MT1",
+    "responsibleArea": "โรงซ่อมบำรุงกลและไฟฟ้า 1 (Mechanical & Electrical Workshop) - จุดติดตั้งที่ 18",
+    "inspector": "c5e7cb9e-e548-4ae8-8ba2-9f0c5abd9066",
+    "inspectorName": "นายสมศักดิ์ ช่างทอง (ตัวแทน MT1)",
+    "inspectionMonth": "2026-11",
+    "checklist": [
+      {
+        "item": "1. เต้าเสียบอยู่ในสภาพดี ไม่แตกร้าว",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "2. เต้าเสียบเป็นแบบมีสายดิน (ปลั๊ก 3 ขา)",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "3. สายไฟไม่มีรอยไหม้ และ/หรือไม่มีรอยแยกของเปลือกหุ้มสายไฟด้านนอก",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "4. มีการจัดเก็บสายไฟของอุปกรณ์เรียบร้อย ไม่กีดขวางทางเดิน",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "5. ใบพัดพัดลมต้องอยู่ในสภาพสมบูรณ์ ไม่คดงอหรือแตกร้าว",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "6. มีฝาครอบใบพัด ติดตั้งแข็งแรง และอยู่ในสภาพสมบูรณ์",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "7. เสียงมอเตอร์ทำงานปรกติ",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "8. สวิทซ์ปิด-เปิด ทำงานได้เป็นปรกติ",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "9. พื้นที่ที่ใช้วางอุปกรณ์ไม่ลาดเอียงหรือชำรุด",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "10. พื้นอาคารบริเวณจุดที่ใช้วางอุปกรณ์ไม่มีน้ำหรือของเหลวที่อาจทำให้ลื่น",
+        "status": "pass",
+        "note": ""
+      }
+    ],
+    "overallResult": "pass",
+    "photosBefore": [],
+    "photosAfter": [
+      "/uploads/sample_inspection_proof.png"
+    ],
+    "hasDefect": false,
+    "defectDescription": "",
+    "repairStatus": "none",
+    "notes": "สภาพดีเยี่ยมพร้อมใช้งานตามมาตรฐานความปลอดภัย SCML",
+    "submittedAt": "2026-11-21T13:18:35.063Z",
+    "_id": "48f8aa8e-2b12-46fd-a460-c21f4960a6e0",
+    "id": "48f8aa8e-2b12-46fd-a460-c21f4960a6e0",
+    "createdAt": "2026-11-24T09:18:35.064Z",
+    "updatedAt": "2026-11-24T09:18:35.064Z",
+    "stickerEligible": true,
+    "stickerIssued": false,
+    "stickerAffixed": false
+  },
+  {
+    "equipment": "0008ed3e-dd8f-4274-80f4-debb72540f0b",
+    "equipmentAssetId": "MT1-021",
+    "equipmentName": "เครื่องชั่งน้ำหนักดิจิทัลความเที่ยงตรงสูง (Weighting Machine) (MT1)",
+    "equipmentCategory": "เครื่องชั่ง",
+    "department": "MT1",
+    "responsibleArea": "โรงซ่อมบำรุงกลและไฟฟ้า 1 (Mechanical & Electrical Workshop) - จุดติดตั้งที่ 21",
+    "inspector": "c5e7cb9e-e548-4ae8-8ba2-9f0c5abd9066",
+    "inspectorName": "นายสมศักดิ์ ช่างทอง (ตัวแทน MT1)",
+    "inspectionMonth": "2026-11",
+    "checklist": [
+      {
+        "item": "1. เต้าเสียบอยู่ในสภาพดี ไม่แตกร้าว",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "2. เต้าเสียบเป็นแบบมีสายดิน (ปลั๊ก 3 ขา)",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "3. สายไฟไม่มีรอยไหม้ และ/หรือไม่มีรอยแยกของเปลือกหุ้มสายไฟด้านนอก",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "4. มีการจัดเก็บสายไฟของอุปกรณ์เรียบร้อย ไม่กีดขวางทางเดิน",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "5. ปุ่มกด จอแสดงผล หรือฝาครอบของเครื่องอยู่ในสภาพดี ไม่ชำรุด อ่านค่านิ่ง",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "6. พื้นที่ที่ใช้วางอุปกรณ์ได้ระนาบ ไม่ลาดเอียงหรือชำรุด",
+        "status": "pass",
+        "note": ""
+      }
+    ],
+    "overallResult": "pass",
+    "photosBefore": [],
+    "photosAfter": [
+      "/uploads/sample_inspection_proof.png"
+    ],
+    "hasDefect": false,
+    "defectDescription": "",
+    "repairStatus": "none",
+    "notes": "สภาพดีเยี่ยมพร้อมใช้งานตามมาตรฐานความปลอดภัย SCML",
+    "submittedAt": "2026-11-21T01:18:35.071Z",
+    "_id": "ea1ca35f-e1c9-4667-8f73-f80feb228bdc",
+    "id": "ea1ca35f-e1c9-4667-8f73-f80feb228bdc",
+    "createdAt": "2026-11-24T09:18:35.073Z",
+    "updatedAt": "2026-11-24T09:18:35.073Z",
+    "stickerEligible": true,
+    "stickerIssued": false,
+    "stickerAffixed": false
+  },
+  {
+    "equipment": "20cbe84b-ca82-4262-b8d7-46c47cb90190",
+    "equipmentAssetId": "MT1-024",
+    "equipmentName": "ตู้กดน้ำดื่มสวัสดิการ ร้อน-เย็น (Water Dispenser) (MT1)",
+    "equipmentCategory": "ตู้กดน้ำดื่ม",
+    "department": "MT1",
+    "responsibleArea": "โรงซ่อมบำรุงกลและไฟฟ้า 1 (Mechanical & Electrical Workshop) - จุดติดตั้งที่ 24",
+    "inspector": "c5e7cb9e-e548-4ae8-8ba2-9f0c5abd9066",
+    "inspectorName": "นายสมศักดิ์ ช่างทอง (ตัวแทน MT1)",
+    "inspectionMonth": "2026-11",
+    "checklist": [
+      {
+        "item": "1. เต้าเสียบอยู่ในสภาพดี ไม่แตกร้าว",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "2. เต้าเสียบเป็นแบบมีสายดิน (ปลั๊ก 3 ขา) และต่อสายดินลงดิน",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "3. สายไฟไม่มีรอยไหม้ และ/หรือไม่มีรอยแยกของเปลือกหุ้มสายไฟด้านนอก",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "4. มีการจัดเก็บสายไฟของอุปกรณ์เรียบร้อย ไม่กีดขวางทางเดิน",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "5. ปุ่มกด/ก้าน สำหรับกดน้ำ ทำงานได้เป็นปรกติ ไม่ค้าง",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "6. พื้นที่ที่ใช้วางอุปกรณ์ไม่ลาดเอียงหรือชำรุด",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "7. พื้นอาคารบริเวณจุดที่ใช้วางอุปกรณ์ไม่มีน้ำหรือของเหลวที่อาจทำให้ลื่น ถาดน้ำทิ้งไม่ล้น",
+        "status": "pass",
+        "note": ""
+      }
+    ],
+    "overallResult": "pass",
+    "photosBefore": [],
+    "photosAfter": [
+      "/uploads/sample_inspection_proof.png"
+    ],
+    "hasDefect": false,
+    "defectDescription": "",
+    "repairStatus": "none",
+    "notes": "สภาพดีเยี่ยมพร้อมใช้งานตามมาตรฐานความปลอดภัย SCML",
+    "submittedAt": "2026-11-20T13:18:35.082Z",
+    "_id": "f0f12ee6-9780-4767-8740-8ebafd1e936b",
+    "id": "f0f12ee6-9780-4767-8740-8ebafd1e936b",
+    "createdAt": "2026-11-24T09:18:35.083Z",
+    "updatedAt": "2026-11-24T09:18:35.083Z",
+    "stickerEligible": true,
+    "stickerIssued": false,
+    "stickerAffixed": false
+  },
+  {
+    "equipment": "9a770e12-79a8-4026-b5b1-dad5514f8242",
+    "equipmentAssetId": "UT-001",
+    "equipmentName": "ตู้ควบคุมระบบไฟฟ้าประจำพื้นที่ (Electrical Panel MDB) (UT)",
+    "equipmentCategory": "แผงควบคุมกระแสไฟฟ้า",
+    "department": "UT",
+    "responsibleArea": "อาคารสาธารณูปโภค Chiller / Boiler / WTP (Utilities) - จุดติดตั้งที่ 1",
+    "inspector": "151695c1-d441-4bc8-928d-45d5a634e19b",
+    "inspectorName": "นายประสิทธิ์ สุขสมบัติ (ตัวแทน UT)",
+    "inspectionMonth": "2026-11",
+    "checklist": [
+      {
+        "item": "1. สภาพตู้ภายนอกดี ไม่บุบ เป็นสนิม หรือฉีกขาด มีกุญแจล็อคประตู ไม่ติดตั้งในที่มีน้ำขัง หรือฝนสาด มีไฟแสดงสถานะ",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "2. การต่อสายไฟภายในเป็นระเบียบไม่ยุ่งเหยิง",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "3. มีป้ายบอกชื่อสายไฟฟ้า (Cable tag)",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "4. มีสายดิน หรือต่อผ่าน safety box (breaker) ต้องติดตั้งระบบ ELCB (ระบบป้องกันกระแสไฟรั่ว)",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "5. ติดคำแนะนำวิธีการใช้งาน ชื่อ รูปภาพ และเบอร์โทรศัพท์ของผู้ดูแล",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "6. สายไฟต้องเป็นไปตามมาตรฐาน ต่อ/ยึดสายมั่นคง สายไม่ฉีกขาด",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "7. มีการตรวจสอบ Breaker (test trip ELCB)",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "8. ติดสัญลักษณ์ความปลอดภัย (Safety sign)",
+        "status": "pass",
+        "note": ""
+      }
+    ],
+    "overallResult": "pass",
+    "photosBefore": [],
+    "photosAfter": [
+      "/uploads/sample_inspection_proof.png"
+    ],
+    "hasDefect": false,
+    "defectDescription": "",
+    "repairStatus": "none",
+    "notes": "สภาพดีเยี่ยมพร้อมใช้งานตามมาตรฐานความปลอดภัย SCML",
+    "submittedAt": "2026-11-24T09:18:35.089Z",
+    "_id": "dedf0180-ff71-4d3e-b33c-2bf37faf8493",
+    "id": "dedf0180-ff71-4d3e-b33c-2bf37faf8493",
+    "createdAt": "2026-11-24T09:18:35.091Z",
+    "updatedAt": "2026-11-24T09:18:35.091Z",
+    "stickerEligible": true,
+    "stickerIssued": false,
+    "stickerAffixed": false
+  },
+  {
+    "equipment": "57dece3a-e2f6-46d1-9ca2-d7f41b5488fd",
+    "equipmentAssetId": "UT-002",
+    "equipmentName": "รอกโซ่ไฟฟ้ายกของ (Electric Chain Hoist) (UT)",
+    "equipmentCategory": "เครนและรอก",
+    "department": "UT",
+    "responsibleArea": "อาคารสาธารณูปโภค Chiller / Boiler / WTP (Utilities) - จุดติดตั้งที่ 2",
+    "inspector": "151695c1-d441-4bc8-928d-45d5a634e19b",
+    "inspectorName": "นายประสิทธิ์ สุขสมบัติ (ตัวแทน UT)",
+    "inspectionMonth": "2026-11",
+    "checklist": [
+      {
+        "item": "1. น็อตยึดโครงสร้างอยู่ในสภาพดี ไม่ชำรุด",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "2. จานโซ่มีสภาพดี ไม่แตกร้าว",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "3. ประกับ และสลักล็อคคอตะขอไม่แตกร้าว",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "4. ตะขอไม่มีร่องรอยแตกร้าว หรือบิดงอเสียรูปทรง",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "5. โซ่ไม่บิดเบี้ยว หักงอ ไม่เป็นสนิม หรือผุกร่อน",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "6. เมื่อใช้มือดึงโซ่กลับไป-มา ต้องไม่มีการติดขัด",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "7. คาน โครงสร้าง มั่นคงแข็งแรง",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "8. มีเลขบอกพิกัดการใช้งานของรอกชัดเจน",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "9. สวิทช์ควบคุมการยกใช้งานได้ดี",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "10. การเคลื่อนตัวของเครนเป็นปกติ",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "11. สัญญาณเตือนขณะเคลื่อนที่ทำงานเป็นปกติ",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "12. ปุ่มหยุดฉุกเฉิน (Emergency Stop) ทำงานปกติ",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "13. ระบบหยุดอัตโนมัติของเครนทำงานเป็นปกติ",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "14. พื้นที่ทำงานสะอาดเรียบร้อย ไม่มีสิ่งกีดขวางการทำงาน",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "15. ไม่มีบุคคลที่ไม่เกี่ยวข้องในบริเวณจุดปฏิบัติงาน และมีป้ายเตือน",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "16. ผู้ปฏิบัติงานสวมอุปกรณ์ PPE อย่างเหมาะสมกับงาน",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "17. น้ำหนักสิ่งของที่จะทำการยกไม่เกินพิกัดรอก",
+        "status": "pass",
+        "note": ""
+      }
+    ],
+    "overallResult": "pass",
+    "photosBefore": [],
+    "photosAfter": [
+      "/uploads/sample_inspection_proof.png"
+    ],
+    "hasDefect": false,
+    "defectDescription": "",
+    "repairStatus": "none",
+    "notes": "สภาพดีเยี่ยมพร้อมใช้งานตามมาตรฐานความปลอดภัย SCML",
+    "submittedAt": "2026-11-24T05:18:35.095Z",
+    "_id": "2b6a63ef-c6d0-431c-a8ac-95fbb80b8887",
+    "id": "2b6a63ef-c6d0-431c-a8ac-95fbb80b8887",
+    "createdAt": "2026-11-24T09:18:35.096Z",
+    "updatedAt": "2026-11-24T09:18:35.096Z",
+    "stickerEligible": true,
+    "stickerIssued": false,
+    "stickerAffixed": false
+  },
+  {
+    "equipment": "27f18332-5990-443b-9803-97a5adcea59a",
+    "equipmentAssetId": "UT-003",
+    "equipmentName": "เครื่องเชื่อมไฟฟ้าอินเวอร์เตอร์ (Inverter Welder) (UT)",
+    "equipmentCategory": "เครื่องเชื่อมไฟฟ้า",
+    "department": "UT",
+    "responsibleArea": "อาคารสาธารณูปโภค Chiller / Boiler / WTP (Utilities) - จุดติดตั้งที่ 3",
+    "inspector": "151695c1-d441-4bc8-928d-45d5a634e19b",
+    "inspectorName": "นายประสิทธิ์ สุขสมบัติ (ตัวแทน UT)",
+    "inspectionMonth": "2026-11",
+    "checklist": [
+      {
+        "item": "1. ตู้โหลดจ่ายไฟฟ้า (ตัวตู้แข็งแรง, ป้องกันน้ำได้, มีเบรคเกอร์ควบคุม)",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "2. ระบบสายดิน (มีสายดินที่ตู้โหลดไฟฟ้า และที่ตัวตู้เชื่อม)",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "3. สายไฟฟ้า (สภาพของฉนวน และบริเวณจุดต่อ)",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "4. ขั้วต่อไฟฟ้า (ขั้ว เอาท์-พุต ตู้เชื่อมขันสกรูแน่น พันเทปสายไฟ)",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "5. เบรคเกอร์ประจำเครื่อง (มีเบรคเกอร์เป็นสวิทซ์ปิด-เปิด)",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "6. หัวจับลวดเชื่อม (หัวจับแน่น แข็งแรง ไม่มีกระแสไฟฟ้ารั่ว)",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "7. ถุงมือ และหน้ากาก (มีถุงมือหนัง หน้ากากป้องกันประกายไฟ)",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "8. อุปกรณ์ดับเพลิง (มีถังดับเพลิงมือถือติดตั้งในบริเวณทำงาน)",
+        "status": "pass",
+        "note": ""
+      }
+    ],
+    "overallResult": "pass",
+    "photosBefore": [],
+    "photosAfter": [
+      "/uploads/sample_inspection_proof.png"
+    ],
+    "hasDefect": false,
+    "defectDescription": "",
+    "repairStatus": "none",
+    "notes": "สภาพดีเยี่ยมพร้อมใช้งานตามมาตรฐานความปลอดภัย SCML",
+    "submittedAt": "2026-11-24T01:18:35.102Z",
+    "_id": "59df094a-d29b-4877-8607-86d963289dee",
+    "id": "59df094a-d29b-4877-8607-86d963289dee",
+    "createdAt": "2026-11-24T09:18:35.103Z",
+    "updatedAt": "2026-11-24T09:18:35.103Z",
+    "stickerEligible": true,
+    "stickerIssued": false,
+    "stickerAffixed": false
+  },
+  {
+    "equipment": "86a259a2-76dc-4cd9-b24a-8bcb0c43525d",
+    "equipmentAssetId": "UT-009",
+    "equipmentName": "เครื่องดูดฝุ่นอุตสาหกรรมแห้ง-เปียก (Vacuum Cleaner) (UT)",
+    "equipmentCategory": "เครื่องดูดฝุ่น",
+    "department": "UT",
+    "responsibleArea": "อาคารสาธารณูปโภค Chiller / Boiler / WTP (Utilities) - จุดติดตั้งที่ 9",
+    "inspector": "151695c1-d441-4bc8-928d-45d5a634e19b",
+    "inspectorName": "นายประสิทธิ์ สุขสมบัติ (ตัวแทน UT)",
+    "inspectionMonth": "2026-11",
+    "checklist": [
+      {
+        "item": "1. ตู้โหลดจ่ายไฟ (แข็งแรง ป้องกันน้ำได้ มีเบรคเกอร์ควบคุม)",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "2. โครงสร้างภายนอก (แข็งแรง น็อต สกรูขันแน่นทุกตัว)",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "3. ระบบสายกราวน์ (มีการต่อสายกราวน์ที่ตู้และที่เต้ารับ)",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "4. สวิชต์ปิด - เปิด (ใช้งานได้ดี ไม่ติดขัด)",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "5. สภาพท่อยาง (ต้องไม่แตก หรือมีรอยรั่ว)",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "6. สภาพสายไฟ (เต้าเสียบ ฉนวนต้องไม่ชำรุด เสียงเครื่องไม่ดังผิดปกติ)",
+        "status": "pass",
+        "note": ""
+      }
+    ],
+    "overallResult": "pass",
+    "photosBefore": [],
+    "photosAfter": [
+      "/uploads/sample_inspection_proof.png"
+    ],
+    "hasDefect": false,
+    "defectDescription": "",
+    "repairStatus": "none",
+    "notes": "สภาพดีเยี่ยมพร้อมใช้งานตามมาตรฐานความปลอดภัย SCML",
+    "submittedAt": "2026-11-23T01:18:35.108Z",
+    "_id": "b288e148-3918-49fe-963c-a9245d6c9194",
+    "id": "b288e148-3918-49fe-963c-a9245d6c9194",
+    "createdAt": "2026-11-24T09:18:35.109Z",
+    "updatedAt": "2026-11-24T09:18:35.109Z",
+    "stickerEligible": true,
+    "stickerIssued": false,
+    "stickerAffixed": false
+  },
+  {
+    "equipment": "1c225e48-22a7-43e4-959a-8590fb835233",
+    "equipmentAssetId": "UT-013",
+    "equipmentName": "ปั๊มลมลูกสูบอัดอากาศ (Piston Air Compressor) (UT)",
+    "equipmentCategory": "ปั๊มลม",
+    "department": "UT",
+    "responsibleArea": "อาคารสาธารณูปโภค Chiller / Boiler / WTP (Utilities) - จุดติดตั้งที่ 13",
+    "inspector": "151695c1-d441-4bc8-928d-45d5a634e19b",
+    "inspectorName": "นายประสิทธิ์ สุขสมบัติ (ตัวแทน UT)",
+    "inspectionMonth": "2026-11",
+    "checklist": [
+      {
+        "item": "1. สภาพโครงสร้างภายนอกแข็งแรง ใช้งานได้ดี",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "2. ฝาครอบเครื่องยนต์ และสายพานไม่ชำรุด",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "3. สายไฟ และปลั๊กไม่ชำรุด ฉีกขาด",
+        "status": "fail",
+        "note": "สายไฟมีรอยปริแตกใกล้หัวปลั๊ก ต้องซ่อมแซม"
+      },
+      {
+        "item": "4. เกจวัดค่าความดันมีสภาพดี ไม่ชำรุด อ่านค่าได้ชัดเจน",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "5. สายลมมีสภาพดี ไม่แตกลายงา ไม่มีลมรั่ว",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "6. มีอุปกรณ์ป้องกันแรงดันลมเกิน (Safety Relief Valve) และใช้งานได้ดี",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "7. ล้อปั๊มลมสามารถใช้งานได้ดี มั่นคง",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "8. น้ำมันเครื่อง/สารหล่อลื่นมีปริมาณเพียงพอและไม่มีรอยรั่วซึม",
+        "status": "pass",
+        "note": ""
+      }
+    ],
+    "overallResult": "fail",
+    "photosBefore": [],
+    "photosAfter": [
+      "/uploads/sample_inspection_proof.png"
+    ],
+    "hasDefect": true,
+    "defectDescription": "สายไฟชำรุดมีรอยแยกของฉนวนภายนอก",
+    "repairStatus": "pending",
+    "notes": "แจ้งฝ่ายซ่อมบำรุงเข้าพันเทปและเปลี่ยนปลั๊กใหม่",
+    "submittedAt": "2026-11-22T09:18:35.114Z",
+    "_id": "2c79745e-7116-4208-b767-5c8043c3e70d",
+    "id": "2c79745e-7116-4208-b767-5c8043c3e70d",
+    "createdAt": "2026-11-24T09:18:35.115Z",
+    "updatedAt": "2026-11-24T09:18:35.115Z",
+    "stickerEligible": false,
+    "stickerIssued": false,
+    "stickerAffixed": false
+  },
+  {
+    "equipment": "68c91724-96af-47a2-9802-9c929308ac9e",
+    "equipmentAssetId": "UT-018",
+    "equipmentName": "พัดลมอุตสาหกรรมระบายอากาศ 3 ขา (Industrial Fan) (UT)",
+    "equipmentCategory": "พัดลมอุตสาหกรรม",
+    "department": "UT",
+    "responsibleArea": "อาคารสาธารณูปโภค Chiller / Boiler / WTP (Utilities) - จุดติดตั้งที่ 18",
+    "inspector": "151695c1-d441-4bc8-928d-45d5a634e19b",
+    "inspectorName": "นายประสิทธิ์ สุขสมบัติ (ตัวแทน UT)",
+    "inspectionMonth": "2026-11",
+    "checklist": [
+      {
+        "item": "1. เต้าเสียบอยู่ในสภาพดี ไม่แตกร้าว",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "2. เต้าเสียบเป็นแบบมีสายดิน (ปลั๊ก 3 ขา)",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "3. สายไฟไม่มีรอยไหม้ และ/หรือไม่มีรอยแยกของเปลือกหุ้มสายไฟด้านนอก",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "4. มีการจัดเก็บสายไฟของอุปกรณ์เรียบร้อย ไม่กีดขวางทางเดิน",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "5. ใบพัดพัดลมต้องอยู่ในสภาพสมบูรณ์ ไม่คดงอหรือแตกร้าว",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "6. มีฝาครอบใบพัด ติดตั้งแข็งแรง และอยู่ในสภาพสมบูรณ์",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "7. เสียงมอเตอร์ทำงานปรกติ",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "8. สวิทซ์ปิด-เปิด ทำงานได้เป็นปรกติ",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "9. พื้นที่ที่ใช้วางอุปกรณ์ไม่ลาดเอียงหรือชำรุด",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "10. พื้นอาคารบริเวณจุดที่ใช้วางอุปกรณ์ไม่มีน้ำหรือของเหลวที่อาจทำให้ลื่น",
+        "status": "pass",
+        "note": ""
+      }
+    ],
+    "overallResult": "pass",
+    "photosBefore": [],
+    "photosAfter": [
+      "/uploads/sample_inspection_proof.png"
+    ],
+    "hasDefect": false,
+    "defectDescription": "",
+    "repairStatus": "none",
+    "notes": "สภาพดีเยี่ยมพร้อมใช้งานตามมาตรฐานความปลอดภัย SCML",
+    "submittedAt": "2026-11-21T13:18:35.120Z",
+    "_id": "af0301a0-aac6-47de-aee5-aafa5628fc45",
+    "id": "af0301a0-aac6-47de-aee5-aafa5628fc45",
+    "createdAt": "2026-11-24T09:18:35.121Z",
+    "updatedAt": "2026-11-24T09:18:35.121Z",
+    "stickerEligible": true,
+    "stickerIssued": false,
+    "stickerAffixed": false
+  },
+  {
+    "equipment": "5b62f2cb-b2a2-467a-9e3e-90aa7d6bdcbc",
+    "equipmentAssetId": "UT-021",
+    "equipmentName": "เครื่องชั่งน้ำหนักดิจิทัลความเที่ยงตรงสูง (Weighting Machine) (UT)",
+    "equipmentCategory": "เครื่องชั่ง",
+    "department": "UT",
+    "responsibleArea": "อาคารสาธารณูปโภค Chiller / Boiler / WTP (Utilities) - จุดติดตั้งที่ 21",
+    "inspector": "151695c1-d441-4bc8-928d-45d5a634e19b",
+    "inspectorName": "นายประสิทธิ์ สุขสมบัติ (ตัวแทน UT)",
+    "inspectionMonth": "2026-11",
+    "checklist": [
+      {
+        "item": "1. เต้าเสียบอยู่ในสภาพดี ไม่แตกร้าว",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "2. เต้าเสียบเป็นแบบมีสายดิน (ปลั๊ก 3 ขา)",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "3. สายไฟไม่มีรอยไหม้ และ/หรือไม่มีรอยแยกของเปลือกหุ้มสายไฟด้านนอก",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "4. มีการจัดเก็บสายไฟของอุปกรณ์เรียบร้อย ไม่กีดขวางทางเดิน",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "5. ปุ่มกด จอแสดงผล หรือฝาครอบของเครื่องอยู่ในสภาพดี ไม่ชำรุด อ่านค่านิ่ง",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "6. พื้นที่ที่ใช้วางอุปกรณ์ได้ระนาบ ไม่ลาดเอียงหรือชำรุด",
+        "status": "pass",
+        "note": ""
+      }
+    ],
+    "overallResult": "pass",
+    "photosBefore": [],
+    "photosAfter": [
+      "/uploads/sample_inspection_proof.png"
+    ],
+    "hasDefect": false,
+    "defectDescription": "",
+    "repairStatus": "none",
+    "notes": "สภาพดีเยี่ยมพร้อมใช้งานตามมาตรฐานความปลอดภัย SCML",
+    "submittedAt": "2026-11-21T01:18:35.128Z",
+    "_id": "43f82562-7580-4346-8c6c-576982add8f5",
+    "id": "43f82562-7580-4346-8c6c-576982add8f5",
+    "createdAt": "2026-11-24T09:18:35.129Z",
+    "updatedAt": "2026-11-24T09:18:35.129Z",
+    "stickerEligible": true,
+    "stickerIssued": false,
+    "stickerAffixed": false
+  },
+  {
+    "equipment": "c937995d-c262-426d-81cc-806c4e500592",
+    "equipmentAssetId": "UT-024",
+    "equipmentName": "ตู้กดน้ำดื่มสวัสดิการ ร้อน-เย็น (Water Dispenser) (UT)",
+    "equipmentCategory": "ตู้กดน้ำดื่ม",
+    "department": "UT",
+    "responsibleArea": "อาคารสาธารณูปโภค Chiller / Boiler / WTP (Utilities) - จุดติดตั้งที่ 24",
+    "inspector": "151695c1-d441-4bc8-928d-45d5a634e19b",
+    "inspectorName": "นายประสิทธิ์ สุขสมบัติ (ตัวแทน UT)",
+    "inspectionMonth": "2026-11",
+    "checklist": [
+      {
+        "item": "1. เต้าเสียบอยู่ในสภาพดี ไม่แตกร้าว",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "2. เต้าเสียบเป็นแบบมีสายดิน (ปลั๊ก 3 ขา) และต่อสายดินลงดิน",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "3. สายไฟไม่มีรอยไหม้ และ/หรือไม่มีรอยแยกของเปลือกหุ้มสายไฟด้านนอก",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "4. มีการจัดเก็บสายไฟของอุปกรณ์เรียบร้อย ไม่กีดขวางทางเดิน",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "5. ปุ่มกด/ก้าน สำหรับกดน้ำ ทำงานได้เป็นปรกติ ไม่ค้าง",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "6. พื้นที่ที่ใช้วางอุปกรณ์ไม่ลาดเอียงหรือชำรุด",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "7. พื้นอาคารบริเวณจุดที่ใช้วางอุปกรณ์ไม่มีน้ำหรือของเหลวที่อาจทำให้ลื่น ถาดน้ำทิ้งไม่ล้น",
+        "status": "pass",
+        "note": ""
+      }
+    ],
+    "overallResult": "pass",
+    "photosBefore": [],
+    "photosAfter": [
+      "/uploads/sample_inspection_proof.png"
+    ],
+    "hasDefect": false,
+    "defectDescription": "",
+    "repairStatus": "none",
+    "notes": "สภาพดีเยี่ยมพร้อมใช้งานตามมาตรฐานความปลอดภัย SCML",
+    "submittedAt": "2026-11-20T13:18:35.135Z",
+    "_id": "f445f6a1-eb0b-4094-99f3-1bf6363340fd",
+    "id": "f445f6a1-eb0b-4094-99f3-1bf6363340fd",
+    "createdAt": "2026-11-24T09:18:35.136Z",
+    "updatedAt": "2026-11-24T09:18:35.136Z",
+    "stickerEligible": true,
+    "stickerIssued": false,
+    "stickerAffixed": false
+  },
+  {
+    "equipment": "4ca1471a-29bb-42be-870c-6b0edab6f075",
+    "equipmentAssetId": "MT2-001",
+    "equipmentName": "ตู้ควบคุมระบบไฟฟ้าประจำพื้นที่ (Electrical Panel MDB) (MT2)",
+    "equipmentCategory": "แผงควบคุมกระแสไฟฟ้า",
+    "department": "MT2",
+    "responsibleArea": "โรงซ่อมบำรุง 2 และงานแม่พิมพ์ CNC (Tooling & Machine Shop) - จุดติดตั้งที่ 1",
+    "inspector": "3e29de8b-f3e9-49fe-9fd3-daa2a0670bda",
+    "inspectorName": "นายธีรพล ช่างแม่พิมพ์ (ตัวแทน MT2)",
+    "inspectionMonth": "2026-11",
+    "checklist": [
+      {
+        "item": "1. สภาพตู้ภายนอกดี ไม่บุบ เป็นสนิม หรือฉีกขาด มีกุญแจล็อคประตู ไม่ติดตั้งในที่มีน้ำขัง หรือฝนสาด มีไฟแสดงสถานะ",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "2. การต่อสายไฟภายในเป็นระเบียบไม่ยุ่งเหยิง",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "3. มีป้ายบอกชื่อสายไฟฟ้า (Cable tag)",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "4. มีสายดิน หรือต่อผ่าน safety box (breaker) ต้องติดตั้งระบบ ELCB (ระบบป้องกันกระแสไฟรั่ว)",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "5. ติดคำแนะนำวิธีการใช้งาน ชื่อ รูปภาพ และเบอร์โทรศัพท์ของผู้ดูแล",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "6. สายไฟต้องเป็นไปตามมาตรฐาน ต่อ/ยึดสายมั่นคง สายไม่ฉีกขาด",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "7. มีการตรวจสอบ Breaker (test trip ELCB)",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "8. ติดสัญลักษณ์ความปลอดภัย (Safety sign)",
+        "status": "pass",
+        "note": ""
+      }
+    ],
+    "overallResult": "pass",
+    "photosBefore": [],
+    "photosAfter": [
+      "/uploads/sample_inspection_proof.png"
+    ],
+    "hasDefect": false,
+    "defectDescription": "",
+    "repairStatus": "none",
+    "notes": "สภาพดีเยี่ยมพร้อมใช้งานตามมาตรฐานความปลอดภัย SCML",
+    "submittedAt": "2026-11-24T09:18:35.141Z",
+    "_id": "d7b14c49-d7d6-4363-8859-716732b2922b",
+    "id": "d7b14c49-d7d6-4363-8859-716732b2922b",
+    "createdAt": "2026-11-24T09:18:35.142Z",
+    "updatedAt": "2026-11-24T09:18:35.142Z",
+    "stickerEligible": true,
+    "stickerIssued": false,
+    "stickerAffixed": false
+  },
+  {
+    "equipment": "5e7c092e-8eb0-4118-969f-3578a660d556",
+    "equipmentAssetId": "MT2-002",
+    "equipmentName": "รอกโซ่ไฟฟ้ายกของ (Electric Chain Hoist) (MT2)",
+    "equipmentCategory": "เครนและรอก",
+    "department": "MT2",
+    "responsibleArea": "โรงซ่อมบำรุง 2 และงานแม่พิมพ์ CNC (Tooling & Machine Shop) - จุดติดตั้งที่ 2",
+    "inspector": "3e29de8b-f3e9-49fe-9fd3-daa2a0670bda",
+    "inspectorName": "นายธีรพล ช่างแม่พิมพ์ (ตัวแทน MT2)",
+    "inspectionMonth": "2026-11",
+    "checklist": [
+      {
+        "item": "1. น็อตยึดโครงสร้างอยู่ในสภาพดี ไม่ชำรุด",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "2. จานโซ่มีสภาพดี ไม่แตกร้าว",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "3. ประกับ และสลักล็อคคอตะขอไม่แตกร้าว",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "4. ตะขอไม่มีร่องรอยแตกร้าว หรือบิดงอเสียรูปทรง",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "5. โซ่ไม่บิดเบี้ยว หักงอ ไม่เป็นสนิม หรือผุกร่อน",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "6. เมื่อใช้มือดึงโซ่กลับไป-มา ต้องไม่มีการติดขัด",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "7. คาน โครงสร้าง มั่นคงแข็งแรง",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "8. มีเลขบอกพิกัดการใช้งานของรอกชัดเจน",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "9. สวิทช์ควบคุมการยกใช้งานได้ดี",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "10. การเคลื่อนตัวของเครนเป็นปกติ",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "11. สัญญาณเตือนขณะเคลื่อนที่ทำงานเป็นปกติ",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "12. ปุ่มหยุดฉุกเฉิน (Emergency Stop) ทำงานปกติ",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "13. ระบบหยุดอัตโนมัติของเครนทำงานเป็นปกติ",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "14. พื้นที่ทำงานสะอาดเรียบร้อย ไม่มีสิ่งกีดขวางการทำงาน",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "15. ไม่มีบุคคลที่ไม่เกี่ยวข้องในบริเวณจุดปฏิบัติงาน และมีป้ายเตือน",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "16. ผู้ปฏิบัติงานสวมอุปกรณ์ PPE อย่างเหมาะสมกับงาน",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "17. น้ำหนักสิ่งของที่จะทำการยกไม่เกินพิกัดรอก",
+        "status": "pass",
+        "note": ""
+      }
+    ],
+    "overallResult": "pass",
+    "photosBefore": [],
+    "photosAfter": [
+      "/uploads/sample_inspection_proof.png"
+    ],
+    "hasDefect": false,
+    "defectDescription": "",
+    "repairStatus": "none",
+    "notes": "สภาพดีเยี่ยมพร้อมใช้งานตามมาตรฐานความปลอดภัย SCML",
+    "submittedAt": "2026-11-24T05:18:35.146Z",
+    "_id": "be9957be-7b0d-4045-a9e4-be00087a17b0",
+    "id": "be9957be-7b0d-4045-a9e4-be00087a17b0",
+    "createdAt": "2026-11-24T09:18:35.147Z",
+    "updatedAt": "2026-11-24T09:18:35.147Z",
+    "stickerEligible": true,
+    "stickerIssued": false,
+    "stickerAffixed": false
+  },
+  {
+    "equipment": "21beadcd-ef6f-4d9c-ab2b-6b751a9d6c04",
+    "equipmentAssetId": "MT2-003",
+    "equipmentName": "เครื่องเชื่อมไฟฟ้าอินเวอร์เตอร์ (Inverter Welder) (MT2)",
+    "equipmentCategory": "เครื่องเชื่อมไฟฟ้า",
+    "department": "MT2",
+    "responsibleArea": "โรงซ่อมบำรุง 2 และงานแม่พิมพ์ CNC (Tooling & Machine Shop) - จุดติดตั้งที่ 3",
+    "inspector": "3e29de8b-f3e9-49fe-9fd3-daa2a0670bda",
+    "inspectorName": "นายธีรพล ช่างแม่พิมพ์ (ตัวแทน MT2)",
+    "inspectionMonth": "2026-11",
+    "checklist": [
+      {
+        "item": "1. ตู้โหลดจ่ายไฟฟ้า (ตัวตู้แข็งแรง, ป้องกันน้ำได้, มีเบรคเกอร์ควบคุม)",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "2. ระบบสายดิน (มีสายดินที่ตู้โหลดไฟฟ้า และที่ตัวตู้เชื่อม)",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "3. สายไฟฟ้า (สภาพของฉนวน และบริเวณจุดต่อ)",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "4. ขั้วต่อไฟฟ้า (ขั้ว เอาท์-พุต ตู้เชื่อมขันสกรูแน่น พันเทปสายไฟ)",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "5. เบรคเกอร์ประจำเครื่อง (มีเบรคเกอร์เป็นสวิทซ์ปิด-เปิด)",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "6. หัวจับลวดเชื่อม (หัวจับแน่น แข็งแรง ไม่มีกระแสไฟฟ้ารั่ว)",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "7. ถุงมือ และหน้ากาก (มีถุงมือหนัง หน้ากากป้องกันประกายไฟ)",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "8. อุปกรณ์ดับเพลิง (มีถังดับเพลิงมือถือติดตั้งในบริเวณทำงาน)",
+        "status": "pass",
+        "note": ""
+      }
+    ],
+    "overallResult": "pass",
+    "photosBefore": [],
+    "photosAfter": [
+      "/uploads/sample_inspection_proof.png"
+    ],
+    "hasDefect": false,
+    "defectDescription": "",
+    "repairStatus": "none",
+    "notes": "สภาพดีเยี่ยมพร้อมใช้งานตามมาตรฐานความปลอดภัย SCML",
+    "submittedAt": "2026-11-24T01:18:35.152Z",
+    "_id": "173a8ec5-1d5d-43d8-bd2f-9a95a99d6a40",
+    "id": "173a8ec5-1d5d-43d8-bd2f-9a95a99d6a40",
+    "createdAt": "2026-11-24T09:18:35.153Z",
+    "updatedAt": "2026-11-24T09:18:35.153Z",
+    "stickerEligible": true,
+    "stickerIssued": false,
+    "stickerAffixed": false
+  },
+  {
+    "equipment": "8f766009-0ee4-4098-9fe8-1617346ad384",
+    "equipmentAssetId": "MT2-009",
+    "equipmentName": "เครื่องดูดฝุ่นอุตสาหกรรมแห้ง-เปียก (Vacuum Cleaner) (MT2)",
+    "equipmentCategory": "เครื่องดูดฝุ่น",
+    "department": "MT2",
+    "responsibleArea": "โรงซ่อมบำรุง 2 และงานแม่พิมพ์ CNC (Tooling & Machine Shop) - จุดติดตั้งที่ 9",
+    "inspector": "3e29de8b-f3e9-49fe-9fd3-daa2a0670bda",
+    "inspectorName": "นายธีรพล ช่างแม่พิมพ์ (ตัวแทน MT2)",
+    "inspectionMonth": "2026-11",
+    "checklist": [
+      {
+        "item": "1. ตู้โหลดจ่ายไฟ (แข็งแรง ป้องกันน้ำได้ มีเบรคเกอร์ควบคุม)",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "2. โครงสร้างภายนอก (แข็งแรง น็อต สกรูขันแน่นทุกตัว)",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "3. ระบบสายกราวน์ (มีการต่อสายกราวน์ที่ตู้และที่เต้ารับ)",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "4. สวิชต์ปิด - เปิด (ใช้งานได้ดี ไม่ติดขัด)",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "5. สภาพท่อยาง (ต้องไม่แตก หรือมีรอยรั่ว)",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "6. สภาพสายไฟ (เต้าเสียบ ฉนวนต้องไม่ชำรุด เสียงเครื่องไม่ดังผิดปกติ)",
+        "status": "pass",
+        "note": ""
+      }
+    ],
+    "overallResult": "pass",
+    "photosBefore": [],
+    "photosAfter": [
+      "/uploads/sample_inspection_proof.png"
+    ],
+    "hasDefect": false,
+    "defectDescription": "",
+    "repairStatus": "none",
+    "notes": "สภาพดีเยี่ยมพร้อมใช้งานตามมาตรฐานความปลอดภัย SCML",
+    "submittedAt": "2026-11-23T01:18:35.159Z",
+    "_id": "d39e4289-1d45-4f36-ab66-02a021d0f295",
+    "id": "d39e4289-1d45-4f36-ab66-02a021d0f295",
+    "createdAt": "2026-11-24T09:18:35.161Z",
+    "updatedAt": "2026-11-24T09:18:35.161Z",
+    "stickerEligible": true,
+    "stickerIssued": false,
+    "stickerAffixed": false
+  },
+  {
+    "equipment": "f846d3fb-3a80-4c59-a4e7-53f17f10fa39",
+    "equipmentAssetId": "MT2-013",
+    "equipmentName": "ปั๊มลมลูกสูบอัดอากาศ (Piston Air Compressor) (MT2)",
+    "equipmentCategory": "ปั๊มลม",
+    "department": "MT2",
+    "responsibleArea": "โรงซ่อมบำรุง 2 และงานแม่พิมพ์ CNC (Tooling & Machine Shop) - จุดติดตั้งที่ 13",
+    "inspector": "3e29de8b-f3e9-49fe-9fd3-daa2a0670bda",
+    "inspectorName": "นายธีรพล ช่างแม่พิมพ์ (ตัวแทน MT2)",
+    "inspectionMonth": "2026-11",
+    "checklist": [
+      {
+        "item": "1. สภาพโครงสร้างภายนอกแข็งแรง ใช้งานได้ดี",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "2. ฝาครอบเครื่องยนต์ และสายพานไม่ชำรุด",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "3. สายไฟ และปลั๊กไม่ชำรุด ฉีกขาด",
+        "status": "fail",
+        "note": "สายไฟมีรอยปริแตกใกล้หัวปลั๊ก ต้องซ่อมแซม"
+      },
+      {
+        "item": "4. เกจวัดค่าความดันมีสภาพดี ไม่ชำรุด อ่านค่าได้ชัดเจน",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "5. สายลมมีสภาพดี ไม่แตกลายงา ไม่มีลมรั่ว",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "6. มีอุปกรณ์ป้องกันแรงดันลมเกิน (Safety Relief Valve) และใช้งานได้ดี",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "7. ล้อปั๊มลมสามารถใช้งานได้ดี มั่นคง",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "8. น้ำมันเครื่อง/สารหล่อลื่นมีปริมาณเพียงพอและไม่มีรอยรั่วซึม",
+        "status": "pass",
+        "note": ""
+      }
+    ],
+    "overallResult": "fail",
+    "photosBefore": [],
+    "photosAfter": [
+      "/uploads/sample_inspection_proof.png"
+    ],
+    "hasDefect": true,
+    "defectDescription": "สายไฟชำรุดมีรอยแยกของฉนวนภายนอก",
+    "repairStatus": "pending",
+    "notes": "แจ้งฝ่ายซ่อมบำรุงเข้าพันเทปและเปลี่ยนปลั๊กใหม่",
+    "submittedAt": "2026-11-22T09:18:35.168Z",
+    "_id": "05586919-fb26-4252-a55d-501d3ddfdfef",
+    "id": "05586919-fb26-4252-a55d-501d3ddfdfef",
+    "createdAt": "2026-11-24T09:18:35.169Z",
+    "updatedAt": "2026-11-24T09:18:35.169Z",
+    "stickerEligible": false,
+    "stickerIssued": false,
+    "stickerAffixed": false
+  },
+  {
+    "equipment": "db303a16-abc2-455a-9d00-b789a01d350c",
+    "equipmentAssetId": "MT2-018",
+    "equipmentName": "พัดลมอุตสาหกรรมระบายอากาศ 3 ขา (Industrial Fan) (MT2)",
+    "equipmentCategory": "พัดลมอุตสาหกรรม",
+    "department": "MT2",
+    "responsibleArea": "โรงซ่อมบำรุง 2 และงานแม่พิมพ์ CNC (Tooling & Machine Shop) - จุดติดตั้งที่ 18",
+    "inspector": "3e29de8b-f3e9-49fe-9fd3-daa2a0670bda",
+    "inspectorName": "นายธีรพล ช่างแม่พิมพ์ (ตัวแทน MT2)",
+    "inspectionMonth": "2026-11",
+    "checklist": [
+      {
+        "item": "1. เต้าเสียบอยู่ในสภาพดี ไม่แตกร้าว",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "2. เต้าเสียบเป็นแบบมีสายดิน (ปลั๊ก 3 ขา)",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "3. สายไฟไม่มีรอยไหม้ และ/หรือไม่มีรอยแยกของเปลือกหุ้มสายไฟด้านนอก",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "4. มีการจัดเก็บสายไฟของอุปกรณ์เรียบร้อย ไม่กีดขวางทางเดิน",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "5. ใบพัดพัดลมต้องอยู่ในสภาพสมบูรณ์ ไม่คดงอหรือแตกร้าว",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "6. มีฝาครอบใบพัด ติดตั้งแข็งแรง และอยู่ในสภาพสมบูรณ์",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "7. เสียงมอเตอร์ทำงานปรกติ",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "8. สวิทซ์ปิด-เปิด ทำงานได้เป็นปรกติ",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "9. พื้นที่ที่ใช้วางอุปกรณ์ไม่ลาดเอียงหรือชำรุด",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "10. พื้นอาคารบริเวณจุดที่ใช้วางอุปกรณ์ไม่มีน้ำหรือของเหลวที่อาจทำให้ลื่น",
+        "status": "pass",
+        "note": ""
+      }
+    ],
+    "overallResult": "pass",
+    "photosBefore": [],
+    "photosAfter": [
+      "/uploads/sample_inspection_proof.png"
+    ],
+    "hasDefect": false,
+    "defectDescription": "",
+    "repairStatus": "none",
+    "notes": "สภาพดีเยี่ยมพร้อมใช้งานตามมาตรฐานความปลอดภัย SCML",
+    "submittedAt": "2026-11-21T13:18:35.174Z",
+    "_id": "82321ea4-b0ca-4457-9379-c2aea4ea3d69",
+    "id": "82321ea4-b0ca-4457-9379-c2aea4ea3d69",
+    "createdAt": "2026-11-24T09:18:35.175Z",
+    "updatedAt": "2026-11-24T09:18:35.175Z",
+    "stickerEligible": true,
+    "stickerIssued": false,
+    "stickerAffixed": false
+  },
+  {
+    "equipment": "12ef8147-77f1-4a5f-bfd5-bd80a1cccf8c",
+    "equipmentAssetId": "MT2-021",
+    "equipmentName": "เครื่องชั่งน้ำหนักดิจิทัลความเที่ยงตรงสูง (Weighting Machine) (MT2)",
+    "equipmentCategory": "เครื่องชั่ง",
+    "department": "MT2",
+    "responsibleArea": "โรงซ่อมบำรุง 2 และงานแม่พิมพ์ CNC (Tooling & Machine Shop) - จุดติดตั้งที่ 21",
+    "inspector": "3e29de8b-f3e9-49fe-9fd3-daa2a0670bda",
+    "inspectorName": "นายธีรพล ช่างแม่พิมพ์ (ตัวแทน MT2)",
+    "inspectionMonth": "2026-11",
+    "checklist": [
+      {
+        "item": "1. เต้าเสียบอยู่ในสภาพดี ไม่แตกร้าว",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "2. เต้าเสียบเป็นแบบมีสายดิน (ปลั๊ก 3 ขา)",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "3. สายไฟไม่มีรอยไหม้ และ/หรือไม่มีรอยแยกของเปลือกหุ้มสายไฟด้านนอก",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "4. มีการจัดเก็บสายไฟของอุปกรณ์เรียบร้อย ไม่กีดขวางทางเดิน",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "5. ปุ่มกด จอแสดงผล หรือฝาครอบของเครื่องอยู่ในสภาพดี ไม่ชำรุด อ่านค่านิ่ง",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "6. พื้นที่ที่ใช้วางอุปกรณ์ได้ระนาบ ไม่ลาดเอียงหรือชำรุด",
+        "status": "pass",
+        "note": ""
+      }
+    ],
+    "overallResult": "pass",
+    "photosBefore": [],
+    "photosAfter": [
+      "/uploads/sample_inspection_proof.png"
+    ],
+    "hasDefect": false,
+    "defectDescription": "",
+    "repairStatus": "none",
+    "notes": "สภาพดีเยี่ยมพร้อมใช้งานตามมาตรฐานความปลอดภัย SCML",
+    "submittedAt": "2026-11-21T01:18:35.181Z",
+    "_id": "9034a6f1-8b33-4e57-b43d-0e513dda13c9",
+    "id": "9034a6f1-8b33-4e57-b43d-0e513dda13c9",
+    "createdAt": "2026-11-24T09:18:35.183Z",
+    "updatedAt": "2026-11-24T09:18:35.183Z",
+    "stickerEligible": true,
+    "stickerIssued": false,
+    "stickerAffixed": false
+  },
+  {
+    "equipment": "f6a84a15-eb96-4af2-8beb-29dc0e3c12ad",
+    "equipmentAssetId": "MT2-024",
+    "equipmentName": "ตู้กดน้ำดื่มสวัสดิการ ร้อน-เย็น (Water Dispenser) (MT2)",
+    "equipmentCategory": "ตู้กดน้ำดื่ม",
+    "department": "MT2",
+    "responsibleArea": "โรงซ่อมบำรุง 2 และงานแม่พิมพ์ CNC (Tooling & Machine Shop) - จุดติดตั้งที่ 24",
+    "inspector": "3e29de8b-f3e9-49fe-9fd3-daa2a0670bda",
+    "inspectorName": "นายธีรพล ช่างแม่พิมพ์ (ตัวแทน MT2)",
+    "inspectionMonth": "2026-11",
+    "checklist": [
+      {
+        "item": "1. เต้าเสียบอยู่ในสภาพดี ไม่แตกร้าว",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "2. เต้าเสียบเป็นแบบมีสายดิน (ปลั๊ก 3 ขา) และต่อสายดินลงดิน",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "3. สายไฟไม่มีรอยไหม้ และ/หรือไม่มีรอยแยกของเปลือกหุ้มสายไฟด้านนอก",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "4. มีการจัดเก็บสายไฟของอุปกรณ์เรียบร้อย ไม่กีดขวางทางเดิน",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "5. ปุ่มกด/ก้าน สำหรับกดน้ำ ทำงานได้เป็นปรกติ ไม่ค้าง",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "6. พื้นที่ที่ใช้วางอุปกรณ์ไม่ลาดเอียงหรือชำรุด",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "7. พื้นอาคารบริเวณจุดที่ใช้วางอุปกรณ์ไม่มีน้ำหรือของเหลวที่อาจทำให้ลื่น ถาดน้ำทิ้งไม่ล้น",
+        "status": "pass",
+        "note": ""
+      }
+    ],
+    "overallResult": "pass",
+    "photosBefore": [],
+    "photosAfter": [
+      "/uploads/sample_inspection_proof.png"
+    ],
+    "hasDefect": false,
+    "defectDescription": "",
+    "repairStatus": "none",
+    "notes": "สภาพดีเยี่ยมพร้อมใช้งานตามมาตรฐานความปลอดภัย SCML",
+    "submittedAt": "2026-11-20T13:18:35.186Z",
+    "_id": "c5a71bc6-b675-4c6b-849a-0c38e00327d2",
+    "id": "c5a71bc6-b675-4c6b-849a-0c38e00327d2",
+    "createdAt": "2026-11-24T09:18:35.188Z",
+    "updatedAt": "2026-11-24T09:18:35.188Z",
+    "stickerEligible": true,
+    "stickerIssued": false,
+    "stickerAffixed": false
+  },
+  {
+    "equipment": "e41ac7dd-31c9-41c2-9750-2f607070412b",
+    "equipmentAssetId": "QAQC-001",
+    "equipmentName": "ตู้ควบคุมระบบไฟฟ้าประจำพื้นที่ (Electrical Panel MDB) (QAQC)",
+    "equipmentCategory": "แผงควบคุมกระแสไฟฟ้า",
+    "department": "QAQC",
+    "responsibleArea": "ห้องปฏิบัติการตรวจสอบคุณภาพ (QA & QC Analytical Lab) - จุดติดตั้งที่ 1",
+    "inspector": "724b9f2e-be54-4cd9-8d9c-0ce847ac1691",
+    "inspectorName": "นางสาวกานดา ตรวจสอบ (ตัวแทน QA&QC)",
+    "inspectionMonth": "2026-11",
+    "checklist": [
+      {
+        "item": "1. สภาพตู้ภายนอกดี ไม่บุบ เป็นสนิม หรือฉีกขาด มีกุญแจล็อคประตู ไม่ติดตั้งในที่มีน้ำขัง หรือฝนสาด มีไฟแสดงสถานะ",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "2. การต่อสายไฟภายในเป็นระเบียบไม่ยุ่งเหยิง",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "3. มีป้ายบอกชื่อสายไฟฟ้า (Cable tag)",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "4. มีสายดิน หรือต่อผ่าน safety box (breaker) ต้องติดตั้งระบบ ELCB (ระบบป้องกันกระแสไฟรั่ว)",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "5. ติดคำแนะนำวิธีการใช้งาน ชื่อ รูปภาพ และเบอร์โทรศัพท์ของผู้ดูแล",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "6. สายไฟต้องเป็นไปตามมาตรฐาน ต่อ/ยึดสายมั่นคง สายไม่ฉีกขาด",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "7. มีการตรวจสอบ Breaker (test trip ELCB)",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "8. ติดสัญลักษณ์ความปลอดภัย (Safety sign)",
+        "status": "pass",
+        "note": ""
+      }
+    ],
+    "overallResult": "pass",
+    "photosBefore": [],
+    "photosAfter": [
+      "/uploads/sample_inspection_proof.png"
+    ],
+    "hasDefect": false,
+    "defectDescription": "",
+    "repairStatus": "none",
+    "notes": "สภาพดีเยี่ยมพร้อมใช้งานตามมาตรฐานความปลอดภัย SCML",
+    "submittedAt": "2026-11-24T09:18:35.193Z",
+    "_id": "4fa91e35-9771-47e1-89c7-ac0721b81864",
+    "id": "4fa91e35-9771-47e1-89c7-ac0721b81864",
+    "createdAt": "2026-11-24T09:18:35.194Z",
+    "updatedAt": "2026-11-24T09:18:35.194Z",
+    "stickerEligible": true,
+    "stickerIssued": false,
+    "stickerAffixed": false
+  },
+  {
+    "equipment": "6a980b84-594f-48df-80c2-252c9ebc4a85",
+    "equipmentAssetId": "QAQC-002",
+    "equipmentName": "รอกโซ่ไฟฟ้ายกของ (Electric Chain Hoist) (QAQC)",
+    "equipmentCategory": "เครนและรอก",
+    "department": "QAQC",
+    "responsibleArea": "ห้องปฏิบัติการตรวจสอบคุณภาพ (QA & QC Analytical Lab) - จุดติดตั้งที่ 2",
+    "inspector": "724b9f2e-be54-4cd9-8d9c-0ce847ac1691",
+    "inspectorName": "นางสาวกานดา ตรวจสอบ (ตัวแทน QA&QC)",
+    "inspectionMonth": "2026-11",
+    "checklist": [
+      {
+        "item": "1. น็อตยึดโครงสร้างอยู่ในสภาพดี ไม่ชำรุด",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "2. จานโซ่มีสภาพดี ไม่แตกร้าว",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "3. ประกับ และสลักล็อคคอตะขอไม่แตกร้าว",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "4. ตะขอไม่มีร่องรอยแตกร้าว หรือบิดงอเสียรูปทรง",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "5. โซ่ไม่บิดเบี้ยว หักงอ ไม่เป็นสนิม หรือผุกร่อน",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "6. เมื่อใช้มือดึงโซ่กลับไป-มา ต้องไม่มีการติดขัด",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "7. คาน โครงสร้าง มั่นคงแข็งแรง",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "8. มีเลขบอกพิกัดการใช้งานของรอกชัดเจน",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "9. สวิทช์ควบคุมการยกใช้งานได้ดี",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "10. การเคลื่อนตัวของเครนเป็นปกติ",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "11. สัญญาณเตือนขณะเคลื่อนที่ทำงานเป็นปกติ",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "12. ปุ่มหยุดฉุกเฉิน (Emergency Stop) ทำงานปกติ",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "13. ระบบหยุดอัตโนมัติของเครนทำงานเป็นปกติ",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "14. พื้นที่ทำงานสะอาดเรียบร้อย ไม่มีสิ่งกีดขวางการทำงาน",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "15. ไม่มีบุคคลที่ไม่เกี่ยวข้องในบริเวณจุดปฏิบัติงาน และมีป้ายเตือน",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "16. ผู้ปฏิบัติงานสวมอุปกรณ์ PPE อย่างเหมาะสมกับงาน",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "17. น้ำหนักสิ่งของที่จะทำการยกไม่เกินพิกัดรอก",
+        "status": "pass",
+        "note": ""
+      }
+    ],
+    "overallResult": "pass",
+    "photosBefore": [],
+    "photosAfter": [
+      "/uploads/sample_inspection_proof.png"
+    ],
+    "hasDefect": false,
+    "defectDescription": "",
+    "repairStatus": "none",
+    "notes": "สภาพดีเยี่ยมพร้อมใช้งานตามมาตรฐานความปลอดภัย SCML",
+    "submittedAt": "2026-11-24T05:18:35.198Z",
+    "_id": "b1d15a92-caa0-4f05-a3c8-defce56c4af0",
+    "id": "b1d15a92-caa0-4f05-a3c8-defce56c4af0",
+    "createdAt": "2026-11-24T09:18:35.199Z",
+    "updatedAt": "2026-11-24T09:18:35.199Z",
+    "stickerEligible": true,
+    "stickerIssued": false,
+    "stickerAffixed": false
+  },
+  {
+    "equipment": "a243a277-0f2b-4da3-92b9-4ccee412df3b",
+    "equipmentAssetId": "QAQC-003",
+    "equipmentName": "เครื่องเชื่อมไฟฟ้าอินเวอร์เตอร์ (Inverter Welder) (QAQC)",
+    "equipmentCategory": "เครื่องเชื่อมไฟฟ้า",
+    "department": "QAQC",
+    "responsibleArea": "ห้องปฏิบัติการตรวจสอบคุณภาพ (QA & QC Analytical Lab) - จุดติดตั้งที่ 3",
+    "inspector": "724b9f2e-be54-4cd9-8d9c-0ce847ac1691",
+    "inspectorName": "นางสาวกานดา ตรวจสอบ (ตัวแทน QA&QC)",
+    "inspectionMonth": "2026-11",
+    "checklist": [
+      {
+        "item": "1. ตู้โหลดจ่ายไฟฟ้า (ตัวตู้แข็งแรง, ป้องกันน้ำได้, มีเบรคเกอร์ควบคุม)",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "2. ระบบสายดิน (มีสายดินที่ตู้โหลดไฟฟ้า และที่ตัวตู้เชื่อม)",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "3. สายไฟฟ้า (สภาพของฉนวน และบริเวณจุดต่อ)",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "4. ขั้วต่อไฟฟ้า (ขั้ว เอาท์-พุต ตู้เชื่อมขันสกรูแน่น พันเทปสายไฟ)",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "5. เบรคเกอร์ประจำเครื่อง (มีเบรคเกอร์เป็นสวิทซ์ปิด-เปิด)",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "6. หัวจับลวดเชื่อม (หัวจับแน่น แข็งแรง ไม่มีกระแสไฟฟ้ารั่ว)",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "7. ถุงมือ และหน้ากาก (มีถุงมือหนัง หน้ากากป้องกันประกายไฟ)",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "8. อุปกรณ์ดับเพลิง (มีถังดับเพลิงมือถือติดตั้งในบริเวณทำงาน)",
+        "status": "pass",
+        "note": ""
+      }
+    ],
+    "overallResult": "pass",
+    "photosBefore": [],
+    "photosAfter": [
+      "/uploads/sample_inspection_proof.png"
+    ],
+    "hasDefect": false,
+    "defectDescription": "",
+    "repairStatus": "none",
+    "notes": "สภาพดีเยี่ยมพร้อมใช้งานตามมาตรฐานความปลอดภัย SCML",
+    "submittedAt": "2026-11-24T01:18:35.204Z",
+    "_id": "04a862b5-39c9-4b50-af2b-f2c9548431f3",
+    "id": "04a862b5-39c9-4b50-af2b-f2c9548431f3",
+    "createdAt": "2026-11-24T09:18:35.205Z",
+    "updatedAt": "2026-11-24T09:18:35.205Z",
+    "stickerEligible": true,
+    "stickerIssued": false,
+    "stickerAffixed": false
+  },
+  {
+    "equipment": "be9443d2-ba17-4d7d-b651-2d65b1479f60",
+    "equipmentAssetId": "QAQC-009",
+    "equipmentName": "เครื่องดูดฝุ่นอุตสาหกรรมแห้ง-เปียก (Vacuum Cleaner) (QAQC)",
+    "equipmentCategory": "เครื่องดูดฝุ่น",
+    "department": "QAQC",
+    "responsibleArea": "ห้องปฏิบัติการตรวจสอบคุณภาพ (QA & QC Analytical Lab) - จุดติดตั้งที่ 9",
+    "inspector": "724b9f2e-be54-4cd9-8d9c-0ce847ac1691",
+    "inspectorName": "นางสาวกานดา ตรวจสอบ (ตัวแทน QA&QC)",
+    "inspectionMonth": "2026-11",
+    "checklist": [
+      {
+        "item": "1. ตู้โหลดจ่ายไฟ (แข็งแรง ป้องกันน้ำได้ มีเบรคเกอร์ควบคุม)",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "2. โครงสร้างภายนอก (แข็งแรง น็อต สกรูขันแน่นทุกตัว)",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "3. ระบบสายกราวน์ (มีการต่อสายกราวน์ที่ตู้และที่เต้ารับ)",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "4. สวิชต์ปิด - เปิด (ใช้งานได้ดี ไม่ติดขัด)",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "5. สภาพท่อยาง (ต้องไม่แตก หรือมีรอยรั่ว)",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "6. สภาพสายไฟ (เต้าเสียบ ฉนวนต้องไม่ชำรุด เสียงเครื่องไม่ดังผิดปกติ)",
+        "status": "pass",
+        "note": ""
+      }
+    ],
+    "overallResult": "pass",
+    "photosBefore": [],
+    "photosAfter": [
+      "/uploads/sample_inspection_proof.png"
+    ],
+    "hasDefect": false,
+    "defectDescription": "",
+    "repairStatus": "none",
+    "notes": "สภาพดีเยี่ยมพร้อมใช้งานตามมาตรฐานความปลอดภัย SCML",
+    "submittedAt": "2026-11-23T01:18:35.209Z",
+    "_id": "f540a020-0777-4826-be1a-6542d8b97fca",
+    "id": "f540a020-0777-4826-be1a-6542d8b97fca",
+    "createdAt": "2026-11-24T09:18:35.210Z",
+    "updatedAt": "2026-11-24T09:18:35.210Z",
+    "stickerEligible": true,
+    "stickerIssued": false,
+    "stickerAffixed": false
+  },
+  {
+    "equipment": "a167a6ac-c147-4e72-9eca-efb89f619389",
+    "equipmentAssetId": "QAQC-013",
+    "equipmentName": "ปั๊มลมลูกสูบอัดอากาศ (Piston Air Compressor) (QAQC)",
+    "equipmentCategory": "ปั๊มลม",
+    "department": "QAQC",
+    "responsibleArea": "ห้องปฏิบัติการตรวจสอบคุณภาพ (QA & QC Analytical Lab) - จุดติดตั้งที่ 13",
+    "inspector": "724b9f2e-be54-4cd9-8d9c-0ce847ac1691",
+    "inspectorName": "นางสาวกานดา ตรวจสอบ (ตัวแทน QA&QC)",
+    "inspectionMonth": "2026-11",
+    "checklist": [
+      {
+        "item": "1. สภาพโครงสร้างภายนอกแข็งแรง ใช้งานได้ดี",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "2. ฝาครอบเครื่องยนต์ และสายพานไม่ชำรุด",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "3. สายไฟ และปลั๊กไม่ชำรุด ฉีกขาด",
+        "status": "fail",
+        "note": "สายไฟมีรอยปริแตกใกล้หัวปลั๊ก ต้องซ่อมแซม"
+      },
+      {
+        "item": "4. เกจวัดค่าความดันมีสภาพดี ไม่ชำรุด อ่านค่าได้ชัดเจน",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "5. สายลมมีสภาพดี ไม่แตกลายงา ไม่มีลมรั่ว",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "6. มีอุปกรณ์ป้องกันแรงดันลมเกิน (Safety Relief Valve) และใช้งานได้ดี",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "7. ล้อปั๊มลมสามารถใช้งานได้ดี มั่นคง",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "8. น้ำมันเครื่อง/สารหล่อลื่นมีปริมาณเพียงพอและไม่มีรอยรั่วซึม",
+        "status": "pass",
+        "note": ""
+      }
+    ],
+    "overallResult": "fail",
+    "photosBefore": [],
+    "photosAfter": [
+      "/uploads/sample_inspection_proof.png"
+    ],
+    "hasDefect": true,
+    "defectDescription": "สายไฟชำรุดมีรอยแยกของฉนวนภายนอก",
+    "repairStatus": "pending",
+    "notes": "แจ้งฝ่ายซ่อมบำรุงเข้าพันเทปและเปลี่ยนปลั๊กใหม่",
+    "submittedAt": "2026-11-22T09:18:35.216Z",
+    "_id": "465f1401-6ea7-44fc-8bbf-52529cf03ef4",
+    "id": "465f1401-6ea7-44fc-8bbf-52529cf03ef4",
+    "createdAt": "2026-11-24T09:18:35.217Z",
+    "updatedAt": "2026-11-24T09:18:35.217Z",
+    "stickerEligible": false,
+    "stickerIssued": false,
+    "stickerAffixed": false
+  },
+  {
+    "equipment": "ad36a2c3-e756-438f-aac8-90da7436ce4f",
+    "equipmentAssetId": "QAQC-018",
+    "equipmentName": "พัดลมอุตสาหกรรมระบายอากาศ 3 ขา (Industrial Fan) (QAQC)",
+    "equipmentCategory": "พัดลมอุตสาหกรรม",
+    "department": "QAQC",
+    "responsibleArea": "ห้องปฏิบัติการตรวจสอบคุณภาพ (QA & QC Analytical Lab) - จุดติดตั้งที่ 18",
+    "inspector": "724b9f2e-be54-4cd9-8d9c-0ce847ac1691",
+    "inspectorName": "นางสาวกานดา ตรวจสอบ (ตัวแทน QA&QC)",
+    "inspectionMonth": "2026-11",
+    "checklist": [
+      {
+        "item": "1. เต้าเสียบอยู่ในสภาพดี ไม่แตกร้าว",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "2. เต้าเสียบเป็นแบบมีสายดิน (ปลั๊ก 3 ขา)",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "3. สายไฟไม่มีรอยไหม้ และ/หรือไม่มีรอยแยกของเปลือกหุ้มสายไฟด้านนอก",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "4. มีการจัดเก็บสายไฟของอุปกรณ์เรียบร้อย ไม่กีดขวางทางเดิน",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "5. ใบพัดพัดลมต้องอยู่ในสภาพสมบูรณ์ ไม่คดงอหรือแตกร้าว",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "6. มีฝาครอบใบพัด ติดตั้งแข็งแรง และอยู่ในสภาพสมบูรณ์",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "7. เสียงมอเตอร์ทำงานปรกติ",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "8. สวิทซ์ปิด-เปิด ทำงานได้เป็นปรกติ",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "9. พื้นที่ที่ใช้วางอุปกรณ์ไม่ลาดเอียงหรือชำรุด",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "10. พื้นอาคารบริเวณจุดที่ใช้วางอุปกรณ์ไม่มีน้ำหรือของเหลวที่อาจทำให้ลื่น",
+        "status": "pass",
+        "note": ""
+      }
+    ],
+    "overallResult": "pass",
+    "photosBefore": [],
+    "photosAfter": [
+      "/uploads/sample_inspection_proof.png"
+    ],
+    "hasDefect": false,
+    "defectDescription": "",
+    "repairStatus": "none",
+    "notes": "สภาพดีเยี่ยมพร้อมใช้งานตามมาตรฐานความปลอดภัย SCML",
+    "submittedAt": "2026-11-21T13:18:35.221Z",
+    "_id": "2292958d-1374-4366-bd61-addda3965f65",
+    "id": "2292958d-1374-4366-bd61-addda3965f65",
+    "createdAt": "2026-11-24T09:18:35.223Z",
+    "updatedAt": "2026-11-24T09:18:35.223Z",
+    "stickerEligible": true,
+    "stickerIssued": false,
+    "stickerAffixed": false
+  },
+  {
+    "equipment": "d8c3586f-3070-421c-96c3-3670be864857",
+    "equipmentAssetId": "QAQC-021",
+    "equipmentName": "เครื่องชั่งน้ำหนักดิจิทัลความเที่ยงตรงสูง (Weighting Machine) (QAQC)",
+    "equipmentCategory": "เครื่องชั่ง",
+    "department": "QAQC",
+    "responsibleArea": "ห้องปฏิบัติการตรวจสอบคุณภาพ (QA & QC Analytical Lab) - จุดติดตั้งที่ 21",
+    "inspector": "724b9f2e-be54-4cd9-8d9c-0ce847ac1691",
+    "inspectorName": "นางสาวกานดา ตรวจสอบ (ตัวแทน QA&QC)",
+    "inspectionMonth": "2026-11",
+    "checklist": [
+      {
+        "item": "1. เต้าเสียบอยู่ในสภาพดี ไม่แตกร้าว",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "2. เต้าเสียบเป็นแบบมีสายดิน (ปลั๊ก 3 ขา)",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "3. สายไฟไม่มีรอยไหม้ และ/หรือไม่มีรอยแยกของเปลือกหุ้มสายไฟด้านนอก",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "4. มีการจัดเก็บสายไฟของอุปกรณ์เรียบร้อย ไม่กีดขวางทางเดิน",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "5. ปุ่มกด จอแสดงผล หรือฝาครอบของเครื่องอยู่ในสภาพดี ไม่ชำรุด อ่านค่านิ่ง",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "6. พื้นที่ที่ใช้วางอุปกรณ์ได้ระนาบ ไม่ลาดเอียงหรือชำรุด",
+        "status": "pass",
+        "note": ""
+      }
+    ],
+    "overallResult": "pass",
+    "photosBefore": [],
+    "photosAfter": [
+      "/uploads/sample_inspection_proof.png"
+    ],
+    "hasDefect": false,
+    "defectDescription": "",
+    "repairStatus": "none",
+    "notes": "สภาพดีเยี่ยมพร้อมใช้งานตามมาตรฐานความปลอดภัย SCML",
+    "submittedAt": "2026-11-21T01:18:35.229Z",
+    "_id": "dc7b399f-3387-451a-8fd7-1d938f3af25d",
+    "id": "dc7b399f-3387-451a-8fd7-1d938f3af25d",
+    "createdAt": "2026-11-24T09:18:35.230Z",
+    "updatedAt": "2026-11-24T09:18:35.230Z",
+    "stickerEligible": true,
+    "stickerIssued": false,
+    "stickerAffixed": false
+  },
+  {
+    "equipment": "ea7e98b6-4562-416f-a836-12bc2303810a",
+    "equipmentAssetId": "QAQC-024",
+    "equipmentName": "ตู้กดน้ำดื่มสวัสดิการ ร้อน-เย็น (Water Dispenser) (QAQC)",
+    "equipmentCategory": "ตู้กดน้ำดื่ม",
+    "department": "QAQC",
+    "responsibleArea": "ห้องปฏิบัติการตรวจสอบคุณภาพ (QA & QC Analytical Lab) - จุดติดตั้งที่ 24",
+    "inspector": "724b9f2e-be54-4cd9-8d9c-0ce847ac1691",
+    "inspectorName": "นางสาวกานดา ตรวจสอบ (ตัวแทน QA&QC)",
+    "inspectionMonth": "2026-11",
+    "checklist": [
+      {
+        "item": "1. เต้าเสียบอยู่ในสภาพดี ไม่แตกร้าว",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "2. เต้าเสียบเป็นแบบมีสายดิน (ปลั๊ก 3 ขา) และต่อสายดินลงดิน",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "3. สายไฟไม่มีรอยไหม้ และ/หรือไม่มีรอยแยกของเปลือกหุ้มสายไฟด้านนอก",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "4. มีการจัดเก็บสายไฟของอุปกรณ์เรียบร้อย ไม่กีดขวางทางเดิน",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "5. ปุ่มกด/ก้าน สำหรับกดน้ำ ทำงานได้เป็นปรกติ ไม่ค้าง",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "6. พื้นที่ที่ใช้วางอุปกรณ์ไม่ลาดเอียงหรือชำรุด",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "7. พื้นอาคารบริเวณจุดที่ใช้วางอุปกรณ์ไม่มีน้ำหรือของเหลวที่อาจทำให้ลื่น ถาดน้ำทิ้งไม่ล้น",
+        "status": "pass",
+        "note": ""
+      }
+    ],
+    "overallResult": "pass",
+    "photosBefore": [],
+    "photosAfter": [
+      "/uploads/sample_inspection_proof.png"
+    ],
+    "hasDefect": false,
+    "defectDescription": "",
+    "repairStatus": "none",
+    "notes": "สภาพดีเยี่ยมพร้อมใช้งานตามมาตรฐานความปลอดภัย SCML",
+    "submittedAt": "2026-11-20T13:18:35.234Z",
+    "_id": "c88e8446-6bed-4702-9685-e78c7a7a968f",
+    "id": "c88e8446-6bed-4702-9685-e78c7a7a968f",
+    "createdAt": "2026-11-24T09:18:35.235Z",
+    "updatedAt": "2026-11-24T09:18:35.235Z",
+    "stickerEligible": true,
+    "stickerIssued": false,
+    "stickerAffixed": false
+  },
+  {
+    "equipment": "13acf5f0-88f6-41c1-bea3-dfb17fcbdbcd",
+    "equipmentAssetId": "SCWH-001",
+    "equipmentName": "ตู้ควบคุมระบบไฟฟ้าประจำพื้นที่ (Electrical Panel MDB) (SCWH)",
+    "equipmentCategory": "แผงควบคุมกระแสไฟฟ้า",
+    "department": "SCWH",
+    "responsibleArea": "คลังสินค้าวัตถุดิบและกระจายสินค้า (Supply Chain & Warehouse) - จุดติดตั้งที่ 1",
+    "inspector": "93d59a3c-b23a-4fa7-9aac-a96759972ed4",
+    "inspectorName": "นายมานพ คลังทอง (ตัวแทน SC&WH)",
+    "inspectionMonth": "2026-11",
+    "checklist": [
+      {
+        "item": "1. สภาพตู้ภายนอกดี ไม่บุบ เป็นสนิม หรือฉีกขาด มีกุญแจล็อคประตู ไม่ติดตั้งในที่มีน้ำขัง หรือฝนสาด มีไฟแสดงสถานะ",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "2. การต่อสายไฟภายในเป็นระเบียบไม่ยุ่งเหยิง",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "3. มีป้ายบอกชื่อสายไฟฟ้า (Cable tag)",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "4. มีสายดิน หรือต่อผ่าน safety box (breaker) ต้องติดตั้งระบบ ELCB (ระบบป้องกันกระแสไฟรั่ว)",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "5. ติดคำแนะนำวิธีการใช้งาน ชื่อ รูปภาพ และเบอร์โทรศัพท์ของผู้ดูแล",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "6. สายไฟต้องเป็นไปตามมาตรฐาน ต่อ/ยึดสายมั่นคง สายไม่ฉีกขาด",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "7. มีการตรวจสอบ Breaker (test trip ELCB)",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "8. ติดสัญลักษณ์ความปลอดภัย (Safety sign)",
+        "status": "pass",
+        "note": ""
+      }
+    ],
+    "overallResult": "pass",
+    "photosBefore": [],
+    "photosAfter": [
+      "/uploads/sample_inspection_proof.png"
+    ],
+    "hasDefect": false,
+    "defectDescription": "",
+    "repairStatus": "none",
+    "notes": "สภาพดีเยี่ยมพร้อมใช้งานตามมาตรฐานความปลอดภัย SCML",
+    "submittedAt": "2026-11-24T09:18:35.241Z",
+    "_id": "7258fa65-1b01-4351-8afd-cd494e994025",
+    "id": "7258fa65-1b01-4351-8afd-cd494e994025",
+    "createdAt": "2026-11-24T09:18:35.242Z",
+    "updatedAt": "2026-11-24T09:18:35.242Z",
+    "stickerEligible": true,
+    "stickerIssued": false,
+    "stickerAffixed": false
+  },
+  {
+    "equipment": "47e1cb2a-e726-4746-9deb-24548cb5b84c",
+    "equipmentAssetId": "SCWH-002",
+    "equipmentName": "รอกโซ่ไฟฟ้ายกของ (Electric Chain Hoist) (SCWH)",
+    "equipmentCategory": "เครนและรอก",
+    "department": "SCWH",
+    "responsibleArea": "คลังสินค้าวัตถุดิบและกระจายสินค้า (Supply Chain & Warehouse) - จุดติดตั้งที่ 2",
+    "inspector": "93d59a3c-b23a-4fa7-9aac-a96759972ed4",
+    "inspectorName": "นายมานพ คลังทอง (ตัวแทน SC&WH)",
+    "inspectionMonth": "2026-11",
+    "checklist": [
+      {
+        "item": "1. น็อตยึดโครงสร้างอยู่ในสภาพดี ไม่ชำรุด",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "2. จานโซ่มีสภาพดี ไม่แตกร้าว",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "3. ประกับ และสลักล็อคคอตะขอไม่แตกร้าว",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "4. ตะขอไม่มีร่องรอยแตกร้าว หรือบิดงอเสียรูปทรง",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "5. โซ่ไม่บิดเบี้ยว หักงอ ไม่เป็นสนิม หรือผุกร่อน",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "6. เมื่อใช้มือดึงโซ่กลับไป-มา ต้องไม่มีการติดขัด",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "7. คาน โครงสร้าง มั่นคงแข็งแรง",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "8. มีเลขบอกพิกัดการใช้งานของรอกชัดเจน",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "9. สวิทช์ควบคุมการยกใช้งานได้ดี",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "10. การเคลื่อนตัวของเครนเป็นปกติ",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "11. สัญญาณเตือนขณะเคลื่อนที่ทำงานเป็นปกติ",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "12. ปุ่มหยุดฉุกเฉิน (Emergency Stop) ทำงานปกติ",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "13. ระบบหยุดอัตโนมัติของเครนทำงานเป็นปกติ",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "14. พื้นที่ทำงานสะอาดเรียบร้อย ไม่มีสิ่งกีดขวางการทำงาน",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "15. ไม่มีบุคคลที่ไม่เกี่ยวข้องในบริเวณจุดปฏิบัติงาน และมีป้ายเตือน",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "16. ผู้ปฏิบัติงานสวมอุปกรณ์ PPE อย่างเหมาะสมกับงาน",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "17. น้ำหนักสิ่งของที่จะทำการยกไม่เกินพิกัดรอก",
+        "status": "pass",
+        "note": ""
+      }
+    ],
+    "overallResult": "pass",
+    "photosBefore": [],
+    "photosAfter": [
+      "/uploads/sample_inspection_proof.png"
+    ],
+    "hasDefect": false,
+    "defectDescription": "",
+    "repairStatus": "none",
+    "notes": "สภาพดีเยี่ยมพร้อมใช้งานตามมาตรฐานความปลอดภัย SCML",
+    "submittedAt": "2026-11-24T05:18:35.250Z",
+    "_id": "6fa117dd-1f15-46d8-afb8-16115865fdb2",
+    "id": "6fa117dd-1f15-46d8-afb8-16115865fdb2",
+    "createdAt": "2026-11-24T09:18:35.251Z",
+    "updatedAt": "2026-11-24T09:18:35.251Z",
+    "stickerEligible": true,
+    "stickerIssued": false,
+    "stickerAffixed": false
+  },
+  {
+    "equipment": "7341ba00-91c6-4e8c-b070-881556c7abf1",
+    "equipmentAssetId": "SCWH-003",
+    "equipmentName": "เครื่องเชื่อมไฟฟ้าอินเวอร์เตอร์ (Inverter Welder) (SCWH)",
+    "equipmentCategory": "เครื่องเชื่อมไฟฟ้า",
+    "department": "SCWH",
+    "responsibleArea": "คลังสินค้าวัตถุดิบและกระจายสินค้า (Supply Chain & Warehouse) - จุดติดตั้งที่ 3",
+    "inspector": "93d59a3c-b23a-4fa7-9aac-a96759972ed4",
+    "inspectorName": "นายมานพ คลังทอง (ตัวแทน SC&WH)",
+    "inspectionMonth": "2026-11",
+    "checklist": [
+      {
+        "item": "1. ตู้โหลดจ่ายไฟฟ้า (ตัวตู้แข็งแรง, ป้องกันน้ำได้, มีเบรคเกอร์ควบคุม)",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "2. ระบบสายดิน (มีสายดินที่ตู้โหลดไฟฟ้า และที่ตัวตู้เชื่อม)",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "3. สายไฟฟ้า (สภาพของฉนวน และบริเวณจุดต่อ)",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "4. ขั้วต่อไฟฟ้า (ขั้ว เอาท์-พุต ตู้เชื่อมขันสกรูแน่น พันเทปสายไฟ)",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "5. เบรคเกอร์ประจำเครื่อง (มีเบรคเกอร์เป็นสวิทซ์ปิด-เปิด)",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "6. หัวจับลวดเชื่อม (หัวจับแน่น แข็งแรง ไม่มีกระแสไฟฟ้ารั่ว)",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "7. ถุงมือ และหน้ากาก (มีถุงมือหนัง หน้ากากป้องกันประกายไฟ)",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "8. อุปกรณ์ดับเพลิง (มีถังดับเพลิงมือถือติดตั้งในบริเวณทำงาน)",
+        "status": "pass",
+        "note": ""
+      }
+    ],
+    "overallResult": "pass",
+    "photosBefore": [],
+    "photosAfter": [
+      "/uploads/sample_inspection_proof.png"
+    ],
+    "hasDefect": false,
+    "defectDescription": "",
+    "repairStatus": "none",
+    "notes": "สภาพดีเยี่ยมพร้อมใช้งานตามมาตรฐานความปลอดภัย SCML",
+    "submittedAt": "2026-11-24T01:18:35.258Z",
+    "_id": "111d949b-6368-4769-9c8a-8d4d24aed6c5",
+    "id": "111d949b-6368-4769-9c8a-8d4d24aed6c5",
+    "createdAt": "2026-11-24T09:18:35.260Z",
+    "updatedAt": "2026-11-24T09:18:35.260Z",
+    "stickerEligible": true,
+    "stickerIssued": false,
+    "stickerAffixed": false
+  },
+  {
+    "equipment": "d6b1da25-9ed1-4a85-93f0-8946bf699144",
+    "equipmentAssetId": "SCWH-009",
+    "equipmentName": "เครื่องดูดฝุ่นอุตสาหกรรมแห้ง-เปียก (Vacuum Cleaner) (SCWH)",
+    "equipmentCategory": "เครื่องดูดฝุ่น",
+    "department": "SCWH",
+    "responsibleArea": "คลังสินค้าวัตถุดิบและกระจายสินค้า (Supply Chain & Warehouse) - จุดติดตั้งที่ 9",
+    "inspector": "93d59a3c-b23a-4fa7-9aac-a96759972ed4",
+    "inspectorName": "นายมานพ คลังทอง (ตัวแทน SC&WH)",
+    "inspectionMonth": "2026-11",
+    "checklist": [
+      {
+        "item": "1. ตู้โหลดจ่ายไฟ (แข็งแรง ป้องกันน้ำได้ มีเบรคเกอร์ควบคุม)",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "2. โครงสร้างภายนอก (แข็งแรง น็อต สกรูขันแน่นทุกตัว)",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "3. ระบบสายกราวน์ (มีการต่อสายกราวน์ที่ตู้และที่เต้ารับ)",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "4. สวิชต์ปิด - เปิด (ใช้งานได้ดี ไม่ติดขัด)",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "5. สภาพท่อยาง (ต้องไม่แตก หรือมีรอยรั่ว)",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "6. สภาพสายไฟ (เต้าเสียบ ฉนวนต้องไม่ชำรุด เสียงเครื่องไม่ดังผิดปกติ)",
+        "status": "pass",
+        "note": ""
+      }
+    ],
+    "overallResult": "pass",
+    "photosBefore": [],
+    "photosAfter": [
+      "/uploads/sample_inspection_proof.png"
+    ],
+    "hasDefect": false,
+    "defectDescription": "",
+    "repairStatus": "none",
+    "notes": "สภาพดีเยี่ยมพร้อมใช้งานตามมาตรฐานความปลอดภัย SCML",
+    "submittedAt": "2026-11-23T01:18:35.266Z",
+    "_id": "9da3d87d-0548-4393-a6e8-1c405b7f5f1f",
+    "id": "9da3d87d-0548-4393-a6e8-1c405b7f5f1f",
+    "createdAt": "2026-11-24T09:18:35.268Z",
+    "updatedAt": "2026-11-24T09:18:35.268Z",
+    "stickerEligible": true,
+    "stickerIssued": false,
+    "stickerAffixed": false
+  },
+  {
+    "equipment": "5371127a-d384-4760-b58e-a6f7fe9e9186",
+    "equipmentAssetId": "SCWH-013",
+    "equipmentName": "ปั๊มลมลูกสูบอัดอากาศ (Piston Air Compressor) (SCWH)",
+    "equipmentCategory": "ปั๊มลม",
+    "department": "SCWH",
+    "responsibleArea": "คลังสินค้าวัตถุดิบและกระจายสินค้า (Supply Chain & Warehouse) - จุดติดตั้งที่ 13",
+    "inspector": "93d59a3c-b23a-4fa7-9aac-a96759972ed4",
+    "inspectorName": "นายมานพ คลังทอง (ตัวแทน SC&WH)",
+    "inspectionMonth": "2026-11",
+    "checklist": [
+      {
+        "item": "1. สภาพโครงสร้างภายนอกแข็งแรง ใช้งานได้ดี",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "2. ฝาครอบเครื่องยนต์ และสายพานไม่ชำรุด",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "3. สายไฟ และปลั๊กไม่ชำรุด ฉีกขาด",
+        "status": "fail",
+        "note": "สายไฟมีรอยปริแตกใกล้หัวปลั๊ก ต้องซ่อมแซม"
+      },
+      {
+        "item": "4. เกจวัดค่าความดันมีสภาพดี ไม่ชำรุด อ่านค่าได้ชัดเจน",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "5. สายลมมีสภาพดี ไม่แตกลายงา ไม่มีลมรั่ว",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "6. มีอุปกรณ์ป้องกันแรงดันลมเกิน (Safety Relief Valve) และใช้งานได้ดี",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "7. ล้อปั๊มลมสามารถใช้งานได้ดี มั่นคง",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "8. น้ำมันเครื่อง/สารหล่อลื่นมีปริมาณเพียงพอและไม่มีรอยรั่วซึม",
+        "status": "pass",
+        "note": ""
+      }
+    ],
+    "overallResult": "fail",
+    "photosBefore": [],
+    "photosAfter": [
+      "/uploads/sample_inspection_proof.png"
+    ],
+    "hasDefect": true,
+    "defectDescription": "สายไฟชำรุดมีรอยแยกของฉนวนภายนอก",
+    "repairStatus": "pending",
+    "notes": "แจ้งฝ่ายซ่อมบำรุงเข้าพันเทปและเปลี่ยนปลั๊กใหม่",
+    "submittedAt": "2026-11-22T09:18:35.274Z",
+    "_id": "33a9fcbf-6545-469c-994e-94955f67f4e5",
+    "id": "33a9fcbf-6545-469c-994e-94955f67f4e5",
+    "createdAt": "2026-11-24T09:18:35.275Z",
+    "updatedAt": "2026-11-24T09:18:35.275Z",
+    "stickerEligible": false,
+    "stickerIssued": false,
+    "stickerAffixed": false
+  },
+  {
+    "equipment": "d59b1a22-de3f-4253-b9e7-ea1829463182",
+    "equipmentAssetId": "SCWH-018",
+    "equipmentName": "พัดลมอุตสาหกรรมระบายอากาศ 3 ขา (Industrial Fan) (SCWH)",
+    "equipmentCategory": "พัดลมอุตสาหกรรม",
+    "department": "SCWH",
+    "responsibleArea": "คลังสินค้าวัตถุดิบและกระจายสินค้า (Supply Chain & Warehouse) - จุดติดตั้งที่ 18",
+    "inspector": "93d59a3c-b23a-4fa7-9aac-a96759972ed4",
+    "inspectorName": "นายมานพ คลังทอง (ตัวแทน SC&WH)",
+    "inspectionMonth": "2026-11",
+    "checklist": [
+      {
+        "item": "1. เต้าเสียบอยู่ในสภาพดี ไม่แตกร้าว",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "2. เต้าเสียบเป็นแบบมีสายดิน (ปลั๊ก 3 ขา)",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "3. สายไฟไม่มีรอยไหม้ และ/หรือไม่มีรอยแยกของเปลือกหุ้มสายไฟด้านนอก",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "4. มีการจัดเก็บสายไฟของอุปกรณ์เรียบร้อย ไม่กีดขวางทางเดิน",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "5. ใบพัดพัดลมต้องอยู่ในสภาพสมบูรณ์ ไม่คดงอหรือแตกร้าว",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "6. มีฝาครอบใบพัด ติดตั้งแข็งแรง และอยู่ในสภาพสมบูรณ์",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "7. เสียงมอเตอร์ทำงานปรกติ",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "8. สวิทซ์ปิด-เปิด ทำงานได้เป็นปรกติ",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "9. พื้นที่ที่ใช้วางอุปกรณ์ไม่ลาดเอียงหรือชำรุด",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "10. พื้นอาคารบริเวณจุดที่ใช้วางอุปกรณ์ไม่มีน้ำหรือของเหลวที่อาจทำให้ลื่น",
+        "status": "pass",
+        "note": ""
+      }
+    ],
+    "overallResult": "pass",
+    "photosBefore": [],
+    "photosAfter": [
+      "/uploads/sample_inspection_proof.png"
+    ],
+    "hasDefect": false,
+    "defectDescription": "",
+    "repairStatus": "none",
+    "notes": "สภาพดีเยี่ยมพร้อมใช้งานตามมาตรฐานความปลอดภัย SCML",
+    "submittedAt": "2026-11-21T13:18:35.284Z",
+    "_id": "96964f36-8d9b-41a7-b175-a111b5a97aad",
+    "id": "96964f36-8d9b-41a7-b175-a111b5a97aad",
+    "createdAt": "2026-11-24T09:18:35.285Z",
+    "updatedAt": "2026-11-24T09:18:35.285Z",
+    "stickerEligible": true,
+    "stickerIssued": false,
+    "stickerAffixed": false
+  },
+  {
+    "equipment": "4b00371c-bace-4463-82a7-eb1a45e11025",
+    "equipmentAssetId": "SCWH-021",
+    "equipmentName": "เครื่องชั่งน้ำหนักดิจิทัลความเที่ยงตรงสูง (Weighting Machine) (SCWH)",
+    "equipmentCategory": "เครื่องชั่ง",
+    "department": "SCWH",
+    "responsibleArea": "คลังสินค้าวัตถุดิบและกระจายสินค้า (Supply Chain & Warehouse) - จุดติดตั้งที่ 21",
+    "inspector": "93d59a3c-b23a-4fa7-9aac-a96759972ed4",
+    "inspectorName": "นายมานพ คลังทอง (ตัวแทน SC&WH)",
+    "inspectionMonth": "2026-11",
+    "checklist": [
+      {
+        "item": "1. เต้าเสียบอยู่ในสภาพดี ไม่แตกร้าว",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "2. เต้าเสียบเป็นแบบมีสายดิน (ปลั๊ก 3 ขา)",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "3. สายไฟไม่มีรอยไหม้ และ/หรือไม่มีรอยแยกของเปลือกหุ้มสายไฟด้านนอก",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "4. มีการจัดเก็บสายไฟของอุปกรณ์เรียบร้อย ไม่กีดขวางทางเดิน",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "5. ปุ่มกด จอแสดงผล หรือฝาครอบของเครื่องอยู่ในสภาพดี ไม่ชำรุด อ่านค่านิ่ง",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "6. พื้นที่ที่ใช้วางอุปกรณ์ได้ระนาบ ไม่ลาดเอียงหรือชำรุด",
+        "status": "pass",
+        "note": ""
+      }
+    ],
+    "overallResult": "pass",
+    "photosBefore": [],
+    "photosAfter": [
+      "/uploads/sample_inspection_proof.png"
+    ],
+    "hasDefect": false,
+    "defectDescription": "",
+    "repairStatus": "none",
+    "notes": "สภาพดีเยี่ยมพร้อมใช้งานตามมาตรฐานความปลอดภัย SCML",
+    "submittedAt": "2026-11-21T01:18:35.290Z",
+    "_id": "ffe8ac1d-d44f-4ff2-be38-5d8648517418",
+    "id": "ffe8ac1d-d44f-4ff2-be38-5d8648517418",
+    "createdAt": "2026-11-24T09:18:35.292Z",
+    "updatedAt": "2026-11-24T09:18:35.292Z",
+    "stickerEligible": true,
+    "stickerIssued": false,
+    "stickerAffixed": false
+  },
+  {
+    "equipment": "948f6f6d-8e31-4788-8181-0cbb1082b396",
+    "equipmentAssetId": "SCWH-024",
+    "equipmentName": "ตู้กดน้ำดื่มสวัสดิการ ร้อน-เย็น (Water Dispenser) (SCWH)",
+    "equipmentCategory": "ตู้กดน้ำดื่ม",
+    "department": "SCWH",
+    "responsibleArea": "คลังสินค้าวัตถุดิบและกระจายสินค้า (Supply Chain & Warehouse) - จุดติดตั้งที่ 24",
+    "inspector": "93d59a3c-b23a-4fa7-9aac-a96759972ed4",
+    "inspectorName": "นายมานพ คลังทอง (ตัวแทน SC&WH)",
+    "inspectionMonth": "2026-11",
+    "checklist": [
+      {
+        "item": "1. เต้าเสียบอยู่ในสภาพดี ไม่แตกร้าว",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "2. เต้าเสียบเป็นแบบมีสายดิน (ปลั๊ก 3 ขา) และต่อสายดินลงดิน",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "3. สายไฟไม่มีรอยไหม้ และ/หรือไม่มีรอยแยกของเปลือกหุ้มสายไฟด้านนอก",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "4. มีการจัดเก็บสายไฟของอุปกรณ์เรียบร้อย ไม่กีดขวางทางเดิน",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "5. ปุ่มกด/ก้าน สำหรับกดน้ำ ทำงานได้เป็นปรกติ ไม่ค้าง",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "6. พื้นที่ที่ใช้วางอุปกรณ์ไม่ลาดเอียงหรือชำรุด",
+        "status": "pass",
+        "note": ""
+      },
+      {
+        "item": "7. พื้นอาคารบริเวณจุดที่ใช้วางอุปกรณ์ไม่มีน้ำหรือของเหลวที่อาจทำให้ลื่น ถาดน้ำทิ้งไม่ล้น",
+        "status": "pass",
+        "note": ""
+      }
+    ],
+    "overallResult": "pass",
+    "photosBefore": [],
+    "photosAfter": [
+      "/uploads/sample_inspection_proof.png"
+    ],
+    "hasDefect": false,
+    "defectDescription": "",
+    "repairStatus": "none",
+    "notes": "สภาพดีเยี่ยมพร้อมใช้งานตามมาตรฐานความปลอดภัย SCML",
+    "submittedAt": "2026-11-20T13:18:35.297Z",
+    "_id": "305ca45d-cad1-4f73-9258-4bf6bdf9608a",
+    "id": "305ca45d-cad1-4f73-9258-4bf6bdf9608a",
+    "createdAt": "2026-11-24T09:18:35.299Z",
+    "updatedAt": "2026-11-24T09:18:35.299Z",
+    "stickerEligible": true,
+    "stickerIssued": false,
+    "stickerAffixed": false
+  }
+]

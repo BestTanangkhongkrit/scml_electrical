@@ -1,0 +1,499 @@
+import { useState, useEffect } from 'react'
+import { useParams, useNavigate } from 'react-router-dom'
+import api from '../../utils/api'
+import { useAuth } from '../../contexts/AuthContext'
+import toast from 'react-hot-toast'
+import {
+  Camera, CheckCircle, XCircle, ArrowLeft, Upload,
+  User, Building, MapPin, Zap, Tag, Cloud, AlertTriangle, Clock
+} from 'lucide-react'
+import { DEPT_NAMES } from '../../utils/constants'
+import { getChecklistForType, getDefaultChecklist } from '../../utils/checklists'
+
+export default function InspectionFormPage() {
+  const { equipmentId } = useParams()
+  const navigate = useNavigate()
+  const { user } = useAuth()
+
+  const [equipment, setEquipment] = useState(null)
+  // เริ่มต้นแบบไม่มีการเลือกอัตโนมัติ (status: '') ให้ผู้ตรวจเลือกเองทุกข้อ
+  const [checklist, setChecklist] = useState([])
+  const [hasDefect, setHasDefect] = useState(false)
+  const [defectDescription, setDefectDescription] = useState('')
+  const [notes, setNotes] = useState('')
+  const [responsibleAreaInput, setResponsibleAreaInput] = useState('')
+
+  const [photosAfter, setPhotosAfter] = useState([])
+  const [previewAfter, setPreviewAfter] = useState([])
+  const [submitting, setSubmitting] = useState(false)
+
+  useEffect(() => {
+    api.get(`/equipment/${equipmentId}`)
+      .then(res => {
+        const eq = res.data.data
+        setEquipment(eq)
+        setResponsibleAreaInput(eq.location || user?.responsibleArea || '')
+
+        // โหลดเช็คลิสต์เฉพาะของประเภทอุปกรณ์นั้นๆ จากมาตรฐาน 32 ประเภท JDE Peet's
+        const items = getChecklistForType(eq.type, eq.name)
+        setChecklist(items.map((item, idx) => ({
+          item: `${idx + 1}. ${item}`,
+          status: '',
+          note: ''
+        })))
+      })
+      .catch(() => {
+        toast.error('ไม่พบข้อมูลเครื่องใช้ไฟฟ้า')
+        navigate('/inspection')
+      })
+  }, [equipmentId])
+
+  const setCheckItem = (idx, status) => {
+    setChecklist(prev => {
+      const updated = prev.map((c, i) => (i === idx ? { ...c, status } : c))
+      // ถ้ามีข้อใดเลือกไม่ผ่าน ให้เปิดช่องระบุข้อบกพร่องอัตโนมัติ
+      const anyFail = updated.some(c => c.status === 'fail')
+      if (anyFail) {
+        setHasDefect(true)
+      } else {
+        setHasDefect(false)
+      }
+      return updated
+    })
+  }
+
+  const setCheckItemNote = (idx, note) => {
+    setChecklist(prev => prev.map((c, i) => (i === idx ? { ...c, note } : c)))
+  }
+
+  // คำนวณจำนวนข้อที่เลือกแล้ว
+  const checkedCount = checklist.filter(c => c.status === 'pass' || c.status === 'fail').length
+  const isAllChecked = checkedCount === checklist.length
+  const hasAnyFail = checklist.some(c => c.status === 'fail')
+  const overallResult = isAllChecked ? (hasAnyFail ? 'fail' : 'pass') : 'pending'
+
+  const handleFileChange = (e) => {
+    const files = Array.from(e.target.files)
+    if (files.length === 0) return
+    const combined = [...photosAfter, ...files].slice(0, 5)
+    setPhotosAfter(combined)
+    setPreviewAfter(combined.map(f => URL.createObjectURL(f)))
+  }
+
+  const removePhoto = (index) => {
+    const updatedFiles = photosAfter.filter((_, i) => i !== index)
+    setPhotosAfter(updatedFiles)
+    setPreviewAfter(updatedFiles.map(f => URL.createObjectURL(f)))
+  }
+
+  const handleSubmit = async (e) => {
+    e.preventDefault()
+
+    // ตรวจสอบว่าเลือกครบทั้ง 7 ข้อหรือยัง (ห้ามมีข้อที่ยังไม่ได้เลือก)
+    if (!isAllChecked) {
+      toast.error(`⚠️ กรุณาตรวจเช็คและเลือกผล ผ่าน หรือ ไม่ผ่าน ให้ครบทั้ง ${checklist.length} ข้อ (ขณะนี้เลือกแล้ว ${checkedCount}/${checklist.length} ข้อ)`)
+      return
+    }
+
+    // บังคับแนบภาพถ่ายหลังการตรวจอย่างน้อย 1 ภาพ
+    if (photosAfter.length === 0) {
+      toast.error('⚠️ กรุณาแนบภาพถ่ายหลังการตรวจอย่างน้อย 1 ภาพเพื่อยืนยันการตรวจจริงหน้างาน')
+      return
+    }
+
+    if (hasDefect && !defectDescription.trim()) {
+      toast.error('กรุณาระบุรายละเอียดข้อบกพร่องที่พบ')
+      return
+    }
+
+    setSubmitting(true)
+    try {
+      const fd = new FormData()
+      fd.append('equipmentId', equipmentId)
+      fd.append('checklist', JSON.stringify(checklist))
+      fd.append('overallResult', overallResult)
+      fd.append('hasDefect', hasDefect)
+      fd.append('defectDescription', defectDescription)
+      fd.append('notes', notes)
+      fd.append('responsibleArea', responsibleAreaInput)
+
+      photosAfter.forEach(f => fd.append('photosAfter', f))
+
+      await api.post('/inspections', fd, {
+        headers: { 'Content-Type': 'multipart/form-data' }
+      })
+
+      toast.success(
+        overallResult === 'pass'
+          ? '🎉 บันทึกผลตรวจสำเร็จ (ผ่านเกณฑ์ - พร้อมขอเบิกสติกเกอร์)'
+          : '⚠️ บันทึกผลตรวจสำเร็จ (พบข้อบกพร่อง - ส่งแจ้งเตือนซ่อมบำรุงแล้ว)'
+      )
+      navigate('/inspection')
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'เกิดข้อผิดพลาดในการบันทึก')
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  if (!equipment) {
+    return (
+      <div className="flex flex-col items-center justify-center py-20">
+        <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-blue-600 mb-3" />
+        <p className="text-gray-500 text-sm">กำลังโหลดข้อมูลอุปกรณ์...</p>
+      </div>
+    )
+  }
+
+  return (
+    <div className="max-w-3xl mx-auto space-y-5 pb-16">
+      {/* Top Header */}
+      <div className="flex items-center gap-3">
+        <button
+          onClick={() => navigate(-1)}
+          className="p-2.5 hover:bg-gray-200/70 bg-white border border-gray-200 rounded-xl transition-colors shadow-sm"
+        >
+          <ArrowLeft className="w-5 h-5 text-gray-700" />
+        </button>
+        <div>
+          <h1 className="text-lg sm:text-xl font-bold text-gray-900">บันทึกการตรวจเช็คความปลอดภัย</h1>
+          <p className="text-gray-500 text-xs sm:text-sm">
+            แบบตรวจสอบเครื่องใช้ไฟฟ้าประจำเดือนตามมาตรฐาน SCML / JDE Peet's
+          </p>
+        </div>
+      </div>
+
+      {/* 5 KEY VARIABLES CARD */}
+      <div className="bg-gradient-to-br from-blue-900 via-indigo-900 to-slate-900 text-white p-5 rounded-3xl shadow-xl shadow-blue-950/20">
+        <div className="flex items-center justify-between mb-4 pb-3 border-b border-white/10">
+          <div className="flex items-center gap-2">
+            <span className="p-1.5 bg-blue-500/30 rounded-lg text-blue-300">
+              <Zap className="w-4 h-4" />
+            </span>
+            <span className="text-xs font-semibold uppercase tracking-wider text-blue-200">
+              ข้อมูลตัวแปรหลักการตรวจเช็ค
+            </span>
+          </div>
+          <span className="flex items-center gap-1.5 text-[11px] bg-sky-500/20 text-sky-300 px-2.5 py-1 rounded-full border border-sky-400/30">
+            <Cloud className="w-3.5 h-3.5" /> Microsoft Azure Storage
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3.5 text-xs sm:text-sm">
+          {/* 1. ชื่อผู้ตรวจ */}
+          <div className="bg-white/10 p-3 rounded-2xl backdrop-blur-sm border border-white/5">
+            <div className="flex items-center gap-1.5 text-blue-200 text-xs mb-1">
+              <User className="w-3.5 h-3.5" /> 1. ชื่อผู้ตรวจ (Inspector)
+            </div>
+            <div className="font-bold text-white text-sm truncate">{user?.name || '-'}</div>
+            <div className="text-[11px] text-blue-300/80">รหัส: {user?.employeeId}</div>
+          </div>
+
+          {/* 2. แผนก */}
+          <div className="bg-white/10 p-3 rounded-2xl backdrop-blur-sm border border-white/5">
+            <div className="flex items-center gap-1.5 text-blue-200 text-xs mb-1">
+              <Building className="w-3.5 h-3.5" /> 2. แผนก (Department)
+            </div>
+            <div className="font-bold text-white text-sm">{equipment.department}</div>
+            <div className="text-[11px] text-blue-300/80">{DEPT_NAMES[equipment.department]}</div>
+          </div>
+
+          {/* 3. พื้นที่รับผิดชอบ */}
+          <div className="bg-white/10 p-3 rounded-2xl backdrop-blur-sm border border-white/5">
+            <div className="flex items-center gap-1.5 text-blue-200 text-xs mb-1">
+              <MapPin className="w-3.5 h-3.5" /> 3. พื้นที่รับผิดชอบ (Area)
+            </div>
+            <input
+              type="text"
+              value={responsibleAreaInput}
+              onChange={e => setResponsibleAreaInput(e.target.value)}
+              className="w-full bg-white/20 text-white text-xs font-semibold px-2 py-1 rounded-lg border border-white/20 focus:outline-none focus:ring-1 focus:ring-blue-400"
+              placeholder="ระบุพื้นที่รับผิดชอบ..."
+            />
+          </div>
+
+          {/* 4. ประเภทของอุปกรณ์ */}
+          <div className="bg-white/10 p-3 rounded-2xl backdrop-blur-sm border border-white/5">
+            <div className="flex items-center gap-1.5 text-blue-200 text-xs mb-1">
+              <Zap className="w-3.5 h-3.5" /> 4. ประเภทของอุปกรณ์ (Type)
+            </div>
+            <div className="font-bold text-white text-sm">{equipment.type}</div>
+            <div className="text-[11px] text-blue-300/80">{equipment.brand} {equipment.model ? `· ${equipment.model}` : ''}</div>
+          </div>
+
+          {/* 5. รหัสอุปกรณ์ */}
+          <div className="bg-white/10 p-3 rounded-2xl backdrop-blur-sm border border-white/5 sm:col-span-2">
+            <div className="flex items-center gap-1.5 text-blue-200 text-xs mb-1">
+              <Tag className="w-3.5 h-3.5" /> 5. รหัสอุปกรณ์เครื่องใช้ไฟฟ้า (Asset ID)
+            </div>
+            <div className="flex items-center justify-between">
+              <div>
+                <span className="font-mono font-bold text-base text-yellow-300 tracking-wider">
+                  {equipment.assetId}
+                </span>
+                <span className="text-white text-xs ml-2 font-medium">({equipment.name})</span>
+              </div>
+              <span className="text-[11px] bg-yellow-400/20 text-yellow-200 px-2 py-0.5 rounded-md border border-yellow-400/30 font-mono">
+                QR Tagged
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <form onSubmit={handleSubmit} className="space-y-5">
+        {/* CHECKLIST CARD */}
+        <div className="bg-white p-5 sm:p-6 rounded-3xl border border-gray-200 shadow-sm space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-gray-100">
+            <div>
+              <h2 className="font-bold text-gray-900 text-base flex items-center gap-2">
+                <CheckCircle className="w-5 h-5 text-blue-600" />
+                รายการตรวจสอบ: {equipment.type || 'เครื่องใช้ไฟฟ้า'} ({checklist.length} ข้อตามมาตรฐาน JDE Peet's)
+              </h2>
+              <p className="text-xs text-gray-500 mt-0.5">
+                ผู้ตรวจต้องพิจารณาและเลือกผล <strong className="text-green-700">ผ่าน</strong> หรือ <strong className="text-red-700">ไม่ผ่าน</strong> ด้วยตนเองให้ครบทุกข้อ ({checklist.length} ข้อ)
+              </p>
+            </div>
+
+            {/* Status Counter */}
+            <div className="self-start sm:self-auto">
+              <span className={`text-xs font-bold px-3 py-1.5 rounded-xl border ${
+                isAllChecked
+                  ? 'bg-green-50 text-green-700 border-green-200'
+                  : 'bg-amber-50 text-amber-700 border-amber-200'
+              }`}>
+                เลือกแล้ว {checkedCount} / {checklist.length} ข้อ
+              </span>
+            </div>
+          </div>
+
+          <div className="space-y-3">
+            {checklist.map((c, idx) => {
+              const isSelected = c.status === 'pass' || c.status === 'fail'
+              return (
+                <div
+                  key={idx}
+                  className={`p-4 rounded-2xl border-2 transition-all ${
+                    c.status === 'pass'
+                      ? 'border-green-300 bg-green-50/50 shadow-xs'
+                      : c.status === 'fail'
+                      ? 'border-red-300 bg-red-50/70 shadow-xs'
+                      : 'border-gray-200 bg-white hover:border-gray-300'
+                  }`}
+                >
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="flex items-start gap-2.5 flex-1">
+                      <span className={`mt-0.5 w-2 h-2 rounded-full flex-shrink-0 ${
+                        c.status === 'pass' ? 'bg-green-500' : c.status === 'fail' ? 'bg-red-500' : 'bg-gray-300'
+                      }`} />
+                      <span className="text-xs sm:text-sm font-semibold text-gray-800 leading-snug">
+                        {c.item}
+                      </span>
+                    </div>
+
+                    {/* ONLY 2 BUTTONS: PASS and FAIL (NO N/A, NO AUTO-SELECTION) */}
+                    <div className="flex gap-2 self-end sm:self-auto flex-shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => setCheckItem(idx, 'pass')}
+                        className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all flex items-center gap-1.5 ${
+                          c.status === 'pass'
+                            ? 'bg-green-600 text-white shadow-md shadow-green-600/30 scale-102 ring-2 ring-green-600/20'
+                            : 'bg-white border-2 border-gray-200 text-gray-700 hover:border-green-500 hover:text-green-700 hover:bg-green-50/30'
+                        }`}
+                      >
+                        ✓ ผ่าน (Pass)
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => setCheckItem(idx, 'fail')}
+                        className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all flex items-center gap-1.5 ${
+                          c.status === 'fail'
+                            ? 'bg-red-600 text-white shadow-md shadow-red-600/30 scale-102 ring-2 ring-red-600/20'
+                            : 'bg-white border-2 border-gray-200 text-gray-700 hover:border-red-500 hover:text-red-700 hover:bg-red-50/30'
+                        }`}
+                      >
+                        ✗ ไม่ผ่าน (Fail)
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Note input if fail */}
+                  {c.status === 'fail' && (
+                    <div className="mt-3 pt-2.5 border-t border-red-200/60">
+                      <label className="block text-[11px] font-bold text-red-700 mb-1">
+                        ⚠️ อธิบายจุดที่ชำรุดในข้อนี้:
+                      </label>
+                      <input
+                        type="text"
+                        className="input text-xs bg-white border-red-300 placeholder-red-300 text-red-800"
+                        placeholder="เช่น สายไฟฉีกขาดเห็นทองแดงด้านใน, เปลือกแตก, ปลั๊กหลวม..."
+                        value={c.note}
+                        onChange={e => setCheckItemNote(idx, e.target.value)}
+                      />
+                    </div>
+                  )}
+
+                  {!isSelected && (
+                    <div className="text-[11px] text-gray-400 mt-1 italic flex items-center gap-1">
+                      <Clock className="w-3 h-3 text-amber-500" /> ยังไม่ได้ตรวจข้อนี้ (กรุณาแตะเลือก ผ่าน หรือ ไม่ผ่าน)
+                    </div>
+                  )}
+                </div>
+              )
+            })}
+          </div>
+
+          {/* OVERALL RESULT BANNER */}
+          <div
+            className={`p-4 rounded-2xl text-center font-bold text-sm sm:text-base transition-all ${
+              !isAllChecked
+                ? 'bg-amber-50 text-amber-900 border-2 border-amber-200'
+                : overallResult === 'pass'
+                ? 'bg-green-100 text-green-900 border-2 border-green-300 shadow-sm'
+                : 'bg-red-100 text-red-900 border-2 border-red-300 shadow-sm'
+            }`}
+          >
+            {!isAllChecked ? (
+              <span className="flex items-center justify-center gap-2">
+                <Clock className="w-5 h-5 text-amber-600" />
+                สถานะ: อยู่ระหว่างการตรวจเช็ค (เลือกแล้ว {checkedCount}/{checklist.length} ข้อ — กรุณาเลือกให้ครบ)
+              </span>
+            ) : overallResult === 'pass' ? (
+              <span className="flex items-center justify-center gap-2">
+                <CheckCircle className="w-5 h-5 text-green-600" />
+                ผลการตรวจรวม: ผ่านเกณฑ์ความปลอดภัยทุกข้อ (Sticker Eligible)
+              </span>
+            ) : (
+              <span className="flex items-center justify-center gap-2">
+                <AlertTriangle className="w-5 h-5 text-red-600" />
+                ผลการตรวจรวม: ไม่ผ่านเกณฑ์ (พบข้อบกพร่อง ต้องส่งซ่อมบำรุง)
+              </span>
+            )}
+          </div>
+        </div>
+
+        {/* DEFECT DETAILS (IF FAILED) */}
+        {hasDefect && (
+          <div className="bg-red-50/80 p-5 rounded-3xl border border-red-200 space-y-3">
+            <div className="flex items-center gap-2 text-red-800 font-bold text-sm">
+              <AlertTriangle className="w-5 h-5 text-red-600" />
+              รายละเอียดข้อบกพร่อง / จุดที่ต้องซ่อมบำรุง
+            </div>
+            <textarea
+              className="input bg-white h-24 resize-none text-sm border-red-200"
+              placeholder="เช่น สายไฟมีรอยฉีกขาดใกล้กับขั้วปลั๊ก, ปลั๊กแตก, ปุ่มกดค้าง..."
+              value={defectDescription}
+              onChange={e => setDefectDescription(e.target.value)}
+              required={hasDefect}
+            />
+          </div>
+        )}
+
+        {/* PHOTO UPLOADS - ONLY ภาพหลังการตรวจ */}
+        <div className="bg-white p-5 sm:p-6 rounded-3xl border border-gray-200 shadow-sm space-y-4">
+          <div className="pb-3 border-b border-gray-100">
+            <h2 className="font-bold text-gray-900 text-base flex items-center gap-2">
+              <Camera className="w-5 h-5 text-blue-600" />
+              ภาพถ่ายหลักฐานหน้างาน
+            </h2>
+            <p className="text-xs text-gray-500 mt-0.5">
+              ถ่ายภาพเครื่องใช้ไฟฟ้าหน้างานหลังการตรวจเช็ค เพื่อบันทึกเป็นหลักฐานความปลอดภัย
+            </p>
+          </div>
+
+          {/* Photos After (Only) */}
+          <div className="space-y-3">
+            <div className="flex items-center justify-between">
+              <label className="text-xs sm:text-sm font-bold text-gray-800 flex items-center gap-1.5">
+                📷 ภาพหลังการตรวจ <span className="text-red-500">*</span> (แนบภาพถ่ายจริงหลังการตรวจเช็ค)
+              </label>
+              <span className="text-[11px] font-semibold text-gray-400">{photosAfter.length}/5 ภาพ</span>
+            </div>
+
+            <label className="flex flex-col items-center justify-center border-2 border-dashed border-blue-300 bg-blue-50/30 rounded-2xl p-6 cursor-pointer hover:bg-blue-50/60 transition-all text-center">
+              <Camera className="w-8 h-8 text-blue-600 mb-2" />
+              <span className="text-xs sm:text-sm font-bold text-blue-700">แตะเพื่อถ่ายรูปหรือเลือกภาพจากมือถือ (ภาพหลังการตรวจ)</span>
+              <span className="text-[11px] text-gray-400 mt-0.5">รองรับการเปิดกล้องสมาร์ตโฟนถ่ายภาพจริงหน้างานได้ทันที</span>
+              <input
+                type="file"
+                accept="image/*"
+                capture="environment"
+                multiple
+                className="hidden"
+                onChange={handleFileChange}
+              />
+            </label>
+
+            {previewAfter.length > 0 && (
+              <div className="grid grid-cols-3 sm:grid-cols-4 gap-2.5 pt-1">
+                {previewAfter.map((src, i) => (
+                  <div key={i} className="relative group rounded-xl overflow-hidden border border-gray-200 shadow-xs">
+                    <img src={src} alt="ภาพหลังการตรวจ" className="w-full h-24 object-cover" />
+                    <button
+                      type="button"
+                      onClick={() => removePhoto(i)}
+                      className="absolute top-1 right-1 bg-red-600 text-white rounded-full p-1 text-xs opacity-90 hover:opacity-100 shadow transition-opacity"
+                    >
+                      <XCircle className="w-4 h-4" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* NOTES */}
+        <div className="bg-white p-5 rounded-3xl border border-gray-200 shadow-sm">
+          <label className="block text-xs font-semibold text-gray-700 mb-1.5">
+            หมายเหตุหรือข้อเสนอแนะเพิ่มเติม
+          </label>
+          <textarea
+            className="input h-20 resize-none text-xs sm:text-sm"
+            placeholder="ข้อสังเกตเพิ่มเติมเกี่ยวกับการใช้งาน..."
+            value={notes}
+            onChange={e => setNotes(e.target.value)}
+          />
+        </div>
+
+        {/* SUBMIT BUTTON */}
+        <div className="flex gap-3 pt-2">
+          <button
+            type="button"
+            onClick={() => navigate(-1)}
+            className="btn-secondary flex-1 py-3.5 text-sm font-semibold rounded-2xl"
+          >
+            ยกเลิก
+          </button>
+          <button
+            type="submit"
+            disabled={submitting}
+            className={`flex-2 py-3.5 px-6 rounded-2xl text-white font-bold text-sm sm:text-base shadow-lg transition-all flex items-center justify-center gap-2 ${
+              !isAllChecked
+                ? 'bg-gray-400 hover:bg-gray-500 cursor-pointer shadow-gray-400/20'
+                : overallResult === 'pass'
+                ? 'bg-gradient-to-r from-green-600 to-emerald-600 hover:from-green-700 hover:to-emerald-700 shadow-green-600/30'
+                : 'bg-gradient-to-r from-red-600 to-rose-600 hover:from-red-700 hover:to-rose-700 shadow-red-600/30'
+            } disabled:opacity-50`}
+          >
+            {submitting ? (
+              'กำลังบันทึกข้อมูลและอัปโหลดรูปภาพ...'
+            ) : !isAllChecked ? (
+              <>
+                <Clock className="w-5 h-5" />
+                ยังตรวจไม่ครบ ({checkedCount}/{checklist.length} ข้อ)
+              </>
+            ) : (
+              <>
+                <CheckCircle className="w-5 h-5" />
+                ยืนยันการบันทึกผล ({overallResult === 'pass' ? 'ผ่านเกณฑ์' : 'ไม่ผ่าน'})
+              </>
+            )}
+          </button>
+        </div>
+      </form>
+    </div>
+  )
+}

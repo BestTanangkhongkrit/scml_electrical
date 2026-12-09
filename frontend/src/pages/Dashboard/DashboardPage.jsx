@@ -1,0 +1,650 @@
+import { useState, useEffect, useRef } from 'react'
+import { useNavigate } from 'react-router-dom'
+import api from '../../utils/api'
+import { useAuth } from '../../contexts/AuthContext'
+import { formatMonth, getCurrentMonth, DEPT_NAMES, DEPT_SHORT_NAMES, DEPARTMENTS, STICKER_STATUS_LABELS } from '../../utils/constants'
+import {
+  BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell,
+  PieChart, Pie
+} from 'recharts'
+import {
+  AlertTriangle, CheckCircle, Clock, Zap, Tag, TrendingUp,
+  ClipboardCheck, UserCheck, Cloud, Database, ArrowRight, Plus,
+  ChevronLeft, ChevronRight, PieChart as PieChartIcon, ShieldCheck
+} from 'lucide-react'
+
+const StatCard = ({ icon: Icon, label, value, color, sub, textColor = 'text-gray-900' }) => (
+  <div className="bg-white p-4 sm:p-5 rounded-2xl border border-gray-200/80 shadow-sm flex items-center gap-3.5 hover:shadow-md transition-shadow">
+    <div className={`${color} p-3 rounded-2xl shadow-sm text-white flex-shrink-0`}>
+      <Icon className="w-5 h-5 sm:w-6 sm:h-6" />
+    </div>
+    <div className="min-w-0">
+      <div className={`text-xl sm:text-2xl font-extrabold ${textColor} leading-tight`}>{value}</div>
+      <div className="text-xs sm:text-sm font-medium text-gray-500 truncate">{label}</div>
+      {sub && <div className="text-[11px] text-gray-400 mt-0.5">{sub}</div>}
+    </div>
+  </div>
+)
+
+const stickerBadge = (status) => {
+  const map = {
+    not_requested: 'bg-gray-100 text-gray-700 border-gray-200',
+    pending: 'bg-amber-100 text-amber-800 border-amber-200',
+    approved: 'bg-blue-100 text-blue-800 border-blue-200',
+    affixed: 'bg-green-100 text-green-800 border-green-200',
+  }
+  return (
+    <span className={`inline-block text-[11px] font-bold px-2 py-0.5 rounded-full border ${map[status] || 'bg-gray-100'}`}>
+      {STICKER_STATUS_LABELS[status] || status}
+    </span>
+  )
+}
+
+/**
+ * Pie Chart Carousel Component
+ * Displays multiple pie charts in a single row with smooth carousel scrolling and swipe support
+ */
+function PieChartCarousel({ overall, departments, defects }) {
+  const scrollRef = useRef(null)
+  const [canScrollLeft, setCanScrollLeft] = useState(false)
+  const [canScrollRight, setCanScrollRight] = useState(true)
+  const [currentIndex, setCurrentIndex] = useState(0)
+
+  // 1. Chart 1: สัดส่วนผลการตรวจเช็คภาพรวม (Inspection Results)
+  const pendingCount = Math.max(0, overall.totalEquipment - overall.inspected)
+  const inspectionPieData = [
+    { name: 'ผ่านเกณฑ์ความปลอดภัย', value: overall.passed, color: '#10b981' },
+    { name: 'พบจุดเสี่ยง/ไม่ผ่าน', value: overall.failed, color: '#ef4444' },
+    { name: 'ยังไม่ได้ตรวจเช็ค', value: pendingCount, color: '#cbd5e1' },
+  ].filter(d => d.value > 0)
+
+  // 2. Chart 2: สัดส่วนอุปกรณ์เครื่องใช้ไฟฟ้าตาม 7 แผนก (Equipment by 7 Depts)
+  const deptColorPalette = {
+    PD: '#3b82f6',
+    HR: '#8b5cf6',
+    MT1: '#f97316',
+    UT: '#06b6d4',
+    MT2: '#eab308',
+    QAQC: '#ec4899',
+    SCWH: '#6366f1'
+  }
+  const deptPieData = departments.map(d => ({
+    name: `${d.department}`,
+    fullName: `${d.departmentName}`,
+    value: d.totalEquipment,
+    color: deptColorPalette[d.department] || '#64748b'
+  })).filter(d => d.value > 0)
+
+  // 3. Chart 3: สัดส่วนสถานะการควบคุมสติกเกอร์ประจำ 7 แผนก (Safety Stickers by Dept)
+  const stickerCounts = {
+    affixed: departments.filter(d => d.stickerStatus === 'affixed').length,
+    approved: departments.filter(d => d.stickerStatus === 'approved').length,
+    pending: departments.filter(d => d.stickerStatus === 'pending').length,
+    not_requested: departments.filter(d => !d.stickerStatus || d.stickerStatus === 'not_requested').length,
+  }
+  const stickerPieData = [
+    { name: 'ติดสติกเกอร์ครบแล้ว', value: stickerCounts.affixed, color: '#059669' },
+    { name: 'อนุมัติแล้ว (รอติด)', value: stickerCounts.approved, color: '#2563eb' },
+    { name: 'รอ จป. อนุมัติ', value: stickerCounts.pending, color: '#f59e0b' },
+    { name: 'ยังไม่ขอเบิก', value: stickerCounts.not_requested, color: '#94a3b8' },
+  ].filter(d => d.value > 0)
+
+  // 4. Chart 4: สัดส่วนการแก้ไขจุดชำรุด (Defect Resolution Status)
+  const repairedCount = defects.filter(d => d.repairStatus === 'repaired').length
+  const pendingRepairCount = defects.filter(d => d.repairStatus !== 'repaired').length
+  const defectPieData = overall.defects > 0 ? [
+    { name: 'ซ่อมแซมแล้ว', value: repairedCount, color: '#10b981' },
+    { name: 'รอการซ่อมบำรุง', value: pendingRepairCount, color: '#f43f5e' }
+  ].filter(d => d.value > 0) : [
+    { name: 'ปลอดภัย 100% ไม่มีจุดชำรุด', value: 1, color: '#10b981' }
+  ]
+
+  const pieCards = [
+    {
+      id: 'inspection-result',
+      title: 'สัดส่วนผลการตรวจเช็คความปลอดภัย',
+      subtitle: 'เปรียบเทียบ ผ่าน / ไม่ผ่าน / รอตรวจ',
+      data: inspectionPieData,
+      centerTitle: `${overall.totalEquipment > 0 ? Math.round((overall.passed / overall.totalEquipment) * 100) : 0}%`,
+      centerSubtitle: 'อัตราผ่านเกณฑ์',
+      totalLabel: `ตรวจแล้ว ${overall.inspected}/${overall.totalEquipment} เครื่อง`,
+      legend: [
+        { label: 'ผ่านเกณฑ์', value: overall.passed, color: '#10b981' },
+        { label: 'ไม่ผ่าน', value: overall.failed, color: '#ef4444' },
+        { label: 'รอตรวจ', value: pendingCount, color: '#cbd5e1' }
+      ]
+    },
+    {
+      id: 'equipment-distribution',
+      title: 'สัดส่วนอุปกรณ์ตาม 7 แผนก',
+      subtitle: 'การกระจายตัวของอุปกรณ์ในโรงงาน',
+      data: deptPieData,
+      centerTitle: `${overall.totalEquipment}`,
+      centerSubtitle: 'เครื่องทั้งหมด',
+      totalLabel: 'ครอบคลุมครบทั้ง 7 แผนก',
+      legend: deptPieData.map(d => ({ label: d.name, value: d.value, color: d.color }))
+    },
+    {
+      id: 'sticker-control',
+      title: 'สถานะสติกเกอร์รับรองความปลอดภัย',
+      subtitle: 'การควบคุมการเบิกและติดสติกเกอร์ 7 แผนก',
+      data: stickerPieData,
+      centerTitle: `${stickerCounts.affixed}/7`,
+      centerSubtitle: 'แผนกติดแล้ว',
+      totalLabel: 'วงจรควบคุมสติกเกอร์ 100%',
+      legend: [
+        { label: 'ติดแล้ว', value: stickerCounts.affixed, color: '#059669' },
+        { label: 'อนุมัติแล้ว', value: stickerCounts.approved, color: '#2563eb' },
+        { label: 'รออนุมัติ', value: stickerCounts.pending, color: '#f59e0b' },
+        { label: 'ยังไม่ขอ', value: stickerCounts.not_requested, color: '#94a3b8' }
+      ]
+    },
+    {
+      id: 'defect-resolution',
+      title: 'สถานะการแก้ไขข้อบกพร่อง',
+      subtitle: 'สัดส่วนรายการซ่อมแซมและการแก้ไข',
+      data: defectPieData,
+      centerTitle: overall.defects === 0 ? '100%' : `${repairedCount}/${overall.defects}`,
+      centerSubtitle: overall.defects === 0 ? 'ความปลอดภัย' : 'รายการซ่อมแล้ว',
+      totalLabel: overall.defects === 0 ? 'ไม่มีจุดชำรุดในระบบ' : `พบข้อบกพร่องรวม ${overall.defects} จุด`,
+      legend: overall.defects > 0 ? [
+        { label: 'ซ่อมแซมแล้ว', value: repairedCount, color: '#10b981' },
+        { label: 'รอการซ่อม', value: pendingRepairCount, color: '#f43f5e' }
+      ] : [
+        { label: 'ปลอดภัยสมบูรณ์', value: '100%', color: '#10b981' }
+      ]
+    }
+  ]
+
+  const updateScrollButtons = () => {
+    if (!scrollRef.current) return
+    const { scrollLeft, scrollWidth, clientWidth } = scrollRef.current
+    setCanScrollLeft(scrollLeft > 20)
+    setCanScrollRight(scrollLeft < scrollWidth - clientWidth - 20)
+
+    // Calculate current slide index
+    const cardWidth = 360
+    const idx = Math.min(Math.round(scrollLeft / cardWidth), pieCards.length - 1)
+    setCurrentIndex(idx)
+  }
+
+  const scroll = (direction) => {
+    if (!scrollRef.current) return
+    const scrollAmount = 360
+    scrollRef.current.scrollBy({
+      left: direction * scrollAmount,
+      behavior: 'smooth'
+    })
+  }
+
+  const scrollToSlide = (index) => {
+    if (!scrollRef.current) return
+    const cardWidth = 360
+    scrollRef.current.scrollTo({
+      left: index * cardWidth,
+      behavior: 'smooth'
+    })
+  }
+
+  useEffect(() => {
+    updateScrollButtons()
+  }, [])
+
+  return (
+    <div className="bg-white p-5 sm:p-6 rounded-3xl border border-gray-200/80 shadow-sm space-y-4">
+      {/* Carousel Header with Navigation Arrows */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-2 border-b border-gray-100">
+        <div>
+          <div className="flex items-center gap-2">
+            <div className="p-2 bg-indigo-50 text-indigo-600 rounded-xl">
+              <PieChartIcon className="w-5 h-5" />
+            </div>
+            <h2 className="text-base sm:text-lg font-extrabold text-gray-900">
+              กราฟวงกลมสรุปสัดส่วน (Pie Chart Analytics)
+            </h2>
+            <span className="text-xs bg-indigo-100 text-indigo-700 font-bold px-2 py-0.5 rounded-full">
+              Carousel Slider
+            </span>
+          </div>
+          <p className="text-xs text-gray-500 mt-1">
+            เลื่อนแถบด้านล่างเพื่อดูสัดส่วนผลตรวจ, อุปกรณ์ 7 แผนก, สถานะสติกเกอร์ และการแก้ไขจุดชำรุด
+          </p>
+        </div>
+
+        {/* Carousel Controls */}
+        <div className="flex items-center gap-2 self-end sm:self-auto">
+          <span className="text-xs font-bold text-gray-400 mr-1">
+            {currentIndex + 1} / {pieCards.length}
+          </span>
+          <button
+            type="button"
+            onClick={() => scroll(-1)}
+            disabled={!canScrollLeft}
+            className={`p-2 rounded-xl border transition-all ${
+              canScrollLeft
+                ? 'bg-white hover:bg-gray-100 text-gray-800 border-gray-300 shadow-sm'
+                : 'bg-gray-50 text-gray-300 border-gray-200 cursor-not-allowed'
+            }`}
+            aria-label="Previous Slide"
+          >
+            <ChevronLeft className="w-4 h-4" />
+          </button>
+          <button
+            type="button"
+            onClick={() => scroll(1)}
+            disabled={!canScrollRight}
+            className={`p-2 rounded-xl border transition-all ${
+              canScrollRight
+                ? 'bg-white hover:bg-gray-100 text-gray-800 border-gray-300 shadow-sm'
+                : 'bg-gray-50 text-gray-300 border-gray-200 cursor-not-allowed'
+            }`}
+            aria-label="Next Slide"
+          >
+            <ChevronRight className="w-4 h-4" />
+          </button>
+        </div>
+      </div>
+
+      {/* CAROUSEL ROW: MULTIPLE PIE CHARTS IN ONE ROW WITH SNAP SCROLL */}
+      <div
+        ref={scrollRef}
+        onScroll={updateScrollButtons}
+        className="flex gap-4 overflow-x-auto snap-x snap-mandatory py-2 px-1 focus:outline-none"
+        style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
+      >
+        {pieCards.map((card, i) => (
+          <div
+            key={card.id}
+            className="w-[310px] sm:w-[350px] md:w-[360px] flex-shrink-0 snap-start bg-slate-50/70 p-4 sm:p-5 rounded-2xl border border-gray-200/90 shadow-2xs hover:shadow-md transition-all flex flex-col justify-between"
+          >
+            {/* Card Header */}
+            <div>
+              <div className="flex items-start justify-between gap-2 mb-1">
+                <h3 className="font-bold text-gray-900 text-sm leading-tight">{card.title}</h3>
+                <span className="text-[10px] font-bold bg-white text-gray-500 px-2 py-0.5 rounded-full border border-gray-200 flex-shrink-0">
+                  กราฟที่ {i + 1}
+                </span>
+              </div>
+              <p className="text-[11px] text-gray-500 mb-2">{card.subtitle}</p>
+
+              {/* Donut Chart with Center Text */}
+              <div className="relative h-48 w-full flex items-center justify-center">
+                <ResponsiveContainer width="100%" height="100%">
+                  <PieChart>
+                    <Tooltip
+                      formatter={(val, name) => [`${val} (${typeof val === 'number' && overall.totalEquipment > 0 ? Math.round((val / overall.totalEquipment) * 100) : ''}%)`, name]}
+                      contentStyle={{ borderRadius: '12px', border: '1px solid #e2e8f0', fontSize: '11px', padding: '6px 10px' }}
+                    />
+                    <Pie
+                      data={card.data}
+                      dataKey="value"
+                      nameKey="name"
+                      cx="50%"
+                      cy="50%"
+                      innerRadius={46}
+                      outerRadius={70}
+                      paddingAngle={3}
+                      stroke="none"
+                    >
+                      {card.data.map((entry, idx) => (
+                        <Cell key={`cell-${idx}`} fill={entry.color} />
+                      ))}
+                    </Pie>
+                  </PieChart>
+                </ResponsiveContainer>
+
+                {/* Center text in donut hole */}
+                <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+                  <span className="text-lg font-black text-gray-800 leading-tight">
+                    {card.centerTitle}
+                  </span>
+                  <span className="text-[10px] font-semibold text-gray-400">
+                    {card.centerSubtitle}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            {/* Legend & Stats Breakdown */}
+            <div className="pt-2 border-t border-gray-200/70 space-y-1.5 mt-2">
+              <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs">
+                {card.legend.map((item, idx) => (
+                  <div key={idx} className="flex items-center gap-1.5 text-[11px]">
+                    <span className="w-2.5 h-2.5 rounded-full flex-shrink-0" style={{ backgroundColor: item.color }} />
+                    <span className="text-gray-600">{item.label}:</span>
+                    <strong className="text-gray-900 font-bold">{item.value}</strong>
+                  </div>
+                ))}
+              </div>
+              <div className="text-[10px] text-gray-400 pt-1 flex items-center justify-between">
+                <span>{card.totalLabel}</span>
+                <span className="text-indigo-600 font-semibold">ปัดเพื่อดูภาพรวม →</span>
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {/* Carousel Dot Indicators */}
+      <div className="flex items-center justify-center gap-2 pt-1">
+        {pieCards.map((_, idx) => (
+          <button
+            key={idx}
+            type="button"
+            onClick={() => scrollToSlide(idx)}
+            className={`transition-all rounded-full ${
+              currentIndex === idx
+                ? 'w-7 h-2 bg-indigo-600'
+                : 'w-2 h-2 bg-gray-300 hover:bg-gray-400'
+            }`}
+            aria-label={`Jump to slide ${idx + 1}`}
+          />
+        ))}
+      </div>
+    </div>
+  )
+}
+
+export default function DashboardPage() {
+  const { user } = useAuth()
+  const navigate = useNavigate()
+
+  const [month, setMonth] = useState(getCurrentMonth())
+  const [data, setData] = useState(null)
+  const [defects, setDefects] = useState([])
+  const [systemStatus, setSystemStatus] = useState(null)
+  const [loading, setLoading] = useState(true)
+
+  useEffect(() => {
+    setLoading(true)
+    Promise.all([
+      api.get(`/dashboard/summary?month=${month}`),
+      api.get(`/dashboard/defects?month=${month}`),
+      api.get('/system/status')
+    ])
+      .then(([sumRes, defRes, sysRes]) => {
+        setData(sumRes.data)
+        setDefects(defRes.data.data || [])
+        setSystemStatus(sysRes.data)
+      })
+      .catch(() => {})
+      .finally(() => setLoading(false))
+  }, [month])
+
+  if (loading) {
+    return (
+      <div className="flex flex-col items-center justify-center py-24">
+        <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-blue-600 mb-3" />
+        <p className="text-gray-400 text-xs">กำลังโหลดข้อมูล Dashboard...</p>
+      </div>
+    )
+  }
+
+  if (!data) return null
+
+  const { overall, departments } = data
+
+  const chartData = departments.map(d => ({
+    name: d.department,
+    ตรวจแล้ว: d.inspected,
+    คงเหลือ: d.pending,
+    ผ่าน: d.passed,
+    ไม่ผ่าน: d.failed,
+  }))
+
+  return (
+    <div className="space-y-6 max-w-6xl mx-auto pb-16">
+      {/* Top Header & Month Filter */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-5 rounded-3xl border border-gray-200/80 shadow-sm">
+        <div>
+          <div className="flex items-center gap-2">
+            <h1 className="text-xl sm:text-2xl font-extrabold text-gray-900">แผงควบคุม Dashboard</h1>
+            <span className="bg-blue-100 text-blue-800 text-xs font-bold px-2.5 py-0.5 rounded-full">
+              SCML · JDE Peet's
+            </span>
+          </div>
+          <p className="text-xs sm:text-sm text-gray-500 mt-0.5">
+            สรุปสถานะการตรวจเช็คความปลอดภัยเครื่องใช้ไฟฟ้าประจำเดือน {formatMonth(month)} (ครบทั้ง 7 แผนก)
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <input
+            type="month"
+            value={month}
+            onChange={e => setMonth(e.target.value)}
+            className="input w-auto text-xs sm:text-sm py-2 font-semibold bg-gray-50"
+          />
+        </div>
+      </div>
+
+      {/* QUICK ACTIONS BANNER (Mobile-friendly) */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <button
+          onClick={() => navigate('/inspection')}
+          className="p-4 bg-gradient-to-r from-blue-600 to-indigo-600 text-white rounded-2xl shadow-md shadow-blue-500/20 hover:from-blue-700 hover:to-indigo-700 transition-all flex items-center justify-between text-left group"
+        >
+          <div className="flex items-center gap-3">
+            <div className="p-2.5 bg-white/20 rounded-xl">
+              <ClipboardCheck className="w-5 h-5 text-white" />
+            </div>
+            <div>
+              <div className="font-bold text-sm">เริ่มตรวจเช็คอุปกรณ์</div>
+              <div className="text-xs text-blue-100">บันทึกผล 7 ข้อ + ภาพถ่ายจริง</div>
+            </div>
+          </div>
+          <ArrowRight className="w-4 h-4 text-white/70 group-hover:translate-x-1 transition-transform" />
+        </button>
+
+        <button
+          onClick={() => navigate('/sticker')}
+          className="p-4 bg-gradient-to-r from-emerald-600 to-teal-600 text-white rounded-2xl shadow-md shadow-emerald-500/20 hover:from-emerald-700 hover:to-teal-700 transition-all flex items-center justify-between text-left group"
+        >
+          <div className="flex items-center gap-3">
+            <div className="p-2.5 bg-white/20 rounded-xl">
+              <Tag className="w-5 h-5 text-white" />
+            </div>
+            <div>
+              <div className="font-bold text-sm">ขอเบิกสติกเกอร์ประจำเดือน</div>
+              <div className="text-xs text-emerald-100">รับรองความปลอดภัยประจำเครื่อง</div>
+            </div>
+          </div>
+          <ArrowRight className="w-4 h-4 text-white/70 group-hover:translate-x-1 transition-transform" />
+        </button>
+
+        <button
+          onClick={() => navigate('/account')}
+          className="p-4 bg-gradient-to-r from-slate-700 to-slate-900 text-white rounded-2xl shadow-md shadow-slate-700/20 hover:from-slate-800 hover:to-black transition-all flex items-center justify-between text-left group"
+        >
+          <div className="flex items-center gap-3">
+            <div className="p-2.5 bg-white/20 rounded-xl">
+              <UserCheck className="w-5 h-5 text-white" />
+            </div>
+            <div>
+              <div className="font-bold text-sm">จัดการบัญชีผู้ตรวจ</div>
+              <div className="text-xs text-slate-300">ข้อมูลส่วนตัวและสิทธิ์การใช้งาน</div>
+            </div>
+          </div>
+          <ArrowRight className="w-4 h-4 text-white/70 group-hover:translate-x-1 transition-transform" />
+        </button>
+      </div>
+
+      {/* SYSTEM INFRASTRUCTURE STATUS BADGES */}
+      <div className="bg-slate-900 text-white p-4 rounded-2xl shadow-lg flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+        <div className="flex flex-wrap items-center gap-4">
+          <div className="flex items-center gap-2">
+            <Database className="w-4 h-4 text-blue-400" />
+            <span>Database: <strong className="text-cyan-300">SQL Engine (Azure SQL Schema)</strong></span>
+          </div>
+          <div className="flex items-center gap-2">
+            <Cloud className="w-4 h-4 text-sky-400" />
+            <span>Storage: <strong className="text-sky-300">Microsoft Azure Blob Storage Service</strong></span>
+          </div>
+        </div>
+        <div className="text-[11px] text-slate-400">
+          ครอบคลุมครบ 7 แผนก: PD, HR, MT1, UT, MT2, QA&QC, SC&WH
+        </div>
+      </div>
+
+      {/* KPI STAT CARDS */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <StatCard
+          icon={Zap}
+          label="เครื่องใช้ไฟฟ้าทั้งหมด"
+          value={overall.totalEquipment}
+          color="bg-blue-600"
+          sub="ทะเบียนเครื่อง 7 แผนก"
+        />
+        <StatCard
+          icon={CheckCircle}
+          label="ตรวจเช็คแล้วเดือนนี้"
+          value={`${overall.inspected} / ${overall.totalEquipment}`}
+          color="bg-emerald-600"
+          sub={`ความคืบหน้า ${overall.completionRate}%`}
+        />
+        <StatCard
+          icon={TrendingUp}
+          label="ผ่านเกณฑ์ความปลอดภัย"
+          value={overall.passed}
+          color="bg-indigo-600"
+          sub="พร้อมเบิกสติกเกอร์"
+        />
+        <StatCard
+          icon={AlertTriangle}
+          label="พบข้อบกพร่อง/รอซ่อม"
+          value={overall.defects}
+          color="bg-rose-600"
+          sub={overall.defects > 0 ? 'ต้องดำเนินการแก้ไข' : 'ไม่มีจุดชำรุด'}
+          textColor={overall.defects > 0 ? 'text-red-600' : 'text-gray-900'}
+        />
+      </div>
+
+      {/* ✨ PIE CHART CAROUSEL SECTION (ALL PIE CHARTS IN ONE ROW WITH SLIDER) */}
+      <PieChartCarousel
+        overall={overall}
+        departments={departments}
+        defects={defects}
+      />
+
+      {/* BAR CHART: INSPECTION BY 7 DEPARTMENTS */}
+      <div className="bg-white p-5 sm:p-6 rounded-3xl border border-gray-200/80 shadow-sm space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h2 className="text-base font-bold text-gray-900">
+              ความคืบหน้าการตรวจเช็คแยกตาม 7 แผนก
+            </h2>
+            <p className="text-xs text-gray-500">
+              เปรียบเทียบจำนวนเครื่องที่ตรวจแล้ว vs คงเหลือในแต่ละส่วนงาน
+            </p>
+          </div>
+        </div>
+
+        <div className="h-64 sm:h-72 w-full pt-2">
+          <ResponsiveContainer width="100%" height="100%">
+            <BarChart data={chartData} margin={{ top: 10, right: 10, left: -20, bottom: 5 }}>
+              <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
+              <XAxis dataKey="name" tick={{ fontSize: 12, fill: '#64748b' }} />
+              <YAxis tick={{ fontSize: 12, fill: '#64748b' }} />
+              <Tooltip
+                contentStyle={{ borderRadius: '12px', border: '1px solid #e2e8f0', fontSize: '12px' }}
+              />
+              <Bar dataKey="ตรวจแล้ว" fill="#2563eb" radius={[6, 6, 0, 0]} />
+              <Bar dataKey="คงเหลือ" fill="#e2e8f0" radius={[6, 6, 0, 0]} />
+            </BarChart>
+          </ResponsiveContainer>
+        </div>
+      </div>
+
+      {/* DEPARTMENT PROGRESS SUMMARY LIST */}
+      <div className="bg-white rounded-3xl border border-gray-200/80 shadow-sm p-5 sm:p-6 space-y-4">
+        <h2 className="text-base font-bold text-gray-900">
+          สถานะความคืบหน้าและสิทธิ์สติกเกอร์รายแผนก
+        </h2>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+          {departments.map(d => {
+            const isUserDept = user?.department === d.department
+            return (
+              <div
+                key={d.department}
+                className={`p-4 rounded-2xl border transition-all ${
+                  isUserDept
+                    ? 'border-blue-400 bg-blue-50/40 ring-2 ring-blue-400/20 shadow-sm'
+                    : 'border-gray-200 bg-white hover:border-gray-300'
+                }`}
+              >
+                <div className="flex items-center justify-between mb-2">
+                  <div className="flex items-center gap-2">
+                    <span className="font-bold text-sm text-gray-900">{d.department}</span>
+                    <span className="text-xs text-gray-500 truncate max-w-[120px]">{d.departmentName}</span>
+                  </div>
+                  {stickerBadge(d.stickerStatus)}
+                </div>
+
+                {/* Progress bar */}
+                <div className="space-y-1">
+                  <div className="flex justify-between text-xs font-semibold text-gray-600">
+                    <span>ตรวจแล้ว: {d.inspected}/{d.totalEquipment} เครื่อง</span>
+                    <span className="text-blue-600">{d.completionRate}%</span>
+                  </div>
+                  <div className="w-full bg-gray-100 h-2 rounded-full overflow-hidden">
+                    <div
+                      className={`h-full rounded-full transition-all ${
+                        d.completionRate === 100 ? 'bg-green-500' : 'bg-blue-600'
+                      }`}
+                      style={{ width: `${d.completionRate}%` }}
+                    />
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between text-[11px] text-gray-500 pt-2 border-t border-gray-100 mt-2">
+                  <span className="text-green-600 font-medium">✓ ผ่าน: {d.passed}</span>
+                  <span className={d.failed > 0 ? 'text-red-600 font-bold' : 'text-gray-400'}>
+                    ✗ ไม่ผ่าน: {d.failed}
+                  </span>
+                  <span>คงเหลือ: {d.pending}</span>
+                </div>
+              </div>
+            )
+          })}
+        </div>
+      </div>
+
+      {/* DEFECT ALERTS LIST (If Any) */}
+      {defects.length > 0 && (
+        <div className="bg-red-50/60 rounded-3xl border border-red-200 p-5 sm:p-6 space-y-3">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2 font-bold text-red-900 text-base">
+              <AlertTriangle className="w-5 h-5 text-red-600" />
+              รายการเครื่องที่พบข้อบกพร่อง รอการซ่อมบำรุง ({defects.length} รายการ)
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+            {defects.map(def => (
+              <div
+                key={def._id || def.id}
+                className="bg-white p-3.5 rounded-2xl border border-red-200 shadow-xs space-y-1.5"
+              >
+                <div className="flex items-center justify-between">
+                  <span className="font-mono font-bold text-red-700 text-xs px-2 py-0.5 bg-red-100 rounded-md">
+                    {def.equipment?.assetId}
+                  </span>
+                  <span className="text-xs text-gray-500">แผนก: {def.department}</span>
+                </div>
+                <div className="font-bold text-gray-900 text-sm">{def.equipment?.name}</div>
+                <p className="text-xs text-red-600 font-medium">{def.defectDescription}</p>
+                <div className="text-[11px] text-gray-400 flex items-center justify-between pt-1">
+                  <span>ผู้ตรวจ: {def.inspectorName}</span>
+                  <span className="font-semibold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200">
+                    {def.repairStatus === 'repaired' ? 'ซ่อมแซมแล้ว' : 'รอการซ่อม'}
+                  </span>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}

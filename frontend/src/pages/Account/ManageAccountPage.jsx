@@ -1,0 +1,749 @@
+import { useState, useEffect } from 'react'
+import { useAuth } from '../../contexts/AuthContext'
+import api from '../../utils/api'
+import { DEPARTMENTS, DEPT_NAMES } from '../../utils/constants'
+import toast from 'react-hot-toast'
+import {
+  User, Shield, KeyRound, Save, Plus, Pencil, UserX, UserCheck,
+  Building, MapPin, Phone, Hash, Database, Cloud, RefreshCw
+} from 'lucide-react'
+
+const ROLE_LABELS = { admin: 'ผู้ดูแลระบบ (Admin)', she: 'เจ้าหน้าที่ จป. (SHE)', representative: 'ตัวแทนตรวจเช็คประจำแผนก' }
+const ROLE_BADGES = {
+  admin: 'bg-purple-100 text-purple-700 border-purple-200',
+  she: 'bg-blue-100 text-blue-700 border-blue-200',
+  representative: 'bg-green-100 text-green-700 border-green-200'
+}
+
+export default function ManageAccountPage() {
+  const { user, updateProfile } = useAuth()
+  const isAdminOrShe = user?.role === 'admin' || user?.role === 'she'
+  const isAdmin = user?.role === 'admin'
+
+  const [activeTab, setActiveTab] = useState('profile') // 'profile' | 'all-users' | 'system'
+
+  // My Profile Form State
+  const [profileForm, setProfileForm] = useState({
+    name: user?.name || '',
+    department: user?.department || 'PD',
+    responsibleArea: user?.responsibleArea || '',
+    phone: user?.phone || ''
+  })
+  const [savingProfile, setSavingProfile] = useState(false)
+
+  // Password Change Form State
+  const [pwdForm, setPwdForm] = useState({
+    currentPassword: '',
+    newPassword: '',
+    confirmPassword: ''
+  })
+  const [changingPwd, setChangingPwd] = useState(false)
+
+  // All Users State (Admin / SHE)
+  const [usersList, setUsersList] = useState([])
+  const [loadingUsers, setLoadingUsers] = useState(false)
+  const [userModal, setUserModal] = useState(null) // null | { mode: 'create' | 'edit' | 'resetPwd', data }
+  const [searchUser, setSearchUser] = useState('')
+  const [deptFilter, setDeptFilter] = useState('')
+
+  // System & Cloud Storage State
+  const [systemStatus, setSystemStatus] = useState(null)
+
+  useEffect(() => {
+    if (user) {
+      setProfileForm({
+        name: user.name || '',
+        department: user.department || 'PD',
+        responsibleArea: user.responsibleArea || '',
+        phone: user.phone || ''
+      })
+    }
+  }, [user])
+
+  useEffect(() => {
+    if (isAdminOrShe) {
+      loadUsers()
+    }
+    loadSystemStatus()
+  }, [])
+
+  const loadUsers = async () => {
+    setLoadingUsers(true)
+    try {
+      const res = await api.get('/users')
+      setUsersList(res.data.data || [])
+    } catch {
+      // silent or handled
+    } finally {
+      setLoadingUsers(false)
+    }
+  }
+
+  const loadSystemStatus = async () => {
+    try {
+      const res = await api.get('/system/status')
+      setSystemStatus(res.data)
+    } catch {}
+  }
+
+  const handleProfileSubmit = async (e) => {
+    e.preventDefault()
+    setSavingProfile(true)
+    try {
+      await updateProfile(profileForm)
+      toast.success('อัปเดตข้อมูลส่วนตัวสำเร็จ')
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'ไม่สามารถอัปเดตข้อมูลได้')
+    } finally {
+      setSavingProfile(false)
+    }
+  }
+
+  const handlePasswordSubmit = async (e) => {
+    e.preventDefault()
+    if (pwdForm.newPassword !== pwdForm.confirmPassword) {
+      toast.error('รหัสผ่านใหม่และการยืนยันรหัสผ่านไม่ตรงกัน')
+      return
+    }
+    if (pwdForm.newPassword.length < 6) {
+      toast.error('รหัสผ่านใหม่ต้องมีความยาวอย่างน้อย 6 ตัวอักษร')
+      return
+    }
+
+    setChangingPwd(true)
+    try {
+      await api.post('/auth/change-password', {
+        currentPassword: pwdForm.currentPassword,
+        newPassword: pwdForm.newPassword
+      })
+      toast.success('เปลี่ยนรหัสผ่านสำเร็จ')
+      setPwdForm({ currentPassword: '', newPassword: '', confirmPassword: '' })
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'เปลี่ยนรหัสผ่านไม่สำเร็จ')
+    } finally {
+      setChangingPwd(false)
+    }
+  }
+
+  const handleToggleUserStatus = async (targetUser) => {
+    if (!isAdmin) {
+      toast.error('เฉพาะผู้ดูแลระบบ (Admin) เท่านั้นที่สามารถเปลี่ยนสถานะได้')
+      return
+    }
+    try {
+      await api.put(`/users/${targetUser._id || targetUser.id}`, { isActive: !targetUser.isActive })
+      toast.success(targetUser.isActive ? 'ระงับการใช้งานบัญชีสำเร็จ' : 'เปิดใช้งานบัญชีสำเร็จ')
+      loadUsers()
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'เกิดข้อผิดพลาด')
+    }
+  }
+
+  const filteredUsers = usersList.filter(u => {
+    const q = searchUser.toLowerCase()
+    const matchesSearch = !q ||
+      u.name?.toLowerCase().includes(q) ||
+      u.username?.toLowerCase().includes(q) ||
+      u.employeeId?.toLowerCase().includes(q) ||
+      u.responsibleArea?.toLowerCase().includes(q)
+    const matchesDept = !deptFilter || u.department === deptFilter
+    return matchesSearch && matchesDept
+  })
+
+  return (
+    <div className="space-y-6 max-w-6xl mx-auto pb-12">
+      {/* Page Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 bg-white p-5 rounded-2xl border border-gray-200/80 shadow-sm">
+        <div className="flex items-center gap-3">
+          <div className="p-3 bg-blue-100/70 text-blue-700 rounded-xl">
+            <User className="w-6 h-6" />
+          </div>
+          <div>
+            <h1 className="text-xl font-bold text-gray-900">จัดการบัญชีผู้ใช้งาน (Manage Account)</h1>
+            <p className="text-sm text-gray-500">ข้อมูลผู้ตรวจความปลอดภัย ระบบสิทธิ์ และการดูแลบัญชีผู้ใช้งาน</p>
+          </div>
+        </div>
+
+        {/* Tab Buttons */}
+        <div className="flex flex-wrap gap-1.5 bg-gray-100 p-1.5 rounded-xl border border-gray-200 text-xs sm:text-sm font-medium">
+          <button
+            onClick={() => setActiveTab('profile')}
+            className={`px-3.5 py-1.5 rounded-lg transition-all ${
+              activeTab === 'profile' ? 'bg-white text-blue-700 shadow-sm font-semibold' : 'text-gray-600 hover:text-gray-900'
+            }`}
+          >
+            ข้อมูลบัญชีของฉัน
+          </button>
+          {isAdminOrShe && (
+            <button
+              onClick={() => setActiveTab('all-users')}
+              className={`px-3.5 py-1.5 rounded-lg transition-all ${
+                activeTab === 'all-users' ? 'bg-white text-blue-700 shadow-sm font-semibold' : 'text-gray-600 hover:text-gray-900'
+              }`}
+            >
+              รายชื่อผู้ตรวจทั้งหมด ({usersList.length})
+            </button>
+          )}
+          <button
+            onClick={() => setActiveTab('system')}
+            className={`px-3.5 py-1.5 rounded-lg transition-all ${
+              activeTab === 'system' ? 'bg-white text-blue-700 shadow-sm font-semibold' : 'text-gray-600 hover:text-gray-900'
+            }`}
+          >
+            ฐานข้อมูล SQL & Azure
+          </button>
+        </div>
+      </div>
+
+      {/* TAB 1: PROFILE & PASSWORD */}
+      {activeTab === 'profile' && (
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          {/* User Card Summary */}
+          <div className="bg-white p-6 rounded-2xl border border-gray-200/80 shadow-sm space-y-4">
+            <div className="flex items-center gap-3">
+              <div className="w-14 h-14 bg-gradient-to-tr from-blue-600 to-indigo-600 text-white rounded-2xl flex items-center justify-center font-bold text-xl shadow-md shadow-blue-500/20">
+                {user?.name?.[0] || 'U'}
+              </div>
+              <div>
+                <h2 className="font-bold text-gray-900 text-base">{user?.name}</h2>
+                <span className={`inline-block text-[11px] font-semibold px-2.5 py-0.5 rounded-full border mt-1 ${ROLE_BADGES[user?.role] || 'bg-gray-100'}`}>
+                  {ROLE_LABELS[user?.role] || user?.role}
+                </span>
+              </div>
+            </div>
+
+            <hr className="border-gray-100" />
+
+            <div className="space-y-3 text-xs sm:text-sm text-gray-600">
+              <div className="flex items-center gap-2">
+                <Hash className="w-4 h-4 text-gray-400" />
+                <span className="text-gray-500">รหัสพนักงาน:</span>
+                <span className="font-semibold text-gray-800 ml-auto">{user?.employeeId || '-'}</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <Building className="w-4 h-4 text-gray-400" />
+                <span className="text-gray-500">แผนก:</span>
+                <span className="font-semibold text-gray-800 ml-auto">
+                  {user?.department ? `${user.department} — ${DEPT_NAMES[user.department]}` : 'ทุกแผนก (Admin/SHE)'}
+                </span>
+              </div>
+              <div className="flex items-center gap-2">
+                <MapPin className="w-4 h-4 text-gray-400" />
+                <span className="text-gray-500">พื้นที่รับผิดชอบ:</span>
+                <span className="font-semibold text-gray-800 ml-auto">{user?.responsibleArea || 'ตามที่ได้รับมอบหมาย'}</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <Phone className="w-4 h-4 text-gray-400" />
+                <span className="text-gray-500">เบอร์โทรศัพท์:</span>
+                <span className="font-semibold text-gray-800 ml-auto">{user?.phone || '-'}</span>
+              </div>
+            </div>
+          </div>
+
+          {/* Edit Profile & Password Sections */}
+          <div className="lg:col-span-2 space-y-6">
+            {/* Edit Profile Form */}
+            <div className="bg-white p-6 rounded-2xl border border-gray-200/80 shadow-sm">
+              <h2 className="text-base font-bold text-gray-900 mb-4 flex items-center gap-2">
+                <User className="w-5 h-5 text-blue-600" /> แก้ไขข้อมูลผู้ตรวจความปลอดภัย
+              </h2>
+
+              <form onSubmit={handleProfileSubmit} className="space-y-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-xs font-semibold text-gray-700 mb-1">
+                      ชื่อ-นามสกุล / ชื่อผู้ตรวจ <span className="text-red-500">*</span>
+                    </label>
+                    <input
+                      type="text"
+                      className="input"
+                      value={profileForm.name}
+                      onChange={e => setProfileForm(p => ({ ...p, name: e.target.value }))}
+                      required
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-gray-700 mb-1">
+                      พื้นที่รับผิดชอบ (Responsible Area / Location)
+                    </label>
+                    <input
+                      type="text"
+                      className="input"
+                      placeholder="เช่น โรงอาหาร, ไลน์ผลิต 1, ห้อง Lab"
+                      value={profileForm.responsibleArea}
+                      onChange={e => setProfileForm(p => ({ ...p, responsibleArea: e.target.value }))}
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-xs font-semibold text-gray-700 mb-1">
+                      เบอร์โทรศัพท์ติดต่อ
+                    </label>
+                    <input
+                      type="text"
+                      className="input"
+                      placeholder="เช่น 038-575603"
+                      value={profileForm.phone}
+                      onChange={e => setProfileForm(p => ({ ...p, phone: e.target.value }))}
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-gray-700 mb-1">
+                      แผนกประจำตัว
+                    </label>
+                    <select
+                      className="input"
+                      value={profileForm.department}
+                      onChange={e => setProfileForm(p => ({ ...p, department: e.target.value }))}
+                      disabled={!isAdmin}
+                    >
+                      {DEPARTMENTS.map(d => (
+                        <option key={d} value={d}>
+                          {d} — {DEPT_NAMES[d]}
+                        </option>
+                      ))}
+                    </select>
+                    {!isAdmin && (
+                      <p className="text-[11px] text-gray-400 mt-1">* หากต้องการเปลี่ยนแผนก กรุณาแจ้งผู้ดูแลระบบ (Admin)</p>
+                    )}
+                  </div>
+                </div>
+
+                <div className="flex justify-end pt-2">
+                  <button type="submit" disabled={savingProfile} className="btn-primary flex items-center gap-2">
+                    <Save className="w-4 h-4" />
+                    {savingProfile ? 'กำลังบันทึก...' : 'บันทึกการเปลี่ยนแปลง'}
+                  </button>
+                </div>
+              </form>
+            </div>
+
+            {/* Change Password Form */}
+            <div className="bg-white p-6 rounded-2xl border border-gray-200/80 shadow-sm">
+              <h2 className="text-base font-bold text-gray-900 mb-4 flex items-center gap-2">
+                <KeyRound className="w-5 h-5 text-amber-600" /> เปลี่ยนรหัสผ่าน (Change Password)
+              </h2>
+
+              <form onSubmit={handlePasswordSubmit} className="space-y-4">
+                <div>
+                  <label className="block text-xs font-semibold text-gray-700 mb-1">
+                    รหัสผ่านปัจจุบัน <span className="text-red-500">*</span>
+                  </label>
+                  <input
+                    type="password"
+                    className="input"
+                    placeholder="กรอกรหัสผ่านเดิม"
+                    value={pwdForm.currentPassword}
+                    onChange={e => setPwdForm(p => ({ ...p, currentPassword: e.target.value }))}
+                    required
+                  />
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-xs font-semibold text-gray-700 mb-1">
+                      รหัสผ่านใหม่ <span className="text-red-500">*</span>
+                    </label>
+                    <input
+                      type="password"
+                      className="input"
+                      placeholder="อย่างน้อย 6 ตัวอักษร"
+                      value={pwdForm.newPassword}
+                      onChange={e => setPwdForm(p => ({ ...p, newPassword: e.target.value }))}
+                      required
+                      minLength={6}
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-gray-700 mb-1">
+                      ยืนยันรหัสผ่านใหม่ <span className="text-red-500">*</span>
+                    </label>
+                    <input
+                      type="password"
+                      className="input"
+                      placeholder="พิมพ์รหัสผ่านใหม่อีกครั้ง"
+                      value={pwdForm.confirmPassword}
+                      onChange={e => setPwdForm(p => ({ ...p, confirmPassword: e.target.value }))}
+                      required
+                      minLength={6}
+                    />
+                  </div>
+                </div>
+
+                <div className="flex justify-end pt-2">
+                  <button type="submit" disabled={changingPwd} className="btn-secondary flex items-center gap-2">
+                    <KeyRound className="w-4 h-4" />
+                    {changingPwd ? 'กำลังบันทึก...' : 'เปลี่ยนรหัสผ่าน'}
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 2: ALL USERS LIST & MANAGEMENT (Admin / SHE) */}
+      {activeTab === 'all-users' && isAdminOrShe && (
+        <div className="bg-white rounded-2xl border border-gray-200/80 shadow-sm p-5 space-y-4">
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+            <div>
+              <h2 className="text-base font-bold text-gray-900">ทะเบียนบัญชีผู้ใช้งานระบบ ({filteredUsers.length} คน)</h2>
+              <p className="text-xs text-gray-500">จัดการสิทธิ์ ตัวแทนตรวจความปลอดภัยประจำ 7 แผนก</p>
+            </div>
+
+            {isAdmin && (
+              <button
+                onClick={() => setUserModal({ mode: 'create', data: { role: 'representative', department: 'PD', isActive: true } })}
+                className="btn-primary flex items-center justify-center gap-2 text-sm"
+              >
+                <Plus className="w-4 h-4" /> เพิ่มผู้ใช้งานใหม่
+              </button>
+            )}
+          </div>
+
+          {/* Filters */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
+            <input
+              type="text"
+              placeholder="ค้นหาตามชื่อ, รหัสพนักงาน, Username, พื้นที่..."
+              className="input text-sm"
+              value={searchUser}
+              onChange={e => setSearchUser(e.target.value)}
+            />
+            <select
+              className="input text-sm"
+              value={deptFilter}
+              onChange={e => setDeptFilter(e.target.value)}
+            >
+              <option value="">ทุกแผนก (7 แผนก)</option>
+              {DEPARTMENTS.map(d => (
+                <option key={d} value={d}>{d} — {DEPT_NAMES[d]}</option>
+              ))}
+            </select>
+          </div>
+
+          {/* Table / Mobile Cards */}
+          {loadingUsers ? (
+            <div className="py-12 text-center text-gray-400">กำลังโหลดรายชื่อผู้ใช้...</div>
+          ) : filteredUsers.length === 0 ? (
+            <div className="py-12 text-center text-gray-400">ไม่พบบัญชีผู้ใช้ตามเงื่อนไข</div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse text-sm">
+                <thead>
+                  <tr className="border-b border-gray-200 bg-gray-50/70 text-gray-600 text-xs font-semibold">
+                    <th className="p-3">รหัส / ชื่อผู้ตรวจ</th>
+                    <th className="p-3">Username</th>
+                    <th className="p-3">แผนก & พื้นที่รับผิดชอบ</th>
+                    <th className="p-3">สิทธิ์ (Role)</th>
+                    <th className="p-3 text-center">สถานะ</th>
+                    {isAdmin && <th className="p-3 text-right">จัดการ</th>}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-100">
+                  {filteredUsers.map(u => (
+                    <tr key={u._id || u.id} className="hover:bg-gray-50/50 transition-colors">
+                      <td className="p-3">
+                        <div className="font-semibold text-gray-800">{u.name}</div>
+                        <div className="text-xs text-gray-400">รหัส: {u.employeeId}</div>
+                      </td>
+                      <td className="p-3 font-mono text-xs text-gray-600">{u.username}</td>
+                      <td className="p-3">
+                        <div className="font-medium text-gray-700">{u.department || 'ทุกแผนก'}</div>
+                        <div className="text-xs text-gray-400">{u.responsibleArea || 'ไม่ระบุพื้นที่'}</div>
+                      </td>
+                      <td className="p-3">
+                        <span className={`inline-block text-[11px] font-semibold px-2.5 py-0.5 rounded-full border ${ROLE_BADGES[u.role]}`}>
+                          {ROLE_LABELS[u.role] || u.role}
+                        </span>
+                      </td>
+                      <td className="p-3 text-center">
+                        <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${
+                          u.isActive ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'
+                        }`}>
+                          {u.isActive ? 'ปกติ' : 'ระงับ'}
+                        </span>
+                      </td>
+                      {isAdmin && (
+                        <td className="p-3 text-right space-x-1">
+                          <button
+                            onClick={() => setUserModal({ mode: 'edit', data: u })}
+                            className="p-1.5 hover:bg-blue-50 text-blue-600 rounded-lg"
+                            title="แก้ไขข้อมูล"
+                          >
+                            <Pencil className="w-4 h-4" />
+                          </button>
+                          <button
+                            onClick={() => handleToggleUserStatus(u)}
+                            className={`p-1.5 rounded-lg ${
+                              u.isActive ? 'hover:bg-red-50 text-red-600' : 'hover:bg-green-50 text-green-600'
+                            }`}
+                            title={u.isActive ? 'ระงับการใช้งาน' : 'เปิดใช้งาน'}
+                          >
+                            {u.isActive ? <UserX className="w-4 h-4" /> : <UserCheck className="w-4 h-4" />}
+                          </button>
+                        </td>
+                      )}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* TAB 3: SQL DATABASE & MICROSOFT AZURE BLOB STORAGE STATUS */}
+      {activeTab === 'system' && (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          {/* SQL Database Status Card */}
+          <div className="bg-white p-6 rounded-2xl border border-gray-200/80 shadow-sm space-y-4">
+            <div className="flex items-center gap-3">
+              <div className="p-3 bg-blue-100 text-blue-700 rounded-xl">
+                <Database className="w-6 h-6" />
+              </div>
+              <div>
+                <h3 className="font-bold text-gray-900">ฐานข้อมูล SQL Database</h3>
+                <span className="inline-block px-2.5 py-0.5 bg-green-100 text-green-700 text-xs font-semibold rounded-full border border-green-200 mt-1">
+                  Active (ANSI-SQL / Azure SQL Ready)
+                </span>
+              </div>
+            </div>
+
+            <p className="text-sm text-gray-600">
+              ระบบจัดเก็บข้อมูลในโครงสร้างตารางเชิงสัมพันธ์ (Relational SQL Tables) รองรับการเชื่อมต่อกับ
+              <strong> Microsoft Azure SQL Database</strong> และระบบเซิร์ฟเวอร์ SQL มาตรฐาน
+            </p>
+
+            <div className="p-4 bg-gray-50 rounded-xl space-y-2 text-xs">
+              <div className="flex justify-between font-mono">
+                <span className="text-gray-500">Schema File:</span>
+                <span className="font-semibold text-blue-600">backend/database/schema.sql</span>
+              </div>
+              <div className="flex justify-between font-mono">
+                <span className="text-gray-500">Live SQL Dump:</span>
+                <span className="font-semibold text-emerald-600">backend/data/scml_safety_database.sql</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-gray-500">ตาราง users:</span>
+                <span className="font-semibold">{systemStatus?.database?.tables?.users || usersList.length} รายการ</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-gray-500">ตาราง equipments:</span>
+                <span className="font-semibold">{systemStatus?.database?.tables?.equipments || '-'} เครื่อง</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-gray-500">ตาราง inspections:</span>
+                <span className="font-semibold">{systemStatus?.database?.tables?.inspections || '-'} ประวัติการตรวจ</span>
+              </div>
+            </div>
+          </div>
+
+          {/* Microsoft Azure Storage Status Card */}
+          <div className="bg-white p-6 rounded-2xl border border-gray-200/80 shadow-sm space-y-4">
+            <div className="flex items-center gap-3">
+              <div className="p-3 bg-sky-100 text-sky-700 rounded-xl">
+                <Cloud className="w-6 h-6" />
+              </div>
+              <div>
+                <h3 className="font-bold text-gray-900">Microsoft Azure Blob Storage</h3>
+                <span className={`inline-block px-2.5 py-0.5 text-xs font-semibold rounded-full border mt-1 ${
+                  systemStatus?.storage?.isLiveConfigured
+                    ? 'bg-blue-100 text-blue-700 border-blue-200'
+                    : 'bg-amber-100 text-amber-700 border-amber-200'
+                }`}>
+                  {systemStatus?.storage?.mode || 'Azure Storage Ready'}
+                </span>
+              </div>
+            </div>
+
+            <p className="text-sm text-gray-600">
+              จัดเก็บรูปภาพหลักฐานการตรวจเช็คสภาพเครื่องมือ (ก่อนและหลังการตรวจ) บนคลาวด์
+              <strong> Microsoft Azure Blob Storage Service</strong> เพื่อความปลอดภัยและความเสถียร 100%
+            </p>
+
+            <div className="p-4 bg-sky-50/60 rounded-xl space-y-2 text-xs">
+              <div className="flex justify-between font-mono">
+                <span className="text-gray-500">Service:</span>
+                <span className="font-semibold text-sky-800">Microsoft Azure Storage</span>
+              </div>
+              <div className="flex justify-between font-mono">
+                <span className="text-gray-500">Container:</span>
+                <span className="font-semibold text-sky-800">{systemStatus?.storage?.containerName || 'scml-safety-inspections'}</span>
+              </div>
+              <div className="flex justify-between font-mono">
+                <span className="text-gray-500">Storage Account:</span>
+                <span className="font-semibold text-gray-700">{systemStatus?.storage?.accountName || 'scmlsafety'}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-gray-500">การเข้าถึงรูปภาพ:</span>
+                <span className="font-semibold text-emerald-700">HTTPS Direct CDN / Safe Token</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Add / Edit User (Admin Only) */}
+      {userModal && (
+        <UserEditModal
+          modal={userModal}
+          onClose={() => setUserModal(null)}
+          onSaved={() => { setUserModal(null); loadUsers(); }}
+        />
+      )}
+    </div>
+  )
+}
+
+function UserEditModal({ modal, onClose, onSaved }) {
+  const isCreate = modal.mode === 'create'
+  const [form, setForm] = useState(modal.data || {})
+  const [saving, setSaving] = useState(false)
+
+  const handleSubmit = async (e) => {
+    e.preventDefault()
+    setSaving(true)
+    try {
+      if (isCreate) {
+        await api.post('/users', form)
+        toast.success('สร้างบัญชีผู้ใช้ใหม่สำเร็จ')
+      } else {
+        await api.put(`/users/${modal.data._id || modal.data.id}`, form)
+        toast.success('อัปเดตข้อมูลบัญชีสำเร็จ')
+      }
+      onSaved()
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'เกิดข้อผิดพลาด')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
+      <div className="bg-white rounded-3xl shadow-2xl w-full max-w-lg p-6 space-y-4 max-h-[90vh] overflow-y-auto">
+        <div className="flex items-center justify-between border-b pb-3">
+          <h3 className="font-bold text-gray-900 text-lg">
+            {isCreate ? '➕ เพิ่มบัญชีผู้ใช้ใหม่' : '✏️ แก้ไขข้อมูลบัญชีผู้ใช้'}
+          </h3>
+          <button onClick={onClose} className="text-gray-400 hover:text-gray-600 text-2xl font-bold">&times;</button>
+        </div>
+
+        <form onSubmit={handleSubmit} className="space-y-3.5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-semibold text-gray-700 mb-1">
+                ชื่อ-นามสกุล / ชื่อผู้ตรวจ *
+              </label>
+              <input
+                type="text"
+                className="input text-sm"
+                value={form.name || ''}
+                onChange={e => setForm(p => ({ ...p, name: e.target.value }))}
+                required
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-gray-700 mb-1">
+                รหัสพนักงาน *
+              </label>
+              <input
+                type="text"
+                className="input text-sm"
+                value={form.employeeId || ''}
+                onChange={e => setForm(p => ({ ...p, employeeId: e.target.value }))}
+                required
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-semibold text-gray-700 mb-1">
+                Username *
+              </label>
+              <input
+                type="text"
+                className="input text-sm"
+                value={form.username || ''}
+                onChange={e => setForm(p => ({ ...p, username: e.target.value }))}
+                required
+                disabled={!isCreate}
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-gray-700 mb-1">
+                {isCreate ? 'รหัสผ่าน *' : 'เปลี่ยนรหัสผ่านใหม่ (เว้นว่างได้)'}
+              </label>
+              <input
+                type="password"
+                className="input text-sm"
+                placeholder={isCreate ? 'รหัสผ่านอย่างน้อย 6 ตัว' : 'หากต้องการเปลี่ยนรหัสผ่าน'}
+                value={form.password || ''}
+                onChange={e => setForm(p => ({ ...p, password: e.target.value }))}
+                required={isCreate}
+                minLength={6}
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-semibold text-gray-700 mb-1">
+                สิทธิ์การใช้งาน (Role) *
+              </label>
+              <select
+                className="input text-sm"
+                value={form.role || 'representative'}
+                onChange={e => setForm(p => ({ ...p, role: e.target.value }))}
+              >
+                <option value="representative">ตัวแทนแผนก (Representative)</option>
+                <option value="she">เจ้าหน้าที่ จป. (SHE)</option>
+                <option value="admin">ผู้ดูแลระบบ (Admin)</option>
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-gray-700 mb-1">
+                แผนกประจำตัว *
+              </label>
+              <select
+                className="input text-sm"
+                value={form.department || 'PD'}
+                onChange={e => setForm(p => ({ ...p, department: e.target.value }))}
+              >
+                {DEPARTMENTS.map(d => (
+                  <option key={d} value={d}>{d} — {DEPT_NAMES[d]}</option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-gray-700 mb-1">
+              พื้นที่รับผิดชอบ (Location / Zone)
+            </label>
+            <input
+              type="text"
+              className="input text-sm"
+              placeholder="เช่น อาคารผลิต 1, ห้อง Lab"
+              value={form.responsibleArea || ''}
+              onChange={e => setForm(p => ({ ...p, responsibleArea: e.target.value }))}
+            />
+          </div>
+
+          <div className="flex gap-2 pt-3">
+            <button type="button" onClick={onClose} className="btn-secondary flex-1">
+              ยกเลิก
+            </button>
+            <button type="submit" disabled={saving} className="btn-primary flex-1">
+              {saving ? 'กำลังบันทึก...' : 'บันทึกข้อมูล'}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  )
+}

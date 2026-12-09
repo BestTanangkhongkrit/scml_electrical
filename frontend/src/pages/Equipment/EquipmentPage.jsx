@@ -1,0 +1,397 @@
+import { useState, useEffect } from 'react'
+import { useNavigate } from 'react-router-dom'
+import api from '../../utils/api'
+import { useAuth } from '../../contexts/AuthContext'
+import { DEPARTMENTS, DEPT_NAMES, DEPT_SHORT_NAMES } from '../../utils/constants'
+import { ALL_32_EQUIPMENT_TYPES } from '../../utils/checklists'
+import toast from 'react-hot-toast'
+import { Plus, Search, Pencil, Trash2, ClipboardCheck, Zap, Building, Filter } from 'lucide-react'
+
+const EQUIPMENT_TYPES = ALL_32_EQUIPMENT_TYPES
+
+function EquipmentModal({ eq, onClose, onSaved }) {
+  const { user } = useAuth()
+  const isEdit = !!eq?._id
+  const [form, setForm] = useState(
+    eq || {
+      name: '',
+      type: 'เครื่องใช้ไฟฟ้าทั่วไป',
+      department: user.department || 'PD',
+      location: '',
+      brand: '',
+      model: '',
+      serialNumber: '',
+      purchaseYear: new Date().getFullYear()
+    }
+  )
+  const [saving, setSaving] = useState(false)
+
+  const handleSubmit = async (e) => {
+    e.preventDefault()
+    setSaving(true)
+    try {
+      if (isEdit) {
+        await api.put(`/equipment/${eq._id || eq.id}`, form)
+        toast.success('แก้ไขข้อมูลอุปกรณ์สำเร็จ')
+      } else {
+        await api.post('/equipment', form)
+        toast.success('ลงทะเบียนเครื่องใช้ไฟฟ้าใหม่สำเร็จ')
+      }
+      onSaved()
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'เกิดข้อผิดพลาดในการบันทึก')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+      <div className="bg-white rounded-3xl shadow-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto">
+        <div className="p-6 border-b border-gray-100 flex items-center justify-between">
+          <div>
+            <h2 className="text-lg font-bold text-gray-900">
+              {isEdit ? '✏️ แก้ไขข้อมูลเครื่องใช้ไฟฟ้า' : '⚡ ลงทะเบียนเครื่องใช้ไฟฟ้าใหม่'}
+            </h2>
+            <p className="text-xs text-gray-500">ระบบทะเบียนเครื่อง SCML / JDE Peet's</p>
+          </div>
+          <button onClick={onClose} className="text-gray-400 hover:text-gray-600 text-2xl font-bold">&times;</button>
+        </div>
+
+        <form onSubmit={handleSubmit} className="p-6 space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <div className="sm:col-span-2">
+              <label className="block text-xs font-semibold text-gray-700 mb-1">
+                ชื่อเครื่องใช้ไฟฟ้า / เครื่องจักร <span className="text-red-500">*</span>
+              </label>
+              <input
+                className="input text-sm"
+                value={form.name}
+                onChange={e => setForm(p => ({ ...p, name: e.target.value }))}
+                placeholder="เช่น ตู้กดน้ำดื่ม โรงอาหารกลาง"
+                required
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-gray-700 mb-1">
+                ประเภทอุปกรณ์ <span className="text-red-500">*</span>
+              </label>
+              <select
+                className="input text-sm"
+                value={form.type}
+                onChange={e => setForm(p => ({ ...p, type: e.target.value }))}
+                required
+              >
+                {EQUIPMENT_TYPES.map(t => (
+                  <option key={t} value={t}>{t}</option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-gray-700 mb-1">
+                แผนกที่รับผิดชอบ <span className="text-red-500">*</span>
+              </label>
+              <select
+                className="input text-sm"
+                value={form.department}
+                onChange={e => setForm(p => ({ ...p, department: e.target.value }))}
+                disabled={user.role === 'representative'}
+              >
+                {DEPARTMENTS.map(d => (
+                  <option key={d} value={d}>{d} — {DEPT_SHORT_NAMES[d]}</option>
+                ))}
+              </select>
+            </div>
+
+            <div className="sm:col-span-2">
+              <label className="block text-xs font-semibold text-gray-700 mb-1">
+                ตำแหน่งติดตั้ง / พื้นที่รับผิดชอบ
+              </label>
+              <input
+                className="input text-sm"
+                value={form.location || ''}
+                onChange={e => setForm(p => ({ ...p, location: e.target.value }))}
+                placeholder="เช่น อาคารผลิตสาย 1, ห้อง Lab, ชั้น 2"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-gray-700 mb-1">ยี่ห้อ (Brand)</label>
+              <input
+                className="input text-sm"
+                value={form.brand || ''}
+                onChange={e => setForm(p => ({ ...p, brand: e.target.value }))}
+                placeholder="เช่น Bosch, Daikin"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-gray-700 mb-1">รุ่น (Model)</label>
+              <input
+                className="input text-sm"
+                value={form.model || ''}
+                onChange={e => setForm(p => ({ ...p, model: e.target.value }))}
+                placeholder="เช่น Inverter 24000BTU"
+              />
+            </div>
+
+            <div className="sm:col-span-2">
+              <label className="block text-xs font-semibold text-gray-700 mb-1">Serial Number</label>
+              <input
+                className="input text-sm font-mono"
+                value={form.serialNumber || ''}
+                onChange={e => setForm(p => ({ ...p, serialNumber: e.target.value }))}
+                placeholder="SN-XXXXX"
+              />
+            </div>
+          </div>
+
+          <div className="flex gap-2 pt-3">
+            <button type="button" onClick={onClose} className="btn-secondary flex-1">
+              ยกเลิก
+            </button>
+            <button type="submit" disabled={saving} className="btn-primary flex-1">
+              {saving ? 'กำลังบันทึก...' : 'บันทึกข้อมูล'}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  )
+}
+
+export default function EquipmentPage() {
+  const { user } = useAuth()
+  const navigate = useNavigate()
+  const [items, setItems] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [search, setSearch] = useState('')
+  const [deptFilter, setDeptFilter] = useState('')
+  const [typeFilter, setTypeFilter] = useState('')
+  const [modal, setModal] = useState(null) // null | 'add' | eq object
+
+  const canEdit = user.role === 'admin' || user.role === 'she'
+
+  const load = async () => {
+    setLoading(true)
+    try {
+      const res = await api.get(`/equipment${deptFilter ? `?department=${deptFilter}` : ''}`)
+      setItems(res.data.data || [])
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    load()
+  }, [deptFilter])
+
+  const handleDelete = async (id, assetId) => {
+    if (!confirm(`ยืนยันการลบเครื่องใช้ไฟฟ้า ${assetId}?`)) return
+    try {
+      await api.delete(`/equipment/${id}`)
+      toast.success('ลบข้อมูลเรียบร้อย')
+      load()
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'เกิดข้อผิดพลาด')
+    }
+  }
+
+  const filtered = items.filter(eq => {
+    const q = search.toLowerCase()
+    const matchesSearch = !q ||
+      eq.assetId?.toLowerCase().includes(q) ||
+      eq.name?.toLowerCase().includes(q) ||
+      eq.location?.toLowerCase().includes(q) ||
+      eq.type?.toLowerCase().includes(q)
+    const matchesType = !typeFilter || eq.type === typeFilter
+    return matchesSearch && matchesType
+  })
+
+  // Count equipments per department
+  const deptCounts = DEPARTMENTS.reduce((acc, d) => {
+    acc[d] = items.filter(e => e.department === d).length
+    return acc
+  }, {})
+
+  return (
+    <div className="space-y-6 max-w-6xl mx-auto pb-16">
+      {/* Top Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-5 rounded-3xl border border-gray-200/80 shadow-sm">
+        <div>
+          <div className="flex items-center gap-2">
+            <h1 className="text-xl sm:text-2xl font-extrabold text-gray-900">
+              ทะเบียนเครื่องใช้ไฟฟ้าและเครื่องจักร
+            </h1>
+            <span className="bg-blue-100 text-blue-800 text-xs font-bold px-2.5 py-0.5 rounded-full">
+              รวม {items.length} เครื่อง (7 แผนก)
+            </span>
+          </div>
+          <p className="text-xs sm:text-sm text-gray-500 mt-0.5">
+            ฐานข้อมูลอุปกรณ์เครื่องใช้ไฟฟ้าที่ต้องตรวจเช็คความปลอดภัยประจำเดือน (Electrical Asset Registry)
+          </p>
+        </div>
+
+        {canEdit && (
+          <button
+            onClick={() => setModal('add')}
+            className="btn-primary py-2.5 px-4 rounded-2xl flex items-center justify-center gap-2 text-xs sm:text-sm font-bold shadow-md shadow-blue-500/20"
+          >
+            <Plus className="w-4 h-4" /> เพิ่มเครื่องใช้ไฟฟ้าใหม่
+          </button>
+        )}
+      </div>
+
+      {/* 7 DEPARTMENTS FILTER BAR */}
+      <div className="bg-white p-4 rounded-2xl border border-gray-200/80 shadow-sm space-y-3">
+        <div className="flex items-center justify-between">
+          <span className="text-xs font-bold text-gray-700 flex items-center gap-1.5">
+            <Building className="w-3.5 h-3.5 text-blue-600" /> แผนกเป้าหมายทั้ง 7 แผนก:
+          </span>
+          {deptFilter && (
+            <button
+              onClick={() => setDeptFilter('')}
+              className="text-xs text-blue-600 hover:underline font-semibold"
+            >
+              แสดงทุกแผนก ({items.length})
+            </button>
+          )}
+        </div>
+
+        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2 text-xs">
+          {DEPARTMENTS.map(d => {
+            const isSelected = deptFilter === d
+            return (
+              <button
+                key={d}
+                type="button"
+                onClick={() => setDeptFilter(isSelected ? '' : d)}
+                className={`p-2.5 rounded-xl border text-left transition-all ${
+                  isSelected
+                    ? 'bg-blue-600 text-white font-bold border-blue-600 shadow-md shadow-blue-500/20'
+                    : 'bg-gray-50 hover:bg-gray-100 text-gray-700 border-gray-200'
+                }`}
+              >
+                <div className="flex justify-between items-center">
+                  <span className="font-extrabold">{d}</span>
+                  <span className={`text-[10px] px-1.5 py-0.2 rounded-full ${isSelected ? 'bg-white/20' : 'bg-gray-200'}`}>
+                    {deptCounts[d] || 0}
+                  </span>
+                </div>
+                <div className={`text-[10px] truncate mt-0.5 ${isSelected ? 'text-blue-100' : 'text-gray-400'}`}>
+                  {DEPT_SHORT_NAMES[d]}
+                </div>
+              </button>
+            )
+          })}
+        </div>
+      </div>
+
+      {/* Search & Type Filter */}
+      <div className="flex flex-wrap gap-2.5">
+        <div className="relative flex-1 min-w-[200px]">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+          <input
+            className="input pl-9 text-xs sm:text-sm py-2"
+            placeholder="ค้นหาตามรหัสเครื่อง (เช่น PD-001), ชื่ออุปกรณ์, สถานที่..."
+            value={search}
+            onChange={e => setSearch(e.target.value)}
+          />
+        </div>
+
+        <select
+          className="input w-auto text-xs sm:text-sm py-2"
+          value={typeFilter}
+          onChange={e => setTypeFilter(e.target.value)}
+        >
+          <option value="">ทุกประเภท ({EQUIPMENT_TYPES.length} ประเภท)</option>
+          {EQUIPMENT_TYPES.map(t => (
+            <option key={t} value={t}>{t}</option>
+          ))}
+        </select>
+      </div>
+
+      {/* Main List */}
+      {loading ? (
+        <div className="flex flex-col items-center justify-center py-16">
+          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 mb-2" />
+          <p className="text-gray-400 text-xs">กำลังโหลดทะเบียนเครื่องใช้ไฟฟ้า...</p>
+        </div>
+      ) : filtered.length === 0 ? (
+        <div className="bg-white rounded-3xl p-12 text-center border border-gray-200 shadow-sm space-y-2">
+          <Zap className="w-12 h-12 text-gray-300 mx-auto" />
+          <h3 className="font-bold text-gray-800 text-base">ไม่พบรายการเครื่องใช้ไฟฟ้า</h3>
+          <p className="text-xs text-gray-500">กรุณาปรับตัวกรองค้นหา หรือกดเพิ่มเครื่องใช้ไฟฟ้าใหม่</p>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
+          {filtered.map(eq => (
+            <div
+              key={eq._id || eq.id}
+              className="bg-white p-4 sm:p-5 rounded-2xl border border-gray-200/80 shadow-sm space-y-3 hover:shadow-md transition-shadow flex flex-col justify-between"
+            >
+              <div className="space-y-2">
+                <div className="flex items-start justify-between gap-2">
+                  <span className="font-mono font-extrabold text-blue-700 text-sm bg-blue-50 px-2.5 py-0.5 rounded-lg border border-blue-200">
+                    {eq.assetId}
+                  </span>
+                  <span className="text-[11px] font-bold px-2 py-0.5 bg-gray-100 text-gray-700 rounded-md">
+                    {eq.department} · {DEPT_SHORT_NAMES[eq.department]}
+                  </span>
+                </div>
+
+                <h3 className="font-bold text-gray-900 text-sm leading-snug">{eq.name}</h3>
+
+                <div className="grid grid-cols-2 gap-1.5 text-xs text-gray-600 bg-gray-50 p-2.5 rounded-xl">
+                  <div><span className="text-gray-400">ประเภท:</span> <span className="font-medium text-gray-800">{eq.type}</span></div>
+                  <div><span className="text-gray-400">ยี่ห้อ:</span> <span className="font-medium text-gray-800">{eq.brand || '-'}</span></div>
+                  <div className="col-span-2 truncate"><span className="text-gray-400">พื้นที่:</span> <span className="font-medium text-gray-800">{eq.location || '-'}</span></div>
+                </div>
+              </div>
+
+              {/* Action buttons */}
+              <div className="flex items-center justify-between pt-2 border-t border-gray-100 text-xs">
+                <button
+                  onClick={() => navigate(`/inspection/new/${eq._id || eq.id}`)}
+                  className="btn-primary text-xs py-1.5 px-3 rounded-xl flex items-center gap-1 font-bold"
+                >
+                  <ClipboardCheck className="w-3.5 h-3.5" /> ตรวจเช็คเครื่องนี้
+                </button>
+
+                {canEdit && (
+                  <div className="flex items-center gap-1">
+                    <button
+                      onClick={() => setModal(eq)}
+                      className="p-1.5 text-gray-500 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
+                      title="แก้ไข"
+                    >
+                      <Pencil className="w-4 h-4" />
+                    </button>
+                    <button
+                      onClick={() => handleDelete(eq._id || eq.id, eq.assetId)}
+                      className="p-1.5 text-gray-500 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
+                      title="ลบ"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* Add / Edit Modal */}
+      {modal && (
+        <EquipmentModal
+          eq={modal === 'add' ? null : modal}
+          onClose={() => setModal(null)}
+          onSaved={() => { setModal(null); load(); }}
+        />
+      )}
+    </div>
+  )
+}
