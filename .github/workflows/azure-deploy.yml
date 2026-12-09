@@ -1,0 +1,57 @@
+name: Deploy SCML E-Electrical Safety to Azure App Service
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+env:
+  NODE_VERSION: '20.x'
+  AZURE_WEBAPP_NAME: 'scml-electrical-safety' # เปลี่ยนเป็นชื่อ Web App บน Azure Portal ของคุณ
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout source code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js ${{ env.NODE_VERSION }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 9
+
+      - name: Install & Build Frontend
+        working-directory: ./frontend
+        env:
+          VITE_API_URL: /api
+          VITE_SHOW_DEMO_ACCOUNTS: 'false'
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm run build
+
+      - name: Install Backend Production Dependencies
+        working-directory: ./backend
+        run: pnpm install --prod --frozen-lockfile
+
+      - name: Prepare deployment package
+        run: |
+          mkdir -p deploy_pkg/backend deploy_pkg/frontend
+          cp package.json deploy_pkg/
+          cp -r backend/* deploy_pkg/backend/
+          rm -f deploy_pkg/backend/.env
+          cp -r frontend/dist deploy_pkg/frontend/dist
+
+      - name: Deploy to Azure Web App
+        uses: azure/webapps-deploy@v3
+        with:
+          app-name: ${{ env.AZURE_WEBAPP_NAME }}
+          publish-profile: ${{ secrets.AZURE_WEBAPP_PUBLISH_PROFILE }}
+          package: ./deploy_pkg

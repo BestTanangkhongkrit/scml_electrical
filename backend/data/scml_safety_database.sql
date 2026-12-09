@@ -1,123 +1,150 @@
 -- =====================================================================
 -- SCML (Thailand) Co., Ltd. - E-Electrical Safety Inspection System
 -- Microsoft Azure SQL Database / ANSI-SQL Live Export
--- Generated: 2026-12-08T07:24:58.236Z
+-- Generated: 2026-12-09T05:28:07.865Z
 -- =====================================================================
 
 -- =====================================================================
 -- E-Electrical Safety Inspection System
 -- SCML (Thailand) Co., Ltd. (JDE Peet's)
--- Database: SQL Schema (ANSI SQL / Microsoft Azure SQL Database / MSSQL / MySQL / PostgreSQL)
+-- Database: Microsoft Azure SQL Database (T-SQL)
 -- =====================================================================
 
--- 1. ตารางข้อมูลผู้ใช้งานและผู้ตรวจความปลอดภัย (Users / Safety Inspectors)
-CREATE TABLE IF NOT EXISTS users (
-    id VARCHAR(50) PRIMARY KEY,
-    employee_id VARCHAR(50) NOT NULL UNIQUE,
-    name VARCHAR(100) NOT NULL,                  -- ชื่อ-นามสกุล / ชื่อผู้ตรวจ
-    username VARCHAR(50) NOT NULL UNIQUE,
-    password_hash VARCHAR(255) NOT NULL,
-    role VARCHAR(30) NOT NULL DEFAULT 'representative', -- 'admin', 'she', 'representative'
-    department VARCHAR(20),                      -- 'PD', 'HR', 'MT1', 'UT', 'MT2', 'QAQC', 'SCWH'
-    responsible_area VARCHAR(150),               -- พื้นที่รับผิดชอบ (เช่น ฝ่ายผลิตสาย 1, โรงอาหาร, อาคารคลังสินค้า)
-    phone VARCHAR(50),
-    is_active BOOLEAN NOT NULL DEFAULT TRUE,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-);
+-- 1. ตารางผู้ใช้งานและผู้ตรวจความปลอดภัย (Users / Safety Inspectors)
+IF OBJECT_ID(N'dbo.users', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.users (
+        id NVARCHAR(50) NOT NULL PRIMARY KEY,
+        employee_id NVARCHAR(50) NOT NULL UNIQUE,
+        name NVARCHAR(150) NOT NULL,
+        username NVARCHAR(80) NOT NULL UNIQUE,
+        password_hash NVARCHAR(255) NOT NULL,
+        role NVARCHAR(30) NOT NULL CONSTRAINT DF_users_role DEFAULT N'representative',
+        department NVARCHAR(20) NULL,
+        responsible_area NVARCHAR(255) NULL CONSTRAINT DF_users_area DEFAULT N'',
+        phone NVARCHAR(50) NULL CONSTRAINT DF_users_phone DEFAULT N'',
+        is_active BIT NOT NULL CONSTRAINT DF_users_active DEFAULT 1,
+        created_at DATETIME2 NOT NULL CONSTRAINT DF_users_created DEFAULT SYSUTCDATETIME(),
+        updated_at DATETIME2 NOT NULL CONSTRAINT DF_users_updated DEFAULT SYSUTCDATETIME()
+    );
+END;
 
--- 2. ตารางทะเบียนเครื่องมือและอุปกรณ์เครื่องใช้ไฟฟ้า (Electrical Equipments / Machinery)
-CREATE TABLE IF NOT EXISTS equipments (
-    id VARCHAR(50) PRIMARY KEY,
-    asset_id VARCHAR(50) NOT NULL UNIQUE,        -- รหัสอุปกรณ์เครื่องใช้ไฟฟ้า (เช่น PD-001, HR-002)
-    name VARCHAR(150) NOT NULL,                  -- ชื่ออุปกรณ์เครื่องใช้ไฟฟ้า
-    type VARCHAR(100) NOT NULL,                  -- ประเภทของอุปกรณ์เครื่องใช้ไฟฟ้า (เช่น สว่านไฟฟ้า, ตู้กดน้ำ, กาต้มน้ำ)
-    department VARCHAR(20) NOT NULL,             -- แผนก
-    location VARCHAR(150),                       -- พื้นที่รับผิดชอบ / ตำแหน่งติดตั้ง
-    responsible_person VARCHAR(100),             -- ผู้รับผิดชอบดูแลเครื่อง
-    brand VARCHAR(100),                          -- ยี่ห้อ
-    model VARCHAR(100),                          -- รุ่น / Model
-    serial_number VARCHAR(100),                  -- Serial Number
-    purchase_year INT,                           -- ปีที่จัดซื้อ
-    is_active BOOLEAN NOT NULL DEFAULT TRUE,
-    current_sticker_month VARCHAR(10),           -- เดือนที่ติดสติกเกอร์ล่าสุด (เช่น '2024-06')
-    last_inspected_at TIMESTAMP,
-    notes TEXT,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-);
+-- 2. ตารางทะเบียนเครื่องมือและอุปกรณ์เครื่องใช้ไฟฟ้า (Electrical Equipments)
+IF OBJECT_ID(N'dbo.equipments', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.equipments (
+        id NVARCHAR(50) NOT NULL PRIMARY KEY,
+        asset_id NVARCHAR(50) NOT NULL UNIQUE,
+        name NVARCHAR(200) NOT NULL,
+        type NVARCHAR(150) NOT NULL,
+        department NVARCHAR(20) NOT NULL,
+        location NVARCHAR(255) NULL CONSTRAINT DF_equipments_location DEFAULT N'',
+        responsible_person NVARCHAR(150) NULL CONSTRAINT DF_equipments_resp DEFAULT N'',
+        brand NVARCHAR(100) NULL CONSTRAINT DF_equipments_brand DEFAULT N'',
+        model NVARCHAR(100) NULL CONSTRAINT DF_equipments_model DEFAULT N'',
+        serial_number NVARCHAR(100) NULL CONSTRAINT DF_equipments_sn DEFAULT N'',
+        purchase_year INT NULL,
+        is_active BIT NOT NULL CONSTRAINT DF_equipments_active DEFAULT 1,
+        current_sticker_month NVARCHAR(10) NULL,
+        last_inspected_at DATETIME2 NULL,
+        notes NVARCHAR(MAX) NULL CONSTRAINT DF_equipments_notes DEFAULT N'',
+        created_at DATETIME2 NOT NULL CONSTRAINT DF_equipments_created DEFAULT SYSUTCDATETIME(),
+        updated_at DATETIME2 NOT NULL CONSTRAINT DF_equipments_updated DEFAULT SYSUTCDATETIME()
+    );
+END;
 
--- 3. ตารางประวัติการตรวจเช็คความปลอดภัยประจำเดือน (Monthly Electrical Safety Inspections)
-CREATE TABLE IF NOT EXISTS inspections (
-    id VARCHAR(50) PRIMARY KEY,
-    equipment_id VARCHAR(50) NOT NULL,           -- รหัสอ้างอิงเครื่อง
-    equipment_asset_id VARCHAR(50) NOT NULL,     -- รหัสอุปกรณ์เครื่องใช้ไฟฟ้า (Asset ID)
-    equipment_name VARCHAR(150) NOT NULL,        -- ชื่ออุปกรณ์
-    equipment_type VARCHAR(100) NOT NULL,        -- ประเภทของอุปกรณ์เครื่องใช้ไฟฟ้า
-    department VARCHAR(20) NOT NULL,             -- แผนก
-    responsible_area VARCHAR(150),               -- พื้นที่รับผิดชอบ (Location / Zone)
-    inspector_id VARCHAR(50) NOT NULL,           -- รหัสผู้ตรวจ
-    inspector_name VARCHAR(100) NOT NULL,        -- ชื่อผู้ตรวจ (Inspector Name)
-    inspection_month VARCHAR(10) NOT NULL,       -- เดือนที่ตรวจ (YYYY-MM)
-    overall_result VARCHAR(20) NOT NULL,         -- 'pass' (ผ่าน), 'fail' (ไม่ผ่าน)
-    checklist_json TEXT NOT NULL,                -- ข้อมูลรายการตรวจเช็ค (JSON Array 7 รายการมาตรฐาน)
-    photos_before TEXT,                          -- ลิงก์รูปภาพก่อนตรวจ (Microsoft Azure Blob Storage URL)
-    photos_after TEXT,                           -- ลิงก์รูปภาพหลังตรวจ/แก้ไข (Microsoft Azure Blob Storage URL)
-    has_defect BOOLEAN DEFAULT FALSE,            -- พบข้อบกพร่องหรือไม่
-    defect_description TEXT,                     -- รายละเอียดข้อบกพร่อง
-    repair_status VARCHAR(30) DEFAULT 'none',    -- 'none', 'pending', 'repaired'
-    repaired_at TIMESTAMP,
-    repaired_by VARCHAR(100),
-    sticker_eligible BOOLEAN DEFAULT FALSE,      -- มีสิทธิ์ได้รับสติกเกอร์ (เมื่อผ่านเกณฑ์)
-    sticker_issued BOOLEAN DEFAULT FALSE,        -- เบิกสติกเกอร์แล้วหรือไม่
-    sticker_issued_at TIMESTAMP,
-    sticker_affixed BOOLEAN DEFAULT FALSE,       -- ยืนยันการนำสติกเกอร์ไปติดที่เครื่องจริงแล้ว
-    sticker_affixed_at TIMESTAMP,
-    submitted_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    notes TEXT,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    FOREIGN KEY (equipment_id) REFERENCES equipments(id),
-    FOREIGN KEY (inspector_id) REFERENCES users(id)
-);
+-- 3. ตารางประวัติการตรวจเช็คความปลอดภัยประจำเดือน (Monthly Safety Inspections)
+IF OBJECT_ID(N'dbo.inspections', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.inspections (
+        id NVARCHAR(50) NOT NULL PRIMARY KEY,
+        equipment_id NVARCHAR(50) NOT NULL,
+        equipment_asset_id NVARCHAR(50) NOT NULL,
+        equipment_name NVARCHAR(200) NOT NULL,
+        equipment_category NVARCHAR(150) NOT NULL,
+        department NVARCHAR(20) NOT NULL,
+        responsible_area NVARCHAR(255) NULL CONSTRAINT DF_inspections_area DEFAULT N'',
+        inspector_id NVARCHAR(50) NOT NULL,
+        inspector_name NVARCHAR(150) NOT NULL,
+        inspection_month NVARCHAR(10) NOT NULL,
+        overall_result NVARCHAR(20) NOT NULL,
+        checklist_json NVARCHAR(MAX) NOT NULL,
+        photos_before NVARCHAR(MAX) NULL CONSTRAINT DF_inspections_pb DEFAULT N'[]',
+        photos_after NVARCHAR(MAX) NULL CONSTRAINT DF_inspections_pa DEFAULT N'[]',
+        has_defect BIT NOT NULL CONSTRAINT DF_inspections_defect DEFAULT 0,
+        defect_description NVARCHAR(MAX) NULL CONSTRAINT DF_inspections_defect_desc DEFAULT N'',
+        repair_status NVARCHAR(30) NOT NULL CONSTRAINT DF_inspections_repair DEFAULT N'none',
+        repaired_at DATETIME2 NULL,
+        repaired_by NVARCHAR(150) NULL,
+        sticker_eligible BIT NOT NULL CONSTRAINT DF_inspections_eligible DEFAULT 0,
+        sticker_issued BIT NOT NULL CONSTRAINT DF_inspections_issued DEFAULT 0,
+        sticker_issued_at DATETIME2 NULL,
+        sticker_affixed BIT NOT NULL CONSTRAINT DF_inspections_affixed DEFAULT 0,
+        sticker_affixed_at DATETIME2 NULL,
+        submitted_at DATETIME2 NOT NULL CONSTRAINT DF_inspections_submitted DEFAULT SYSUTCDATETIME(),
+        notes NVARCHAR(MAX) NULL CONSTRAINT DF_inspections_notes DEFAULT N'',
+        created_at DATETIME2 NOT NULL CONSTRAINT DF_inspections_created DEFAULT SYSUTCDATETIME(),
+        updated_at DATETIME2 NOT NULL CONSTRAINT DF_inspections_updated DEFAULT SYSUTCDATETIME(),
+        CONSTRAINT FK_inspections_equipment FOREIGN KEY (equipment_id) REFERENCES dbo.equipments(id),
+        CONSTRAINT FK_inspections_inspector FOREIGN KEY (inspector_id) REFERENCES dbo.users(id)
+    );
+END;
 
--- 4. ตารางประวัติการขอเบิกและควบคุมสติกเกอร์ประจำเดือน (Monthly Safety Sticker Quota & Records)
-CREATE TABLE IF NOT EXISTS stickers (
-    id VARCHAR(50) PRIMARY KEY,
-    department VARCHAR(20) NOT NULL,             -- แผนกที่ขอเบิก
-    month VARCHAR(10) NOT NULL,                  -- ประจำเดือน (YYYY-MM)
-    requested_count INT DEFAULT 0,               -- จำนวนสติกเกอร์ที่ขอเบิก
-    approved_count INT DEFAULT 0,                -- จำนวนสติกเกอร์ที่อนุมัติโดย จป. (SHE)
-    status VARCHAR(30) DEFAULT 'pending',        -- 'pending', 'approved', 'rejected', 'affixed'
-    requested_by VARCHAR(50),                    -- ID ผู้ขอเบิก
-    requested_by_name VARCHAR(100),              -- ชื่อผู้ขอเบิก
-    approved_by VARCHAR(50),                     -- ID ผู้ตรวจอนุมัติ (SHE)
-    approved_by_name VARCHAR(100),               -- ชื่อผู้ตรวจอนุมัติ
-    requested_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    approved_at TIMESTAMP,
-    affixed_at TIMESTAMP,
-    notes TEXT
-);
+-- 4. ตารางประวัติการขอเบิกและควบคุมสติกเกอร์ประจำเดือน (Safety Stickers)
+IF OBJECT_ID(N'dbo.stickers', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.stickers (
+        id NVARCHAR(50) NOT NULL PRIMARY KEY,
+        department NVARCHAR(20) NOT NULL,
+        month NVARCHAR(10) NOT NULL,
+        quantity_requested INT NOT NULL CONSTRAINT DF_stickers_qty_req DEFAULT 0,
+        quantity_approved INT NOT NULL CONSTRAINT DF_stickers_qty_app DEFAULT 0,
+        inspections_json NVARCHAR(MAX) NULL CONSTRAINT DF_stickers_insp DEFAULT N'[]',
+        status NVARCHAR(30) NOT NULL CONSTRAINT DF_stickers_status DEFAULT N'pending',
+        requested_by NVARCHAR(50) NULL,
+        requested_by_name NVARCHAR(150) NULL CONSTRAINT DF_stickers_req_name DEFAULT N'',
+        approved_by NVARCHAR(50) NULL,
+        approved_by_name NVARCHAR(150) NULL CONSTRAINT DF_stickers_app_name DEFAULT N'',
+        affixed_confirmed_by NVARCHAR(150) NULL CONSTRAINT DF_stickers_affix_by DEFAULT N'',
+        requested_at DATETIME2 NOT NULL CONSTRAINT DF_stickers_req_at DEFAULT SYSUTCDATETIME(),
+        approved_at DATETIME2 NULL,
+        affixed_at DATETIME2 NULL,
+        notes NVARCHAR(MAX) NULL CONSTRAINT DF_stickers_notes DEFAULT N'',
+        created_at DATETIME2 NOT NULL CONSTRAINT DF_stickers_created DEFAULT SYSUTCDATETIME(),
+        updated_at DATETIME2 NOT NULL CONSTRAINT DF_stickers_updated DEFAULT SYSUTCDATETIME(),
+        CONSTRAINT UQ_stickers_dept_month UNIQUE (department, month)
+    );
+END;
 
--- 5. ตารางเก็บบันทึกไฟล์รูปภาพบน Microsoft Azure Blob Storage (Azure Storage Metadata)
-CREATE TABLE IF NOT EXISTS azure_blob_logs (
-    id VARCHAR(50) PRIMARY KEY,
-    blob_name VARCHAR(255) NOT NULL,             -- ชื่อไฟล์ Blob บน Azure
-    container_name VARCHAR(100) NOT NULL,        -- ชื่อ Azure Storage Container
-    blob_url TEXT NOT NULL,                      -- Full URL บน Microsoft Azure Service
-    content_type VARCHAR(100),                   -- MimeType (image/jpeg, image/png)
-    size_bytes INT,                              -- ขนาดไฟล์ (Bytes)
-    uploaded_by VARCHAR(100),                    -- ผู้อัปโหลด
-    related_entity_id VARCHAR(50),               -- อ้างอิง inspection_id หรือ equipment_id
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-);
+-- 5. ตารางบันทึก Metadata ไฟล์รูปภาพบน Microsoft Azure Blob Storage
+IF OBJECT_ID(N'dbo.azure_blob_logs', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.azure_blob_logs (
+        id NVARCHAR(50) NOT NULL PRIMARY KEY,
+        blob_name NVARCHAR(255) NOT NULL,
+        container_name NVARCHAR(100) NOT NULL,
+        blob_url NVARCHAR(MAX) NOT NULL,
+        content_type NVARCHAR(100) NULL,
+        size_bytes INT NULL CONSTRAINT DF_blob_logs_size DEFAULT 0,
+        uploaded_by NVARCHAR(150) NULL,
+        related_entity_id NVARCHAR(50) NULL,
+        created_at DATETIME2 NOT NULL CONSTRAINT DF_blob_logs_created DEFAULT SYSUTCDATETIME(),
+        updated_at DATETIME2 NOT NULL CONSTRAINT DF_blob_logs_updated DEFAULT SYSUTCDATETIME()
+    );
+END;
 
--- ดัชนีเพื่อเพิ่มประสิทธิภาพการค้นหา (Indexes for High-Performance Queries)
-CREATE INDEX IF NOT EXISTS idx_equipments_dept ON equipments(department);
-CREATE INDEX IF NOT EXISTS idx_equipments_asset ON equipments(asset_id);
-CREATE INDEX IF NOT EXISTS idx_inspections_month_dept ON inspections(inspection_month, department);
-CREATE INDEX IF NOT EXISTS idx_inspections_equip ON inspections(equipment_id);
-CREATE INDEX IF NOT EXISTS idx_stickers_dept_month ON stickers(department, month);
+-- Indexes for high-performance dashboard and filtering queries
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'idx_equipments_dept' AND object_id = OBJECT_ID(N'dbo.equipments'))
+    CREATE INDEX idx_equipments_dept ON dbo.equipments(department, is_active);
+
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'idx_inspections_month_dept' AND object_id = OBJECT_ID(N'dbo.inspections'))
+    CREATE INDEX idx_inspections_month_dept ON dbo.inspections(inspection_month, department);
+
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'idx_inspections_equip' AND object_id = OBJECT_ID(N'dbo.inspections'))
+    CREATE INDEX idx_inspections_equip ON dbo.inspections(equipment_id);
+
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'idx_stickers_dept_month' AND object_id = OBJECT_ID(N'dbo.stickers'))
+    CREATE INDEX idx_stickers_dept_month ON dbo.stickers(department, month);
 
 
 -- Table Data: users (9 records)

@@ -1,0 +1,701 @@
+const fs = require('fs');
+const path = require('path');
+const sql = require('mssql');
+const bcrypt = require('bcryptjs');
+const { v4: uuidv4 } = require('uuid');
+
+/**
+ * Column metadata for each Azure SQL table.
+ * Strictly whitelists every JS property <-> SQL column mapping to guarantee
+ * 100% parameterized, SQL-injection-safe queries across all tables.
+ */
+const TABLE_SPECS = {
+  users: {
+    table: 'dbo.users',
+    fields: {
+      id:              { col: 'id',               type: 'nvarchar', max: 50 },
+      employeeId:      { col: 'employee_id',      type: 'nvarchar', max: 50 },
+      name:            { col: 'name',             type: 'nvarchar', max: 150 },
+      username:        { col: 'username',         type: 'nvarchar', max: 80 },
+      password:        { col: 'password_hash',    type: 'nvarchar', max: 255 },
+      role:            { col: 'role',             type: 'nvarchar', max: 30 },
+      department:      { col: 'department',       type: 'nvarchar', max: 20 },
+      responsibleArea: { col: 'responsible_area', type: 'nvarchar', max: 255 },
+      phone:           { col: 'phone',            type: 'nvarchar', max: 50 },
+      isActive:        { col: 'is_active',        type: 'bit' },
+      createdAt:       { col: 'created_at',       type: 'datetime2' },
+      updatedAt:       { col: 'updated_at',       type: 'datetime2' }
+    }
+  },
+  equipments: {
+    table: 'dbo.equipments',
+    fields: {
+      id:                  { col: 'id',                    type: 'nvarchar', max: 50 },
+      assetId:             { col: 'asset_id',              type: 'nvarchar', max: 50 },
+      name:                { col: 'name',                  type: 'nvarchar', max: 200 },
+      type:                { col: 'type',                  type: 'nvarchar', max: 150 },
+      department:          { col: 'department',            type: 'nvarchar', max: 20 },
+      location:            { col: 'location',              type: 'nvarchar', max: 255 },
+      responsiblePerson:   { col: 'responsible_person',    type: 'nvarchar', max: 150 },
+      brand:               { col: 'brand',                 type: 'nvarchar', max: 100 },
+      model:               { col: 'model',                 type: 'nvarchar', max: 100 },
+      serialNumber:        { col: 'serial_number',         type: 'nvarchar', max: 100 },
+      purchaseYear:        { col: 'purchase_year',         type: 'int' },
+      isActive:            { col: 'is_active',             type: 'bit' },
+      currentStickerMonth: { col: 'current_sticker_month', type: 'nvarchar', max: 10 },
+      lastInspectedAt:     { col: 'last_inspected_at',     type: 'datetime2' },
+      notes:               { col: 'notes',                 type: 'nvarcharMax' },
+      createdAt:           { col: 'created_at',            type: 'datetime2' },
+      updatedAt:           { col: 'updated_at',            type: 'datetime2' }
+    }
+  },
+  inspections: {
+    table: 'dbo.inspections',
+    fields: {
+      id:                { col: 'id',                 type: 'nvarchar', max: 50 },
+      equipment:         { col: 'equipment_id',       type: 'nvarchar', max: 50 },
+      equipmentAssetId:  { col: 'equipment_asset_id', type: 'nvarchar', max: 50 },
+      equipmentName:     { col: 'equipment_name',     type: 'nvarchar', max: 200 },
+      equipmentCategory: { col: 'equipment_category', type: 'nvarchar', max: 150 },
+      department:        { col: 'department',         type: 'nvarchar', max: 20 },
+      responsibleArea:   { col: 'responsible_area',   type: 'nvarchar', max: 255 },
+      inspector:         { col: 'inspector_id',       type: 'nvarchar', max: 50 },
+      inspectorName:     { col: 'inspector_name',     type: 'nvarchar', max: 150 },
+      inspectionMonth:   { col: 'inspection_month',   type: 'nvarchar', max: 10 },
+      overallResult:     { col: 'overall_result',     type: 'nvarchar', max: 20 },
+      checklist:         { col: 'checklist_json',     type: 'json' },
+      photosBefore:      { col: 'photos_before',      type: 'json' },
+      photosAfter:       { col: 'photos_after',       type: 'json' },
+      hasDefect:         { col: 'has_defect',         type: 'bit' },
+      defectDescription: { col: 'defect_description', type: 'nvarcharMax' },
+      repairStatus:      { col: 'repair_status',      type: 'nvarchar', max: 30 },
+      repairedAt:        { col: 'repaired_at',        type: 'datetime2' },
+      repairedBy:        { col: 'repaired_by',        type: 'nvarchar', max: 150 },
+      stickerEligible:   { col: 'sticker_eligible',   type: 'bit' },
+      stickerIssued:     { col: 'sticker_issued',     type: 'bit' },
+      stickerIssuedAt:   { col: 'sticker_issued_at',  type: 'datetime2' },
+      stickerAffixed:    { col: 'sticker_affixed',    type: 'bit' },
+      stickerAffixedAt:  { col: 'sticker_affixed_at', type: 'datetime2' },
+      submittedAt:       { col: 'submitted_at',       type: 'datetime2' },
+      notes:             { col: 'notes',              type: 'nvarcharMax' },
+      createdAt:         { col: 'created_at',         type: 'datetime2' },
+      updatedAt:         { col: 'updated_at',         type: 'datetime2' }
+    }
+  },
+  stickers: {
+    table: 'dbo.stickers',
+    fields: {
+      id:                 { col: 'id',                   type: 'nvarchar', max: 50 },
+      department:         { col: 'department',           type: 'nvarchar', max: 20 },
+      month:              { col: 'month',                type: 'nvarchar', max: 10 },
+      quantityRequested:  { col: 'quantity_requested',   type: 'int' },
+      quantityApproved:   { col: 'quantity_approved',    type: 'int' },
+      inspections:        { col: 'inspections_json',     type: 'json' },
+      status:             { col: 'status',               type: 'nvarchar', max: 30 },
+      requestedBy:        { col: 'requested_by',         type: 'nvarchar', max: 50 },
+      requestedByName:    { col: 'requested_by_name',    type: 'nvarchar', max: 150 },
+      approvedBy:         { col: 'approved_by',          type: 'nvarchar', max: 50 },
+      approvedByName:     { col: 'approved_by_name',     type: 'nvarchar', max: 150 },
+      affixedConfirmedBy: { col: 'affixed_confirmed_by', type: 'nvarchar', max: 150 },
+      requestedAt:        { col: 'requested_at',         type: 'datetime2' },
+      approvedAt:         { col: 'approved_at',          type: 'datetime2' },
+      affixedAt:          { col: 'affixed_at',           type: 'datetime2' },
+      notes:              { col: 'notes',                type: 'nvarcharMax' },
+      createdAt:          { col: 'created_at',           type: 'datetime2' },
+      updatedAt:          { col: 'updated_at',           type: 'datetime2' }
+    }
+  },
+  azure_blob_logs: {
+    table: 'dbo.azure_blob_logs',
+    fields: {
+      id:              { col: 'id',                type: 'nvarchar', max: 50 },
+      blobName:        { col: 'blob_name',         type: 'nvarchar', max: 255 },
+      containerName:   { col: 'container_name',    type: 'nvarchar', max: 100 },
+      blobUrl:         { col: 'blob_url',          type: 'nvarcharMax' },
+      contentType:     { col: 'content_type',      type: 'nvarchar', max: 100 },
+      sizeBytes:       { col: 'size_bytes',        type: 'int' },
+      uploadedBy:      { col: 'uploaded_by',       type: 'nvarchar', max: 150 },
+      relatedEntityId: { col: 'related_entity_id', type: 'nvarchar', max: 50 },
+      createdAt:       { col: 'created_at',        type: 'datetime2' },
+      updatedAt:       { col: 'updated_at',        type: 'datetime2' }
+    }
+  }
+};
+
+function getSqlType(spec) {
+  switch (spec.type) {
+    case 'int':
+      return sql.Int;
+    case 'bit':
+      return sql.Bit;
+    case 'datetime2':
+      return sql.DateTime2;
+    case 'json':
+    case 'nvarcharMax':
+      return sql.NVarChar(sql.MAX);
+    case 'nvarchar':
+    default:
+      return sql.NVarChar(spec.max || 255);
+  }
+}
+
+function serializeValue(spec, value) {
+  if (value === undefined || value === null) return null;
+  if (spec.type === 'json') {
+    return typeof value === 'string' ? value : JSON.stringify(value);
+  }
+  if (spec.type === 'bit') {
+    return value ? 1 : 0;
+  }
+  if (spec.type === 'int') {
+    const n = Number(value);
+    return Number.isNaN(n) ? null : Math.trunc(n);
+  }
+  if (spec.type === 'datetime2') {
+    if (value instanceof Date) return value;
+    const d = new Date(value);
+    return Number.isNaN(d.getTime()) ? null : d;
+  }
+  return String(value);
+}
+
+function deserializeRow(tableName, row) {
+  if (!row) return null;
+  const spec = TABLE_SPECS[tableName];
+  const doc = {};
+
+  for (const [jsKey, fieldSpec] of Object.entries(spec.fields)) {
+    const raw = row[fieldSpec.col];
+    if (raw === undefined || raw === null) {
+      if (fieldSpec.type === 'json') {
+        doc[jsKey] = [];
+      } else if (fieldSpec.type === 'bit') {
+        doc[jsKey] = false;
+      } else {
+        doc[jsKey] = null;
+      }
+      continue;
+    }
+
+    if (fieldSpec.type === 'json') {
+      try {
+        doc[jsKey] = typeof raw === 'string' ? JSON.parse(raw) : raw;
+      } catch {
+        doc[jsKey] = [];
+      }
+    } else if (fieldSpec.type === 'bit') {
+      doc[jsKey] = Boolean(raw);
+    } else if (fieldSpec.type === 'datetime2') {
+      doc[jsKey] = raw instanceof Date ? raw.toISOString() : String(raw);
+    } else {
+      doc[jsKey] = raw;
+    }
+  }
+
+  doc._id = doc.id;
+  if (tableName === 'users') {
+    doc.matchPassword = async function (entered) {
+      return await bcrypt.compare(entered, this.password);
+    };
+  }
+
+  return doc;
+}
+
+function normalizeSqlError(err) {
+  // SQL Server unique constraint / unique index violation codes: 2627, 2601
+  const code = err?.number || err?.originalError?.info?.number;
+  if (code === 2627 || code === 2601) {
+    err.code = 11000;
+  }
+  return err;
+}
+
+/**
+ * Parse Azure SQL configuration from AZURE_SQL_CONNECTION_STRING
+ * or individual AZURE_SQL_* environment variables.
+ */
+function buildPoolConfig() {
+  const connStr = (process.env.AZURE_SQL_CONNECTION_STRING || '').trim();
+  const trustCert = process.env.AZURE_SQL_TRUST_SERVER_CERT === 'true';
+
+  if (connStr) {
+    // mssql supports both mssql:// URI and ADO.NET key=value connection strings
+    const parsed = sql.ConnectionPool.parseConnectionString(connStr);
+    parsed.options = {
+      encrypt: true,
+      trustServerCertificate: trustCert,
+      ...(parsed.options || {})
+    };
+    parsed.pool = {
+      max: Number(process.env.AZURE_SQL_POOL_MAX || 10),
+      min: 0,
+      idleTimeoutMillis: 30000,
+      ...(parsed.pool || {})
+    };
+    return parsed;
+  }
+
+  const server = (process.env.AZURE_SQL_SERVER || '').trim();
+  const database = (process.env.AZURE_SQL_DATABASE || '').trim();
+  const user = (process.env.AZURE_SQL_USER || '').trim();
+  const password = process.env.AZURE_SQL_PASSWORD || '';
+
+  if (!server || !database) {
+    return null;
+  }
+
+  return {
+    server,
+    port: Number(process.env.AZURE_SQL_PORT || 1433),
+    database,
+    user,
+    password,
+    options: {
+      encrypt: true,
+      trustServerCertificate: trustCert,
+      enableArithAbort: true
+    },
+    pool: {
+      max: Number(process.env.AZURE_SQL_POOL_MAX || 10),
+      min: 0,
+      idleTimeoutMillis: 30000
+    },
+    connectionTimeout: 30000,
+    requestTimeout: 30000
+  };
+}
+
+class AzureSqlDatabase {
+  constructor() {
+    this.pool = null;
+    this.config = null;
+    this.connected = false;
+    this.tables = {
+      users: new AzureSqlTable(this, 'users'),
+      equipments: new AzureSqlTable(this, 'equipments'),
+      inspections: new AzureSqlTable(this, 'inspections'),
+      stickers: new AzureSqlTable(this, 'stickers'),
+      azure_blob_logs: new AzureSqlTable(this, 'azure_blob_logs')
+    };
+  }
+
+  isConfigured() {
+    return Boolean(buildPoolConfig());
+  }
+
+  async connect() {
+    if (this.pool && this.connected) return this.pool;
+
+    const cfg = buildPoolConfig();
+    if (!cfg) {
+      throw new Error('Azure SQL Database is not configured (set AZURE_SQL_CONNECTION_STRING or AZURE_SQL_SERVER/AZURE_SQL_DATABASE)');
+    }
+
+    this.config = cfg;
+    this.pool = await new sql.ConnectionPool(cfg).connect();
+    this.connected = true;
+
+    this.pool.on('error', (err) => {
+      console.error('❌ Azure SQL Pool error:', err.message);
+      this.connected = false;
+    });
+
+    await this.ensureSchema();
+    return this.pool;
+  }
+
+  async getPool() {
+    if (!this.pool || !this.connected) {
+      await this.connect();
+    }
+    return this.pool;
+  }
+
+  async ensureSchema() {
+    const schemaPath = path.join(__dirname, 'schema.sql');
+    if (!fs.existsSync(schemaPath)) return;
+    const schemaSql = fs.readFileSync(schemaPath, 'utf-8');
+    await this.pool.request().batch(schemaSql);
+  }
+
+  async ping() {
+    try {
+      const pool = await this.getPool();
+      await pool.request().query('SELECT 1 AS ok');
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  getStatus() {
+    const cfg = this.config || buildPoolConfig();
+    return {
+      engine: 'Microsoft Azure SQL Database',
+      mode: 'Azure SQL Cloud Live',
+      isLiveConfigured: true,
+      connected: this.connected,
+      server: cfg?.server || 'configured',
+      database: cfg?.database || 'configured',
+      schemaFile: 'database/schema.sql',
+      azureSqlCompatible: true
+    };
+  }
+}
+
+class AzureSqlTable {
+  constructor(db, name) {
+    this.db = db;
+    this.name = name;
+    this.spec = TABLE_SPECS[name];
+  }
+
+  _resolveField(jsKey) {
+    if (jsKey === '_id') return this.spec.fields.id;
+    return this.spec.fields[jsKey] || null;
+  }
+
+  _buildWhere(request, query = {}) {
+    const clauses = [];
+    let paramIdx = 0;
+
+    for (const [rawKey, val] of Object.entries(query || {})) {
+      if (val === undefined || val === null) continue;
+      const fieldSpec = this._resolveField(rawKey);
+      if (!fieldSpec) continue;
+
+      if (typeof val === 'object' && Array.isArray(val.$in)) {
+        const list = val.$in.map(v => String(v?._id || v?.id || v)).filter(Boolean);
+        if (list.length === 0) {
+          clauses.push('1 = 0');
+          continue;
+        }
+        const placeholders = list.map((item) => {
+          const pName = `w_${paramIdx++}`;
+          request.input(pName, getSqlType(fieldSpec), serializeValue(fieldSpec, item));
+          return `@${pName}`;
+        });
+        clauses.push(`[${fieldSpec.col}] IN (${placeholders.join(', ')})`);
+      } else {
+        const pName = `w_${paramIdx++}`;
+        const cleanVal = (rawKey === '_id' || rawKey === 'id') ? String(val?._id || val?.id || val) : val;
+        request.input(pName, getSqlType(fieldSpec), serializeValue(fieldSpec, cleanVal));
+        clauses.push(`[${fieldSpec.col}] = @${pName}`);
+      }
+    }
+
+    return clauses.length > 0 ? `WHERE ${clauses.join(' AND ')}` : '';
+  }
+
+  async countDocuments(query = {}) {
+    const pool = await this.db.getPool();
+    const request = pool.request();
+    const whereSql = this._buildWhere(request, query);
+    const result = await request.query(`SELECT COUNT(1) AS cnt FROM ${this.spec.table} ${whereSql}`);
+    return result.recordset[0]?.cnt || 0;
+  }
+
+  async deleteMany(query = {}) {
+    const pool = await this.db.getPool();
+    const request = pool.request();
+    const whereSql = this._buildWhere(request, query);
+    const result = await request.query(`DELETE FROM ${this.spec.table} ${whereSql}`);
+    return { acknowledged: true, deletedCount: result.rowsAffected?.[0] || 0 };
+  }
+
+  async create(doc) {
+    const pool = await this.db.getPool();
+    const now = new Date();
+    const id = doc._id ? String(doc._id) : (doc.id ? String(doc.id) : uuidv4());
+    const data = {
+      ...doc,
+      id,
+      createdAt: doc.createdAt || now,
+      updatedAt: now
+    };
+
+    // Normalize sticker aliases if seed/caller passes requestedCount/approvedCount
+    if (this.name === 'stickers') {
+      if (data.quantityRequested === undefined && data.requestedCount !== undefined) {
+        data.quantityRequested = data.requestedCount;
+      }
+      if (data.quantityApproved === undefined && data.approvedCount !== undefined) {
+        data.quantityApproved = data.approvedCount;
+      }
+      if (!data.requestedAt) data.requestedAt = now;
+      if (!data.inspections) data.inspections = [];
+    }
+
+    // Auto hash password for users if plain text
+    if (this.name === 'users' && data.password && !data.password.startsWith('$2a$') && !data.password.startsWith('$2b$')) {
+      const salt = await bcrypt.genSalt(10);
+      data.password = await bcrypt.hash(data.password, salt);
+    }
+
+    // Defaults for users
+    if (this.name === 'users') {
+      if (data.isActive === undefined) data.isActive = true;
+      if (!data.responsibleArea) data.responsibleArea = '';
+      if (!data.phone) data.phone = '';
+      if (!data.role) data.role = 'representative';
+    }
+
+    // Defaults for equipments
+    if (this.name === 'equipments') {
+      if (data.isActive === undefined) data.isActive = true;
+      if (!data.assetId && data.department) {
+        const deptCount = await this.countDocuments({ department: data.department });
+        data.assetId = `${data.department}-${String(deptCount + 1).padStart(3, '0')}`;
+      }
+    }
+
+    // Defaults for inspections
+    if (this.name === 'inspections') {
+      if (data.overallResult) {
+        data.stickerEligible = data.overallResult === 'pass';
+      }
+      if (data.hasDefect === undefined) data.hasDefect = false;
+      if (data.stickerIssued === undefined) data.stickerIssued = false;
+      if (data.stickerAffixed === undefined) data.stickerAffixed = false;
+      if (!data.submittedAt) data.submittedAt = now;
+      if (!data.photosBefore) data.photosBefore = [];
+      if (!data.photosAfter) data.photosAfter = [];
+      if (!data.checklist) data.checklist = [];
+    }
+
+    const request = pool.request();
+    const cols = [];
+    const params = [];
+
+    for (const [jsKey, fieldSpec] of Object.entries(this.spec.fields)) {
+      if (data[jsKey] === undefined) continue;
+      const pName = `c_${fieldSpec.col}`;
+      request.input(pName, getSqlType(fieldSpec), serializeValue(fieldSpec, data[jsKey]));
+      cols.push(`[${fieldSpec.col}]`);
+      params.push(`@${pName}`);
+    }
+
+    try {
+      const sqlText = `INSERT INTO ${this.spec.table} (${cols.join(', ')}) OUTPUT INSERTED.* VALUES (${params.join(', ')})`;
+      const result = await request.query(sqlText);
+      const inserted = deserializeRow(this.name, result.recordset[0]);
+      return inserted;
+    } catch (err) {
+      throw normalizeSqlError(err);
+    }
+  }
+
+  async findByIdAndUpdate(id, update, options = {}) {
+    const pool = await this.db.getPool();
+    const data = { ...update, updatedAt: new Date() };
+
+    if (this.name === 'users' && data.password && !data.password.startsWith('$2a$') && !data.password.startsWith('$2b$')) {
+      const salt = await bcrypt.genSalt(10);
+      data.password = await bcrypt.hash(data.password, salt);
+    }
+
+    const request = pool.request();
+    request.input('target_id', sql.NVarChar(50), String(id));
+
+    const sets = [];
+    for (const [jsKey, val] of Object.entries(data)) {
+      if (jsKey === '_id' || jsKey === 'id' || val === undefined) continue;
+      const fieldSpec = this._resolveField(jsKey);
+      if (!fieldSpec) continue;
+      const pName = `u_${fieldSpec.col}`;
+      request.input(pName, getSqlType(fieldSpec), serializeValue(fieldSpec, val));
+      sets.push(`[${fieldSpec.col}] = @${pName}`);
+    }
+
+    if (sets.length === 0) {
+      return await this.findById(id);
+    }
+
+    try {
+      const sqlText = `UPDATE ${this.spec.table} SET ${sets.join(', ')} OUTPUT INSERTED.* WHERE [id] = @target_id`;
+      const result = await request.query(sqlText);
+      if (!result.recordset[0]) return null;
+      const updated = deserializeRow(this.name, result.recordset[0]);
+      if (this.name === 'users' && updated) {
+        delete updated.password;
+      }
+      return updated;
+    } catch (err) {
+      throw normalizeSqlError(err);
+    }
+  }
+
+  async updateMany(query, update) {
+    const pool = await this.db.getPool();
+    const data = { ...update, updatedAt: new Date() };
+    const request = pool.request();
+
+    const sets = [];
+    for (const [jsKey, val] of Object.entries(data)) {
+      if (jsKey === '_id' || jsKey === 'id' || val === undefined) continue;
+      const fieldSpec = this._resolveField(jsKey);
+      if (!fieldSpec) continue;
+      const pName = `um_${fieldSpec.col}`;
+      request.input(pName, getSqlType(fieldSpec), serializeValue(fieldSpec, val));
+      sets.push(`[${fieldSpec.col}] = @${pName}`);
+    }
+
+    if (sets.length === 0) return { acknowledged: true, modifiedCount: 0 };
+
+    const whereSql = this._buildWhere(request, query);
+    const result = await request.query(`UPDATE ${this.spec.table} SET ${sets.join(', ')} ${whereSql}`);
+    return { acknowledged: true, modifiedCount: result.rowsAffected?.[0] || 0 };
+  }
+
+  find(query = {}) {
+    return new AzureSqlQueryBuilder(this, query, false);
+  }
+
+  findOne(query = {}) {
+    return new AzureSqlQueryBuilder(this, query, true);
+  }
+
+  findById(id) {
+    return new AzureSqlQueryBuilder(this, { id: String(id) }, true);
+  }
+}
+
+class AzureSqlQueryBuilder {
+  constructor(table, query, isSingle = false) {
+    this.table = table;
+    this.query = query;
+    this.isSingle = isSingle;
+    this._sort = null;
+    this._select = null;
+    this._populates = [];
+    this._limit = null;
+  }
+
+  sort(sortObj) {
+    this._sort = sortObj;
+    return this;
+  }
+
+  select(selectStr) {
+    this._select = selectStr;
+    return this;
+  }
+
+  populate(field, selectStr) {
+    this._populates.push({ field, selectStr });
+    return this;
+  }
+
+  limit(num) {
+    this._limit = num;
+    return this;
+  }
+
+  async _exec() {
+    const pool = await this.table.db.getPool();
+    const request = pool.request();
+    const whereSql = this.table._buildWhere(request, this.query);
+
+    let orderSql = '';
+    if (this._sort && typeof this._sort === 'object') {
+      const parts = [];
+      for (const [jsKey, dirVal] of Object.entries(this._sort)) {
+        const fieldSpec = this.table._resolveField(jsKey);
+        if (!fieldSpec) continue;
+        const dir = (dirVal === -1 || dirVal === 'desc' || dirVal === 'DESC') ? 'DESC' : 'ASC';
+        parts.push(`[${fieldSpec.col}] ${dir}`);
+      }
+      if (parts.length > 0) orderSql = `ORDER BY ${parts.join(', ')}`;
+    }
+
+    const topNum = this.isSingle ? 1 : (this._limit ? Math.max(1, Math.trunc(Number(this._limit))) : null);
+    const topSql = topNum ? `TOP (${topNum})` : '';
+
+    const sqlText = `SELECT ${topSql} * FROM ${this.table.spec.table} ${whereSql} ${orderSql}`;
+    const result = await request.query(sqlText);
+    let items = result.recordset.map(row => deserializeRow(this.table.name, row));
+
+    // Handle populate joins efficiently with batched IN queries
+    if (items.length > 0 && this._populates.length > 0) {
+      const equipIds = new Set();
+      const userIds = new Set();
+
+      for (const it of items) {
+        for (const pop of this._populates) {
+          if (pop.field === 'equipment' && it.equipment) equipIds.add(String(it.equipment));
+          if (['inspector', 'requestedBy', 'approvedBy'].includes(pop.field) && it[pop.field]) {
+            userIds.add(String(it[pop.field]));
+          }
+        }
+      }
+
+      const eqMap = new Map();
+      if (equipIds.size > 0) {
+        const eqRows = await this.table.db.tables.equipments.find({ id: { $in: [...equipIds] } });
+        for (const e of eqRows) eqMap.set(e.id, e);
+      }
+
+      const userMap = new Map();
+      if (userIds.size > 0) {
+        const uRows = await this.table.db.tables.users.find({ id: { $in: [...userIds] } });
+        for (const u of uRows) userMap.set(u.id, u);
+      }
+
+      items = items.map((it) => {
+        const copy = { ...it };
+        for (const pop of this._populates) {
+          if (pop.field === 'equipment' && copy.equipment) {
+            copy.equipment = eqMap.get(String(copy.equipment)) || null;
+          } else if (pop.field === 'inspector' && copy.inspector) {
+            const u = userMap.get(String(copy.inspector));
+            copy.inspector = u
+              ? { _id: u._id, id: u.id, name: u.name, employeeId: u.employeeId, department: u.department, responsibleArea: u.responsibleArea }
+              : null;
+          } else if (pop.field === 'requestedBy' && copy.requestedBy) {
+            const u = userMap.get(String(copy.requestedBy));
+            copy.requestedBy = u ? { _id: u._id, id: u.id, name: u.name } : null;
+          } else if (pop.field === 'approvedBy' && copy.approvedBy) {
+            const u = userMap.get(String(copy.approvedBy));
+            copy.approvedBy = u ? { _id: u._id, id: u.id, name: u.name } : null;
+          }
+        }
+        return copy;
+      });
+    }
+
+    const includePassword = Boolean(this._select && this._select.includes('+password'));
+
+    if (this.isSingle) {
+      const single = items[0] || null;
+      if (single && this.table.name === 'users' && !includePassword) {
+        delete single.password;
+      }
+      return single;
+    }
+
+    return items.map((it) => {
+      if (this.table.name === 'users' && !includePassword) {
+        delete it.password;
+      }
+      return it;
+    });
+  }
+
+  then(resolve, reject) {
+    return this._exec().then(resolve, reject);
+  }
+}
+
+const azureSqlInstance = new AzureSqlDatabase();
+
+module.exports = {
+  azureSqlDb: azureSqlInstance,
+  collections: {
+    User: azureSqlInstance.tables.users,
+    Equipment: azureSqlInstance.tables.equipments,
+    Inspection: azureSqlInstance.tables.inspections,
+    StickerRecord: azureSqlInstance.tables.stickers,
+    AzureBlobLog: azureSqlInstance.tables.azure_blob_logs
+  }
+};

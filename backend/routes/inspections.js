@@ -27,11 +27,13 @@ router.get('/', protect, async (req, res) => {
       .populate('inspector', 'name employeeId department responsibleArea')
       .sort({ submittedAt: -1 });
 
+    const signedInspections = inspections.map(i => azureStorage.signInspectionPhotos(i));
+
     res.json({
       success: true,
-      count: inspections.length,
+      count: signedInspections.length,
       storageStatus: azureStorage.getStatus(),
-      data: inspections
+      data: signedInspections
     });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
@@ -76,7 +78,10 @@ router.get('/:id', protect, async (req, res) => {
       .populate('equipment')
       .populate('inspector', 'name employeeId department responsibleArea');
     if (!inspection) return res.status(404).json({ success: false, message: 'ไม่พบข้อมูลการตรวจ' });
-    res.json({ success: true, data: inspection });
+    if (req.user.role === 'representative' && inspection.department !== req.user.department) {
+      return res.status(403).json({ success: false, message: 'ไม่มีสิทธิ์เข้าถึงข้อมูลการตรวจของแผนกอื่น' });
+    }
+    res.json({ success: true, data: azureStorage.signInspectionPhotos(inspection) });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
   }
@@ -169,7 +174,7 @@ router.post('/', protect, upload.fields([
       success: true,
       message: 'บันทึกผลการตรวจเช็คเครื่องมืออุปกรณ์สำเร็จ',
       azureStorageStatus: azureStorage.getStatus(),
-      data: inspection
+      data: azureStorage.signInspectionPhotos(inspection)
     });
   } catch (err) {
     console.error('Inspection submit error:', err);
@@ -183,6 +188,9 @@ router.put('/:id/repair', protect, async (req, res) => {
     const { repairedBy, notes } = req.body;
     const inspection = await DB.Inspection.findById(req.params.id);
     if (!inspection) return res.status(404).json({ success: false, message: 'ไม่พบข้อมูลการตรวจ' });
+    if (req.user.role === 'representative' && inspection.department !== req.user.department) {
+      return res.status(403).json({ success: false, message: 'ไม่มีสิทธิ์บันทึกการซ่อมของแผนกอื่น' });
+    }
 
     const updated = await DB.Inspection.findByIdAndUpdate(req.params.id, {
       repairStatus: 'repaired',
@@ -193,7 +201,11 @@ router.put('/:id/repair', protect, async (req, res) => {
       notes: notes ? `${inspection.notes || ''}\n[การซ่อม: ${notes}]` : inspection.notes
     }, { new: true });
 
-    res.json({ success: true, message: 'บันทึกการซ่อมบำรุงสำเร็จ อุปกรณ์ได้รับสิทธิ์สติกเกอร์แล้ว', data: updated });
+    res.json({
+      success: true,
+      message: 'บันทึกการซ่อมบำรุงสำเร็จ อุปกรณ์ได้รับสิทธิ์สติกเกอร์แล้ว',
+      data: azureStorage.signInspectionPhotos(updated)
+    });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
   }

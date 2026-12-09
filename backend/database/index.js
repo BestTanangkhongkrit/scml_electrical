@@ -1,33 +1,85 @@
-const sqlDbModule = require('./sqlDb');
+const { azureSqlDb, collections: azureCollections } = require('./azureSqlDb');
+const localSqlModule = require('./sqlDb');
 
-let isMongooseActive = false;
+let activeMode = 'local'; // 'azure-sql' | 'local'
+
+function getActiveCollections() {
+  return activeMode === 'azure-sql' ? azureCollections : localSqlModule.collections;
+}
 
 const DB = {
   get User() {
-    return sqlDbModule.collections.User;
+    return getActiveCollections().User;
   },
   get Equipment() {
-    return sqlDbModule.collections.Equipment;
+    return getActiveCollections().Equipment;
   },
   get Inspection() {
-    return sqlDbModule.collections.Inspection;
+    return getActiveCollections().Inspection;
   },
   get StickerRecord() {
-    return sqlDbModule.collections.StickerRecord;
+    return getActiveCollections().StickerRecord;
   },
   get AzureBlobLog() {
-    return sqlDbModule.collections.AzureBlobLog;
+    return getActiveCollections().AzureBlobLog;
   },
-  get sql() {
-    return sqlDbModule.sqlDb;
+  get mode() {
+    return activeMode;
   },
+
   async connect() {
+    const isProd = process.env.NODE_ENV === 'production';
+    const allowLocalFallback = process.env.ALLOW_LOCAL_DB_FALLBACK === 'true';
+
+    if (azureSqlDb.isConfigured()) {
+      await azureSqlDb.connect();
+      activeMode = 'azure-sql';
+      const status = azureSqlDb.getStatus();
+      console.log('======================================================================');
+      console.log('🗄️  Connected to Microsoft Azure SQL Database');
+      console.log(`   Server  : ${status.server}`);
+      console.log(`   Database: ${status.database}`);
+      console.log('   Tables  : users, equipments, inspections, stickers, azure_blob_logs');
+      console.log('======================================================================');
+      return activeMode;
+    }
+
+    if (isProd && !allowLocalFallback) {
+      throw new Error(
+        'AZURE_SQL_CONNECTION_STRING (or AZURE_SQL_SERVER + AZURE_SQL_DATABASE) is required when NODE_ENV=production. ' +
+        'Set ALLOW_LOCAL_DB_FALLBACK=true only if you intentionally want ephemeral local storage.'
+      );
+    }
+
+    activeMode = 'local';
     console.log('======================================================================');
-    console.log('🗄️  SQL Database Engine Initialized (scml_safety_database.sql)');
-    console.log('   Tables: users, equipments, inspections, stickers, azure_blob_logs');
-    console.log('   Ready for Microsoft Azure SQL Database / ANSI-SQL Export');
+    console.log('🗄️  Local SQL Emulation Engine Active (Development Mode)');
+    console.log('   Tip: Set AZURE_SQL_CONNECTION_STRING in .env / Azure App Settings');
+    console.log('        to connect to Microsoft Azure SQL Database.');
     console.log('======================================================================');
-    return 'sql';
+    return activeMode;
+  },
+
+  async ping() {
+    if (activeMode === 'azure-sql') {
+      return await azureSqlDb.ping();
+    }
+    return true;
+  },
+
+  getStatus() {
+    if (activeMode === 'azure-sql') {
+      return azureSqlDb.getStatus();
+    }
+    return {
+      engine: 'Local SQL Emulation (Development)',
+      mode: 'Local Emulation',
+      isLiveConfigured: false,
+      connected: true,
+      schemaFile: 'database/schema.sql',
+      liveDumpFile: 'data/scml_safety_database.sql',
+      azureSqlCompatible: true
+    };
   }
 };
 

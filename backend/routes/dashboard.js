@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const DB = require('../database');
+const azureStorage = require('../middleware/azureStorage');
 const { protect } = require('../middleware/auth');
 
 const DEPARTMENTS = ['PD', 'HR', 'MT1', 'UT', 'MT2', 'QAQC', 'SCWH'];
@@ -78,7 +79,8 @@ router.get('/defects', protect, async (req, res) => {
       .select('department defectDescription repairStatus repairedAt submittedAt photosAfter')
       .sort({ submittedAt: -1 });
 
-    res.json({ success: true, count: defects.length, data: defects });
+    const signedDefects = defects.map(d => azureStorage.signInspectionPhotos(d));
+    res.json({ success: true, count: signedDefects.length, data: signedDefects });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
   }
@@ -94,7 +96,7 @@ router.get('/recent', protect, async (req, res) => {
       .populate('inspector', 'name')
       .sort({ submittedAt: -1 })
       .limit(20);
-    res.json({ success: true, data: recent });
+    res.json({ success: true, data: recent.map(r => azureStorage.signInspectionPhotos(r)) });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
   }

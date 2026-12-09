@@ -1,6 +1,29 @@
 const jwt = require('jsonwebtoken');
 const DB = require('../database');
 
+const DEV_FALLBACK_SECRET = 'scml_jwt_secret_key_2024_electrical_safety';
+
+function getJwtSecret() {
+  const secret = (process.env.JWT_SECRET || '').trim();
+  if (process.env.NODE_ENV === 'production') {
+    if (!secret || secret === DEV_FALLBACK_SECRET || secret.length < 32) {
+      throw new Error(
+        'JWT_SECRET must be configured with a strong secret (at least 32 characters) in production.'
+      );
+    }
+    return secret;
+  }
+  return secret || DEV_FALLBACK_SECRET;
+}
+
+function normalizeRole(role) {
+  if (role === 'she_officer') return 'she';
+  return role || 'representative';
+}
+
+exports.getJwtSecret = getJwtSecret;
+exports.normalizeRole = normalizeRole;
+
 exports.protect = async (req, res, next) => {
   let token;
   if (req.headers.authorization && req.headers.authorization.startsWith('Bearer')) {
@@ -10,11 +33,13 @@ exports.protect = async (req, res, next) => {
     return res.status(401).json({ success: false, message: 'ไม่มีสิทธิ์เข้าถึง กรุณาเข้าสู่ระบบ' });
   }
   try {
-    const decoded = jwt.verify(token, process.env.JWT_SECRET);
-    req.user = await DB.User.findById(decoded.id);
-    if (!req.user || !req.user.isActive) {
+    const decoded = jwt.verify(token, getJwtSecret());
+    const user = await DB.User.findById(decoded.id);
+    if (!user || !user.isActive) {
       return res.status(401).json({ success: false, message: 'บัญชีผู้ใช้ไม่มีในระบบหรือถูกระงับ' });
     }
+    user.role = normalizeRole(user.role);
+    req.user = user;
     next();
   } catch (err) {
     return res.status(401).json({ success: false, message: 'Token ไม่ถูกต้องหรือหมดอายุ' });
@@ -24,10 +49,11 @@ exports.protect = async (req, res, next) => {
 // Role-based access
 exports.authorize = (...roles) => {
   return (req, res, next) => {
-    if (!roles.includes(req.user.role)) {
+    const currentRole = normalizeRole(req.user?.role);
+    if (!roles.includes(currentRole)) {
       return res.status(403).json({
         success: false,
-        message: `Role "${req.user.role}" ไม่มีสิทธิ์ใช้งานฟังก์ชันนี้`
+        message: `Role "${currentRole}" ไม่มีสิทธิ์ใช้งานฟังก์ชันนี้`
       });
     }
     next();

@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
-import api from '../../utils/api'
+import api, { resolveAssetUrl } from '../../utils/api'
 import { useAuth } from '../../contexts/AuthContext'
 import { DEPARTMENTS, DEPT_NAMES, formatDate, getCurrentMonth } from '../../utils/constants'
 import {
@@ -113,11 +113,14 @@ function InspectionDetailModal({ item, onClose }) {
               <div className="space-y-1.5 mb-3">
                 <div className="text-xs font-semibold text-gray-700">📷 ภาพหลังการตรวจ:</div>
                 <div className="grid grid-cols-3 gap-2">
-                  {item.photosAfter.map((src, i) => (
-                    <a key={i} href={src} target="_blank" rel="noreferrer" className="block rounded-xl overflow-hidden border border-gray-200 hover:opacity-90 shadow-xs">
-                      <img src={src} alt="after" className="w-full h-24 object-cover" />
-                    </a>
-                  ))}
+                  {item.photosAfter.map((src, i) => {
+                    const resolved = resolveAssetUrl(src)
+                    return (
+                      <a key={i} href={resolved} target="_blank" rel="noreferrer" className="block rounded-xl overflow-hidden border border-gray-200 hover:opacity-90 shadow-xs">
+                        <img src={resolved} alt="after" className="w-full h-24 object-cover" />
+                      </a>
+                    )
+                  })}
                 </div>
               </div>
             ) : (!item.photosBefore || item.photosBefore.length === 0) ? (
@@ -129,11 +132,14 @@ function InspectionDetailModal({ item, onClose }) {
               <div className="space-y-1.5">
                 <div className="text-xs font-semibold text-gray-500">📷 ภาพก่อนการตรวจ (ประวัติเดิม):</div>
                 <div className="grid grid-cols-3 gap-2">
-                  {item.photosBefore.map((src, i) => (
-                    <a key={i} href={src} target="_blank" rel="noreferrer" className="block rounded-xl overflow-hidden border border-gray-200 hover:opacity-90">
-                      <img src={src} alt="before" className="w-full h-24 object-cover" />
-                    </a>
-                  ))}
+                  {item.photosBefore.map((src, i) => {
+                    const resolved = resolveAssetUrl(src)
+                    return (
+                      <a key={i} href={resolved} target="_blank" rel="noreferrer" className="block rounded-xl overflow-hidden border border-gray-200 hover:opacity-90">
+                        <img src={resolved} alt="before" className="w-full h-24 object-cover" />
+                      </a>
+                    )
+                  })}
                 </div>
               </div>
             )}

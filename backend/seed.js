@@ -3,6 +3,7 @@
  * ครบทั้ง 7 แผนก และ 32 ประเภทเครื่องจักร/เครื่องใช้ไฟฟ้าตามมาตรฐาน JDE Peet's
  */
 
+require('dotenv').config();
 const DB = require('./database');
 const { ALL_32_EQUIPMENT_TYPES, getChecklistForType } = require('./data/checklists');
 
@@ -35,7 +36,7 @@ const users = [
     name: 'นายสมชาย ปลอดภัย (เจ้าหน้าที่ความปลอดภัย จป.วิชาชีพ)',
     username: 'she',
     password: 'she1234',
-    role: 'she_officer',
+    role: 'she',
     department: 'SHE',
     responsibleArea: 'ฝ่ายความปลอดภัย อาชีวอนามัย และสิ่งแวดล้อม',
     phone: '038-575601',
@@ -159,11 +160,12 @@ const TEMPLATE_32_EQUIPMENTS = [
 async function seed() {
   await DB.connect();
 
-  console.log('🧹 เคลียร์ข้อมูลเดิมเพื่อสร้างข้อมูลใหม่ที่สมบูรณ์...');
-  await DB.User.deleteMany({});
-  await DB.Equipment.deleteMany({});
-  await DB.Inspection.deleteMany({});
+  console.log('🧹 เคลียร์ข้อมูลเดิมเพื่อสร้างข้อมูลใหม่ที่สมบูรณ์ (FK-safe order)...');
+  await DB.AzureBlobLog.deleteMany({});
   await DB.StickerRecord.deleteMany({});
+  await DB.Inspection.deleteMany({});
+  await DB.Equipment.deleteMany({});
+  await DB.User.deleteMany({});
 
   console.log('👥 กำลังสร้างผู้ใช้งานตั้งต้นสำหรับ 7 แผนก...');
   const createdUsers = {};
@@ -292,19 +294,16 @@ async function seed() {
     await DB.StickerRecord.create({
       department: cfg.dept,
       month: currentMonth,
-      year: 2024,
-      totalEquipments: 32,
-      inspectedCount: deptInspections.length,
-      passedCount: passed.length,
-      requestedCount: passed.length,
+      quantityRequested: passed.length,
+      quantityApproved: cfg.approvedCount,
+      inspections: passed.map(i => i._id || i.id),
       requestedBy: rep._id || rep.id,
       requestedByName: rep.name,
       requestedAt: new Date().toISOString(),
-      approvedCount: cfg.approvedCount,
       approvedBy: cfg.status !== 'pending' ? (createdUsers.she._id || createdUsers.she.id) : null,
       approvedByName: cfg.status !== 'pending' ? createdUsers.she.name : '',
       approvedAt: cfg.status !== 'pending' ? new Date().toISOString() : null,
-      affixedCount: cfg.affixedCount,
+      affixedConfirmedBy: cfg.status === 'affixed' ? rep.name : '',
       affixedAt: cfg.status === 'affixed' ? new Date().toISOString() : null,
       status: cfg.status,
       notes: cfg.notes
@@ -319,7 +318,13 @@ async function seed() {
   console.log('   - บันทึกสติกเกอร์: 7 รายการ ครบทุกแผนก');
 }
 
-seed().catch(err => {
-  console.error('❌ เกิดข้อผิดพลาดในการรัน seed:', err);
-  process.exit(1);
-});
+if (require.main === module) {
+  seed()
+    .then(() => process.exit(0))
+    .catch(err => {
+      console.error('❌ เกิดข้อผิดพลาดในการรัน seed:', err);
+      process.exit(1);
+    });
+}
+
+module.exports = seed;

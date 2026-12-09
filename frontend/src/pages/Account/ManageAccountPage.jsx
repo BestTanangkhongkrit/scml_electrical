@@ -506,25 +506,35 @@ export default function ManageAccountPage() {
               </div>
               <div>
                 <h3 className="font-bold text-gray-900">ฐานข้อมูล SQL Database</h3>
-                <span className="inline-block px-2.5 py-0.5 bg-green-100 text-green-700 text-xs font-semibold rounded-full border border-green-200 mt-1">
-                  Active (ANSI-SQL / Azure SQL Ready)
+                <span className={`inline-block px-2.5 py-0.5 text-xs font-semibold rounded-full border mt-1 ${
+                  systemStatus?.database?.isLiveConfigured
+                    ? 'bg-green-100 text-green-700 border-green-200'
+                    : 'bg-amber-100 text-amber-700 border-amber-200'
+                }`}>
+                  {systemStatus?.database?.mode || 'Azure SQL Ready'}
                 </span>
               </div>
             </div>
 
             <p className="text-sm text-gray-600">
-              ระบบจัดเก็บข้อมูลในโครงสร้างตารางเชิงสัมพันธ์ (Relational SQL Tables) รองรับการเชื่อมต่อกับ
-              <strong> Microsoft Azure SQL Database</strong> และระบบเซิร์ฟเวอร์ SQL มาตรฐาน
+              ระบบจัดเก็บข้อมูลในโครงสร้างตารางเชิงสัมพันธ์ (Relational SQL Tables) เชื่อมต่อกับ
+              <strong> {systemStatus?.database?.engine || 'Microsoft Azure SQL Database'}</strong>
             </p>
 
             <div className="p-4 bg-gray-50 rounded-xl space-y-2 text-xs">
               <div className="flex justify-between font-mono">
-                <span className="text-gray-500">Schema File:</span>
-                <span className="font-semibold text-blue-600">backend/database/schema.sql</span>
+                <span className="text-gray-500">Engine:</span>
+                <span className="font-semibold text-blue-600">{systemStatus?.database?.engine || 'Microsoft Azure SQL Database'}</span>
               </div>
+              {systemStatus?.database?.server && (
+                <div className="flex justify-between font-mono">
+                  <span className="text-gray-500">Azure SQL Server:</span>
+                  <span className="font-semibold text-emerald-600">{systemStatus.database.server}</span>
+                </div>
+              )}
               <div className="flex justify-between font-mono">
-                <span className="text-gray-500">Live SQL Dump:</span>
-                <span className="font-semibold text-emerald-600">backend/data/scml_safety_database.sql</span>
+                <span className="text-gray-500">Schema File:</span>
+                <span className="font-semibold text-blue-600">{systemStatus?.database?.schemaFile || 'database/schema.sql'}</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-gray-500">ตาราง users:</span>

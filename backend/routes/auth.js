@@ -2,22 +2,29 @@ const express = require('express');
 const router = express.Router();
 const jwt = require('jsonwebtoken');
 const DB = require('../database');
-const { protect } = require('../middleware/auth');
+const { protect, getJwtSecret, normalizeRole } = require('../middleware/auth');
 
 const signToken = (id) =>
-  jwt.sign({ id }, process.env.JWT_SECRET || 'scml_jwt_secret_key_2024_electrical_safety', {
+  jwt.sign({ id }, getJwtSecret(), {
     expiresIn: process.env.JWT_EXPIRE || '7d'
   });
 
 // POST /api/auth/register - ลงทะเบียนผู้ใช้งาน/ผู้ตรวจความปลอดภัยใหม่
 router.post('/register', async (req, res) => {
   try {
-    const { name, username, password, department, responsibleArea, employeeId, phone, role } = req.body;
+    const { name, username, password, department, responsibleArea, employeeId, phone } = req.body;
 
     if (!name || !username || !password || !employeeId) {
       return res.status(400).json({
         success: false,
         message: 'กรุณากรอกข้อมูลที่จำเป็นให้ครบถ้วน (ชื่อผู้ตรวจ, รหัสพนักงาน, Username, รหัสผ่าน)'
+      });
+    }
+
+    if (String(password).length < 6) {
+      return res.status(400).json({
+        success: false,
+        message: 'รหัสผ่านต้องมีความยาวอย่างน้อย 6 ตัวอักษร'
       });
     }
 
@@ -32,7 +39,9 @@ router.post('/register', async (req, res) => {
       return res.status(400).json({ success: false, message: 'รหัสพนักงานนี้มีในระบบแล้ว' });
     }
 
-    const assignedRole = (role === 'admin' || role === 'she') ? role : 'representative';
+    // Security: Public self-registration is strictly restricted to 'representative'.
+    // Admin / SHE roles can only be granted by an existing Admin via /api/users.
+    const assignedRole = 'representative';
 
     const newUser = await DB.User.create({
       employeeId,
@@ -91,7 +100,7 @@ router.post('/login', async (req, res) => {
         id: user._id || user.id,
         name: user.name,
         username: user.username,
-        role: user.role,
+        role: normalizeRole(user.role),
         department: user.department,
         responsibleArea: user.responsibleArea || '',
         employeeId: user.employeeId,

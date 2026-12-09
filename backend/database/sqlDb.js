@@ -195,6 +195,18 @@ class SqlTable {
       if (!newDoc.responsibleArea) newDoc.responsibleArea = '';
     }
 
+    // Defaults for stickers
+    if (this.name === 'stickers') {
+      if (newDoc.quantityRequested === undefined && newDoc.requestedCount !== undefined) {
+        newDoc.quantityRequested = newDoc.requestedCount;
+      }
+      if (newDoc.quantityApproved === undefined && newDoc.approvedCount !== undefined) {
+        newDoc.quantityApproved = newDoc.approvedCount;
+      }
+      if (!newDoc.requestedAt) newDoc.requestedAt = new Date().toISOString();
+      if (!newDoc.inspections) newDoc.inspections = [];
+    }
+
     // Auto stickerEligible and variables for inspections
     if (this.name === 'inspections') {
       if (doc.overallResult) {

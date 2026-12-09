@@ -63,8 +63,7 @@ export default function LoginPage() {
         password: regForm.password,
         department: regForm.department,
         responsibleArea: regForm.responsibleArea,
-        phone: regForm.phone,
-        role: regForm.role
+        phone: regForm.phone
       })
       toast.success('ลงทะเบียนและเข้าสู่ระบบสำเร็จ')
       navigate('/')
@@ -74,6 +73,9 @@ export default function LoginPage() {
       setLoading(false)
     }
   }
+
+  const showDemoAccounts =
+    import.meta.env.DEV || import.meta.env.VITE_SHOW_DEMO_ACCOUNTS === 'true'
 
   const quickFill = (u, p) => {
     setLoginForm({ username: u, password: p })
@@ -175,35 +177,37 @@ export default function LoginPage() {
               {loading ? 'กำลังเข้าสู่ระบบ...' : 'เข้าสู่ระบบ'}
             </button>
 
-            {/* Quick Demo Accounts */}
-            <div className="mt-5 p-3.5 bg-blue-50/70 rounded-xl text-xs text-blue-800 border border-blue-100">
-              <div className="font-semibold mb-2 flex items-center justify-between">
-                <span>บัญชีทดสอบด่วน (คลิกเพื่อเลือก):</span>
+            {/* Quick Demo Accounts (Development / Demo mode only) */}
+            {showDemoAccounts && (
+              <div className="mt-5 p-3.5 bg-blue-50/70 rounded-xl text-xs text-blue-800 border border-blue-100">
+                <div className="font-semibold mb-2 flex items-center justify-between">
+                  <span>บัญชีทดสอบด่วน (คลิกเพื่อเลือก):</span>
+                </div>
+                <div className="grid grid-cols-3 gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => quickFill('admin', 'admin1234')}
+                    className="p-1.5 bg-white border border-blue-200 rounded-lg hover:bg-blue-100 text-left transition-colors font-medium text-center"
+                  >
+                    👑 Admin
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => quickFill('she', 'she1234')}
+                    className="p-1.5 bg-white border border-blue-200 rounded-lg hover:bg-blue-100 text-left transition-colors font-medium text-center"
+                  >
+                    🛡️ จป. (SHE)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => quickFill('rep_pd', 'rep1234')}
+                    className="p-1.5 bg-white border border-blue-200 rounded-lg hover:bg-blue-100 text-left transition-colors font-medium text-center"
+                  >
+                    🏭 ตัวแทน PD
+                  </button>
+                </div>
               </div>
-              <div className="grid grid-cols-3 gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => quickFill('admin', 'admin1234')}
-                  className="p-1.5 bg-white border border-blue-200 rounded-lg hover:bg-blue-100 text-left transition-colors font-medium text-center"
-                >
-                  👑 Admin
-                </button>
-                <button
-                  type="button"
-                  onClick={() => quickFill('she', 'she1234')}
-                  className="p-1.5 bg-white border border-blue-200 rounded-lg hover:bg-blue-100 text-left transition-colors font-medium text-center"
-                >
-                  🛡️ จป. (SHE)
-                </button>
-                <button
-                  type="button"
-                  onClick={() => quickFill('rep_pd', 'rep1234')}
-                  className="p-1.5 bg-white border border-blue-200 rounded-lg hover:bg-blue-100 text-left transition-colors font-medium text-center"
-                >
-                  🏭 ตัวแทน PD
-                </button>
-              </div>
-            </div>
+            )}
           </form>
         ) : (
           <form onSubmit={handleRegisterSubmit} className="space-y-3.5 text-left">

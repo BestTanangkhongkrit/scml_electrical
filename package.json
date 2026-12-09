@@ -1,0 +1,15 @@
+{
+  "name": "scml-e-electrical-safety",
+  "version": "2.0.0",
+  "private": true,
+  "description": "E-Electrical Safety Inspection Web Application - SCML (Thailand) Co., Ltd.",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "install:all": "npm --prefix backend install && npm --prefix frontend install",
+    "build": "npm --prefix frontend run build",
+    "start": "node backend/server.js",
+    "seed": "node backend/seed.js"
+  }
+}
