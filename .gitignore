@@ -12,6 +12,7 @@ frontend/.env
 
 # Build outputs
 frontend/dist/
+deploy_pkg/
 
 # Local uploads & runtime files
 backend/uploads/

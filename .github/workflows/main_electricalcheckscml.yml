@@ -19,21 +19,37 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Set up Node.js version
-        uses: actions/setup-node@v3
+        uses: actions/setup-node@v4
         with:
           node-version: '24.x'
 
-      - name: npm install, build, and test
+      - name: Install & build frontend
+        env:
+          VITE_API_URL: /api
+          VITE_SHOW_DEMO_ACCOUNTS: 'false'
         run: |
-          npm install
-          npm run build --if-present
+          npm --prefix frontend install --no-audit --no-fund
+          npm --prefix frontend run build
+
+      - name: Install backend production dependencies & test
+        run: |
+          npm --prefix backend install --omit=dev --no-audit --no-fund
           npm run test --if-present
+
+      - name: Prepare deployment package
+        run: |
+          rm -rf deploy_pkg
+          mkdir -p deploy_pkg/backend deploy_pkg/frontend
+          cp package.json deploy_pkg/
+          cp -r backend/. deploy_pkg/backend/
+          rm -rf deploy_pkg/backend/.env deploy_pkg/backend/uploads
+          cp -r frontend/dist deploy_pkg/frontend/dist
 
       - name: Upload artifact for deployment job
         uses: actions/upload-artifact@v4
         with:
           name: node-app
-          path: .
+          path: ./deploy_pkg
 
   deploy:
     runs-on: ubuntu-latest
@@ -47,7 +63,7 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: node-app
-      
+
       - name: Login to Azure
         uses: azure/login@v2
         with:
@@ -62,4 +78,3 @@ jobs:
           app-name: 'electricalcheckscml'
           slot-name: 'Production'
           package: .
-          
