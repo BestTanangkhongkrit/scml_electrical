@@ -3,7 +3,7 @@
 สถาปัตยกรรม Production บน Microsoft Azure ประกอบด้วย 3 บริการหลัก:
 1. **Microsoft Azure SQL Database** — ฐานข้อมูลหลัก (เชื่อมต่อจริงด้วย `mssql`, สร้างตารางอัตโนมัติจาก `backend/database/schema.sql`)
 2. **Microsoft Azure Blob Storage** — จัดเก็บรูปภาพหลักฐานการตรวจเช็ค (ใช้ `@azure/storage-blob` SDK รองรับ Private Container + Dynamic Signed SAS URL)
-3. **Microsoft Azure App Service (Linux / Node 20 LTS)** — รัน Backend API พร้อมเสิร์ฟหน้าเว็บ React (`frontend/dist`) ภายใต้โดเมน HTTPS เดียวกัน
+3. **Microsoft Azure App Service (Linux / Node 24 LTS)** — รัน Backend API พร้อมเสิร์ฟหน้าเว็บ React (`frontend/dist`) ภายใต้โดเมน HTTPS เดียวกัน
 
 ---
 
@@ -48,7 +48,7 @@
    - **Resource group**: `rg-scml-electrical-safety`
    - **Name**: เช่น `scml-electrical-safety` (จะได้ URL `https://scml-electrical-safety.azurewebsites.net`)
    - **Publish**: `Code` (หรือ `Container` หากใช้ `Dockerfile`)
-   - **Runtime stack**: `Node 20 LTS`
+   - **Runtime stack**: `Node 24 LTS`
    - **Operating System**: `Linux`
    - **Region**: `Southeast Asia`
    - **Pricing Plan**: แนะนำ `Basic B1` ขึ้นไป (รองรับ Always On และ Custom Domain + SSL)

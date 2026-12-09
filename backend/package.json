@@ -4,7 +4,7 @@
   "description": "E-Electrical Safety Inspection Backend - SCML Thailand (Azure SQL + Azure Blob Storage)",
   "main": "server.js",
   "engines": {
-    "node": ">=20.0.0"
+    "node": ">=24.0.0"
   },
   "scripts": {
     "start": "node server.js",

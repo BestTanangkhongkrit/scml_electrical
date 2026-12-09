@@ -1,7 +1,7 @@
 # =====================================================================
 # Stage 1: Build React Frontend (Vite)
 # =====================================================================
-FROM node:20-alpine AS frontend-builder
+FROM node:24-alpine AS frontend-builder
 WORKDIR /app/frontend
 
 COPY frontend/package.json frontend/pnpm-lock.yaml* ./
@@ -17,7 +17,7 @@ RUN npm run build
 # =====================================================================
 # Stage 2: Production Node.js Runtime (Backend API + Built Frontend)
 # =====================================================================
-FROM node:20-alpine AS production
+FROM node:24-alpine AS production
 WORKDIR /app
 
 ENV NODE_ENV=production
