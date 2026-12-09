@@ -2,8 +2,7 @@
 ### ระบบตรวจเช็คความปลอดภัยเครื่องใช้ไฟฟ้าประจำเดือนผ่านเว็บแอปพลิเคชัน
 **บริษัท เอส ซี เอ็ม แอล (ประเทศไทย) จำกัด (SCML Thailand Co., Ltd. · JDE Peet's)**
 
-โครงการด้านอาชีวอนามัยและความปลอดภัย (Occupational Health and Safety)  
-ผู้จัดทำ: **นายอุดรศักดิ์ สุพรรณนนท์** (รหัสนักศึกษา 66122050205)
+โครงการด้านอาชีวอนามัยและความปลอดภัย (Occupational Health and Safety)
 
 ---
 
@@ -41,8 +40,8 @@
 
 ### 2.1 โครงสร้างฐานข้อมูล SQL (Database SQL)
 ระบบใช้ฐานข้อมูลแบบ **Relational SQL Database** (ANSI-SQL / รองรับ Microsoft Azure SQL Database, MSSQL, MySQL, PostgreSQL):
-* **ไฟล์ Schema มาตรฐาน**: [`backend/database/schema.sql`](file:///c:/Users/udorn/OneDrive/Desktop/โครงการ%20app/backend/database/schema.sql)
-* **ไฟล์ SQL Dump สดของระบบ**: [`backend/data/scml_safety_database.sql`](file:///c:/Users/udorn/OneDrive/Desktop/โครงการ%20app/backend/data/scml_safety_database.sql)
+* **ไฟล์ Schema มาตรฐาน**: [`backend/database/schema.sql`](backend/database/schema.sql)
+* **ไฟล์ SQL Dump สดของระบบ**: [`backend/data/scml_safety_database.sql`](backend/data/scml_safety_database.sql)
 * **ตารางข้อมูลหลัก (SQL Tables)**:
   1. `users` — ข้อมูลผู้ตรวจความปลอดภัยและสิทธิ์การใช้งาน
   2. `equipments` — ทะเบียนเครื่องมือและอุปกรณ์เครื่องใช้ไฟฟ้า
@@ -51,7 +50,7 @@
   5. `azure_blob_logs` — ข้อมูล Metadata การอัปโหลดรูปภาพบน Azure Blob Storage
 
 ### 2.2 บริการจัดเก็บรูปภาพ Microsoft Azure Blob Storage
-* **Module จัดเก็บ**: [`backend/middleware/azureStorage.js`](file:///c:/Users/udorn/OneDrive/Desktop/โครงการ%20app/backend/middleware/azureStorage.js)
+* **Module จัดเก็บ**: [`backend/middleware/azureStorage.js`](backend/middleware/azureStorage.js)
 * **การทำงาน**:
   - รองรับการระบุ `AZURE_STORAGE_CONNECTION_STRING` หรือ `AZURE_STORAGE_SAS_TOKEN` และ `AZURE_STORAGE_CONTAINER_NAME` ในไฟล์ `backend/.env`
   - ทำการอัปโหลดไฟล์ภาพเข้าสู่ Microsoft Azure Container ผ่าน Azure Blob REST API และส่งคืน URL ปลายทางบน Cloud

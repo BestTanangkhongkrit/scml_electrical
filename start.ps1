@@ -2,7 +2,7 @@
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 
 $rootDir = Split-Path -Parent $MyInvocation.MyCommand.Path
-$nodeBin = "C:\Users\udorn\.cache\codex-runtimes\codex-primary-runtime\dependencies\node\bin"
+$nodeBin = Join-Path $env:USERPROFILE ".cache\codex-runtimes\codex-primary-runtime\dependencies\node\bin"
 $nodeExe = Join-Path $nodeBin "node.exe"
 
 if (-not (Test-Path $nodeExe)) {

@@ -284,7 +284,7 @@ export default function ManageAccountPage() {
                     <input
                       type="text"
                       className="input"
-                      placeholder="เช่น 038-575603"
+                      placeholder="เช่น 081-234-5678"
                       value={profileForm.phone}
                       onChange={e => setProfileForm(p => ({ ...p, phone: e.target.value }))}
                     />

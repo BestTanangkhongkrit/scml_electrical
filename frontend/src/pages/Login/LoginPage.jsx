@@ -219,7 +219,7 @@ export default function LoginPage() {
                 <input
                   type="text"
                   className="input text-sm py-2"
-                  placeholder="เช่น นายอุดรศักดิ์ สุพรรณนนท์"
+                  placeholder="เช่น นายมะม่วง สวนผล"
                   value={regForm.name}
                   onChange={e => setRegForm(p => ({ ...p, name: e.target.value }))}
                   required
@@ -232,7 +232,7 @@ export default function LoginPage() {
                 <input
                   type="text"
                   className="input text-sm py-2"
-                  placeholder="เช่น 66122050205"
+                  placeholder="เช่น PD002"
                   value={regForm.employeeId}
                   onChange={e => setRegForm(p => ({ ...p, employeeId: e.target.value }))}
                   required
@@ -281,7 +281,7 @@ export default function LoginPage() {
                 <input
                   type="text"
                   className="input text-sm py-2"
-                  placeholder="ภาษาอังกฤษ (เช่น udorn_pd)"
+                  placeholder="ภาษาอังกฤษ (เช่น mango_pd)"
                   value={regForm.username}
                   onChange={e => setRegForm(p => ({ ...p, username: e.target.value }))}
                   required
@@ -294,7 +294,7 @@ export default function LoginPage() {
                 <input
                   type="text"
                   className="input text-sm py-2"
-                  placeholder="เช่น 038-575603"
+                  placeholder="เช่น 081-234-5678"
                   value={regForm.phone}
                   onChange={e => setRegForm(p => ({ ...p, phone: e.target.value }))}
                 />

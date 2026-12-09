@@ -22,7 +22,7 @@ const DEPT_LOCATIONS = {
 const users = [
   {
     employeeId: 'EMP000',
-    name: 'นายอุดรศักดิ์ สุพรรณานนท์ (System Admin)',
+    name: 'นายส้มโอ ผลดี (System Admin)',
     username: 'admin',
     password: 'admin1234',
     role: 'admin',
