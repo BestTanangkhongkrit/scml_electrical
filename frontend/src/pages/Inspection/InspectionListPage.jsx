@@ -63,7 +63,7 @@ function InspectionDetailModal({ item, onClose }) {
 
           {/* Checklist results */}
           <div>
-            <h3 className="font-bold text-gray-800 text-sm mb-2.5">รายการตรวจ 7 ข้อมาตรฐาน:</h3>
+            <h3 className="font-bold text-gray-800 text-sm mb-2.5">รายการตรวจสอบ ({item.checklist?.length || 0} ข้อ):</h3>
             <div className="space-y-1.5">
               {item.checklist?.map((c, i) => (
                 <div
@@ -163,6 +163,7 @@ export default function InspectionListPage() {
   const [search, setSearch] = useState('')
   const [selected, setSelected] = useState(null)
   const [showEquipPicker, setShowEquipPicker] = useState(false)
+  const [equipSearch, setEquipSearch] = useState('')
 
   const load = async () => {
     setLoading(true)
@@ -201,10 +202,13 @@ export default function InspectionListPage() {
 
   // Equipment available for inspection (filtered by user department if representative)
   const selectableEquip = equipmentList.filter(eq => {
-    if (user?.role === 'representative' && user.department) {
-      return eq.department === user.department
+    if (user?.role === 'representative' && user.department && eq.department !== user.department) {
+      return false
     }
-    return true
+    const q = equipSearch.trim().toLowerCase()
+    if (!q) return true
+    return [eq.assetId, eq.name, eq.type, eq.location, eq.serialNumber, eq.responsiblePerson]
+      .some(v => v?.toLowerCase().includes(q))
   })
 
   return (
@@ -435,13 +439,11 @@ export default function InspectionListPage() {
             <div className="p-4 border-b border-gray-100">
               <input
                 type="text"
-                placeholder="ค้นหาตามรหัสเครื่อง (เช่น PD-001) หรือชื่ออุปกรณ์..."
+                placeholder="ค้นหาตามรหัสเครื่อง (เช่น HR-001), หมายเลขเครื่อง, ชื่อ, พื้นที่, ผู้ดูแล..."
                 className="input text-sm"
                 autoFocus
-                onChange={e => {
-                  const val = e.target.value.toLowerCase()
-                  // filter inline
-                }}
+                value={equipSearch}
+                onChange={e => setEquipSearch(e.target.value)}
               />
             </div>
 
@@ -464,12 +466,24 @@ export default function InspectionListPage() {
                         {eq.name}
                       </span>
                     </div>
-                    <div className="text-xs text-gray-500 mt-1 flex items-center gap-2">
+                    <div className="text-xs text-gray-500 mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5">
                       <span>ประเภท: {eq.type}</span>
                       <span>·</span>
                       <span>แผนก: {eq.department}</span>
+                      {eq.serialNumber && (
+                        <>
+                          <span>·</span>
+                          <span>S/N: {eq.serialNumber}</span>
+                        </>
+                      )}
                       <span>·</span>
                       <span>พื้นที่: {eq.location || '-'}</span>
+                      {eq.responsiblePerson && (
+                        <>
+                          <span>·</span>
+                          <span>ผู้ดูแล: {eq.responsiblePerson}</span>
+                        </>
+                      )}
                     </div>
                   </div>
 

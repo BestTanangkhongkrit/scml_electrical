@@ -6,8 +6,10 @@
 require('dotenv').config();
 const DB = require('./database');
 const { ALL_32_EQUIPMENT_TYPES, getChecklistForType } = require('./data/checklists');
+const { HR_EQUIPMENTS } = require('./data/hrEquipments');
 
 const DEPARTMENTS = ['PD', 'HR', 'MT1', 'UT', 'MT2', 'QAQC', 'SCWH'];
+const TEMPLATE_DEPARTMENTS = ['PD', 'MT1', 'UT', 'MT2', 'QAQC', 'SCWH'];
 
 const DEPT_LOCATIONS = {
   PD: 'สายการผลิตและบรรจุกาแฟ (Production Line A-C)',
@@ -175,11 +177,30 @@ async function seed() {
   }
   console.log(`✅ สร้างผู้ใช้งานครบ ${users.length} คน (Admin, จป. SHE และตัวแทนทั้ง 7 แผนก)`);
 
-  console.log('⚡ กำลังสร้างทะเบียนเครื่องใช้ไฟฟ้า 32 ประเภทสำหรับทุกแผนก (ทั้ง 7 แผนก)...');
+  console.log('⚡ กำลังสร้างทะเบียนเครื่องใช้ไฟฟ้า (HR 22 เครื่อง 8 ประเภท + 6 แผนกอื่น แผนกละ 32 ประเภท)...');
   const createdEquips = [];
-  let equipCounter = 1;
 
   for (const dept of DEPARTMENTS) {
+    if (dept === 'HR') {
+      for (const item of HR_EQUIPMENTS) {
+        const doc = await DB.Equipment.create({
+          assetId: item.assetId,
+          name: item.name,
+          type: item.type,
+          department: 'HR',
+          location: item.location || '',
+          responsiblePerson: item.responsiblePerson || '',
+          brand: item.brand || '',
+          model: item.model || '',
+          serialNumber: item.serialNumber || '',
+          notes: item.notes || '',
+          createdAt: new Date().toISOString()
+        });
+        createdEquips.push(doc);
+      }
+      continue;
+    }
+
     let indexInDept = 1;
     for (const item of TEMPLATE_32_EQUIPMENTS) {
       const assetId = `${dept}-${String(indexInDept).padStart(3, '0')}`;
@@ -197,15 +218,14 @@ async function seed() {
       });
       createdEquips.push(doc);
       indexInDept++;
-      equipCounter++;
     }
   }
 
-  console.log(`✅ สร้างทะเบียนเครื่องมือและอุปกรณ์ไฟฟ้าครบ ${createdEquips.length} รายการ (32 ประเภท × 7 แผนก = 224 เครื่อง)`);
+  console.log(`✅ สร้างทะเบียนเครื่องมือและอุปกรณ์ไฟฟ้าครบ ${createdEquips.length} รายการ (HR 22 เครื่อง + 6 แผนกอื่น 192 เครื่อง)`);
 
-  // Seed realistic sample inspections for current month using specific checklists
+  // Seed realistic sample inspections for current month (HR starts clean at 0/22)
   const currentMonth = new Date().toISOString().slice(0, 7);
-  console.log(`📋 กำลังจำลองข้อมูลผลการตรวจเช็คประจำเดือน ${currentMonth} โดยใช้เช็คลิสต์เฉพาะของแต่ละประเภท...`);
+  console.log(`📋 กำลังจำลองข้อมูลผลการตรวจเช็คประจำเดือน ${currentMonth} สำหรับแผนกตัวอย่าง (HR เริ่มต้น 0/22)...`);
 
   const deptReps = {
     PD: createdUsers.rep_pd,
@@ -218,10 +238,10 @@ async function seed() {
   };
 
   const samplePhoto = '/uploads/sample_inspection_proof.png';
-  const inspectionsByDept = { PD: [], HR: [], MT1: [], UT: [], MT2: [], QAQC: [], SCWH: [] };
+  const inspectionsByDept = { PD: [], MT1: [], UT: [], MT2: [], QAQC: [], SCWH: [] };
 
-  // Inspect 6-8 equipments per department to demonstrate diverse checklists
-  for (const dept of DEPARTMENTS) {
+  // Inspect 8 equipments per template department (HR left empty ready for real inspection)
+  for (const dept of TEMPLATE_DEPARTMENTS) {
     const equipsInDept = createdEquips.filter(e => e.department === dept);
     const rep = deptReps[dept];
 
@@ -274,11 +294,10 @@ async function seed() {
   const totalInspections = Object.values(inspectionsByDept).reduce((sum, arr) => sum + arr.length, 0);
   console.log(`✅ สร้างข้อมูลผลการตรวจเช็คตัวอย่างสำเร็จ ${totalInspections} รายการ`);
 
-  // Create Sticker records for all 7 departments
-  console.log('🏷️ กำลังสร้างข้อมูลคำขอเบิกสติกเกอร์สำหรับทั้ง 7 แผนก...');
+  // Create Sticker records for template departments (HR starts clean)
+  console.log('🏷️ กำลังสร้างข้อมูลคำขอเบิกสติกเกอร์ตัวอย่าง (แผนก HR เริ่มต้นยังไม่มีคำขอเบิก)...');
   const stickerConfigs = [
     { dept: 'PD', status: 'affixed', approvedCount: 7, affixedCount: 7, notes: 'ติดสติกเกอร์ครบถ้วนทุกเครื่องในไลน์ผลิตแล้ว' },
-    { dept: 'HR', status: 'approved', approvedCount: 7, affixedCount: 4, notes: 'อนุมัติสติกเกอร์แล้ว อยู่ระหว่างตัวแทนนำไปติดที่เครื่อง' },
     { dept: 'MT1', status: 'affixed', approvedCount: 7, affixedCount: 7, notes: 'ช่างซ่อมบำรุงติดสติกเกอร์ความปลอดภัยครบถ้วน' },
     { dept: 'UT', status: 'pending', approvedCount: 0, affixedCount: 0, notes: 'ตัวแทนส่งคำขอเบิก รอ จป. ตรวจสอบอนุมัติ' },
     { dept: 'MT2', status: 'approved', approvedCount: 7, affixedCount: 5, notes: 'อนุมัติเรียบร้อย อยู่ระหว่างติดเครื่องจักร' },
@@ -310,12 +329,12 @@ async function seed() {
     });
   }
 
-  console.log('✅ สร้างข้อมูลสติกเกอร์ครบทั้ง 7 แผนกเรียบร้อย');
+  console.log('✅ สร้างข้อมูลสติกเกอร์ตัวอย่างเรียบร้อย');
   console.log('\n🎉 ข้อมูลเริ่มต้นทั้งหมดถูกสร้างและบันทึกเข้าสู่ SQL Database เรียบร้อยแล้ว!');
   console.log('   - บัญชีผู้ใช้: 9 บัญชี (Admin, SHE, และ 7 ตัวแทนแผนก)');
-  console.log('   - เครื่องใช้ไฟฟ้า: 224 เครื่อง (32 ประเภท × 7 แผนก)');
-  console.log('   - ผลการตรวจเช็ค: 56 รายการ พร้อมเช็คลิสต์เฉพาะแต่ละประเภท');
-  console.log('   - บันทึกสติกเกอร์: 7 รายการ ครบทุกแผนก');
+  console.log(`   - เครื่องใช้ไฟฟ้า: ${createdEquips.length} เครื่อง (แผนก HR 22 เครื่อง 8 ประเภท + 6 แผนกอื่น แผนกละ 32 เครื่อง)`);
+  console.log(`   - ผลการตรวจเช็ค: ${totalInspections} รายการ (HR เริ่มต้น 0/22 พร้อมตรวจจริง)`);
+  console.log(`   - บันทึกสติกเกอร์: ${stickerConfigs.length} รายการ`);
 }
 
 if (require.main === module) {

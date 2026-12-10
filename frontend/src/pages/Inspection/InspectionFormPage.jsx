@@ -66,9 +66,9 @@ export default function InspectionFormPage() {
     setChecklist(prev => prev.map((c, i) => (i === idx ? { ...c, note } : c)))
   }
 
-  // คำนวณจำนวนข้อที่เลือกแล้ว
-  const checkedCount = checklist.filter(c => c.status === 'pass' || c.status === 'fail').length
-  const isAllChecked = checkedCount === checklist.length
+  // คำนวณจำนวนข้อที่เลือกแล้ว (รองรับ ผ่าน, ไม่ผ่าน และ N/A โดย N/A ไม่นับเป็นไม่ผ่าน)
+  const checkedCount = checklist.filter(c => c.status === 'pass' || c.status === 'fail' || c.status === 'na').length
+  const isAllChecked = checklist.length > 0 && checkedCount === checklist.length
   const hasAnyFail = checklist.some(c => c.status === 'fail')
   const overallResult = isAllChecked ? (hasAnyFail ? 'fail' : 'pass') : 'pending'
 
@@ -89,9 +89,9 @@ export default function InspectionFormPage() {
   const handleSubmit = async (e) => {
     e.preventDefault()
 
-    // ตรวจสอบว่าเลือกครบทั้ง 7 ข้อหรือยัง (ห้ามมีข้อที่ยังไม่ได้เลือก)
+    // ตรวจสอบว่าเลือกครบทุกข้อหรือยัง (ผ่าน / ไม่ผ่าน / N/A)
     if (!isAllChecked) {
-      toast.error(`⚠️ กรุณาตรวจเช็คและเลือกผล ผ่าน หรือ ไม่ผ่าน ให้ครบทั้ง ${checklist.length} ข้อ (ขณะนี้เลือกแล้ว ${checkedCount}/${checklist.length} ข้อ)`)
+      toast.error(`⚠️ กรุณาตรวจเช็คและเลือกผล (ผ่าน / ไม่ผ่าน / N/A) ให้ครบทั้ง ${checklist.length} ข้อ (ขณะนี้เลือกแล้ว ${checkedCount}/${checklist.length} ข้อ)`)
       return
     }
 
@@ -232,6 +232,12 @@ export default function InspectionFormPage() {
                   {equipment.assetId}
                 </span>
                 <span className="text-white text-xs ml-2 font-medium">({equipment.name})</span>
+                {(equipment.serialNumber || equipment.responsiblePerson) && (
+                  <div className="text-[11px] text-blue-200/90 mt-1 flex flex-wrap gap-x-3 gap-y-0.5">
+                    {equipment.serialNumber && <span>หมายเลขเครื่อง: <strong className="text-white font-mono">{equipment.serialNumber}</strong></span>}
+                    {equipment.responsiblePerson && <span>ผู้ควบคุมดูแล: <strong className="text-white">{equipment.responsiblePerson}</strong></span>}
+                  </div>
+                )}
               </div>
               <span className="text-[11px] bg-yellow-400/20 text-yellow-200 px-2 py-0.5 rounded-md border border-yellow-400/30 font-mono">
                 QR Tagged
@@ -251,7 +257,7 @@ export default function InspectionFormPage() {
                 รายการตรวจสอบ: {equipment.type || 'เครื่องใช้ไฟฟ้า'} ({checklist.length} ข้อตามมาตรฐาน JDE Peet's)
               </h2>
               <p className="text-xs text-gray-500 mt-0.5">
-                ผู้ตรวจต้องพิจารณาและเลือกผล <strong className="text-green-700">ผ่าน</strong> หรือ <strong className="text-red-700">ไม่ผ่าน</strong> ด้วยตนเองให้ครบทุกข้อ ({checklist.length} ข้อ)
+                ผู้ตรวจต้องพิจารณาและเลือกผล <strong className="text-green-700">ผ่าน</strong>, <strong className="text-red-700">ไม่ผ่าน</strong> หรือ <strong className="text-slate-700">N/A (ไม่เกี่ยวข้อง)</strong> ด้วยตนเองให้ครบทุกข้อ ({checklist.length} ข้อ)
               </p>
             </div>
 
@@ -269,7 +275,7 @@ export default function InspectionFormPage() {
 
           <div className="space-y-3">
             {checklist.map((c, idx) => {
-              const isSelected = c.status === 'pass' || c.status === 'fail'
+              const isSelected = c.status === 'pass' || c.status === 'fail' || c.status === 'na'
               return (
                 <div
                   key={idx}
@@ -278,25 +284,27 @@ export default function InspectionFormPage() {
                       ? 'border-green-300 bg-green-50/50 shadow-xs'
                       : c.status === 'fail'
                       ? 'border-red-300 bg-red-50/70 shadow-xs'
+                      : c.status === 'na'
+                      ? 'border-slate-300 bg-slate-50/80 shadow-xs'
                       : 'border-gray-200 bg-white hover:border-gray-300'
                   }`}
                 >
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div className="flex items-start gap-2.5 flex-1">
                       <span className={`mt-0.5 w-2 h-2 rounded-full flex-shrink-0 ${
-                        c.status === 'pass' ? 'bg-green-500' : c.status === 'fail' ? 'bg-red-500' : 'bg-gray-300'
+                        c.status === 'pass' ? 'bg-green-500' : c.status === 'fail' ? 'bg-red-500' : c.status === 'na' ? 'bg-slate-500' : 'bg-gray-300'
                       }`} />
                       <span className="text-xs sm:text-sm font-semibold text-gray-800 leading-snug">
                         {c.item}
                       </span>
                     </div>
 
-                    {/* ONLY 2 BUTTONS: PASS and FAIL (NO N/A, NO AUTO-SELECTION) */}
-                    <div className="flex gap-2 self-end sm:self-auto flex-shrink-0">
+                    {/* 3 BUTTONS: PASS, FAIL, N/A */}
+                    <div className="flex flex-wrap gap-2 self-end sm:self-auto flex-shrink-0">
                       <button
                         type="button"
                         onClick={() => setCheckItem(idx, 'pass')}
-                        className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all flex items-center gap-1.5 ${
+                        className={`px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all flex items-center gap-1.5 ${
                           c.status === 'pass'
                             ? 'bg-green-600 text-white shadow-md shadow-green-600/30 scale-102 ring-2 ring-green-600/20'
                             : 'bg-white border-2 border-gray-200 text-gray-700 hover:border-green-500 hover:text-green-700 hover:bg-green-50/30'
@@ -308,13 +316,25 @@ export default function InspectionFormPage() {
                       <button
                         type="button"
                         onClick={() => setCheckItem(idx, 'fail')}
-                        className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all flex items-center gap-1.5 ${
+                        className={`px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all flex items-center gap-1.5 ${
                           c.status === 'fail'
                             ? 'bg-red-600 text-white shadow-md shadow-red-600/30 scale-102 ring-2 ring-red-600/20'
                             : 'bg-white border-2 border-gray-200 text-gray-700 hover:border-red-500 hover:text-red-700 hover:bg-red-50/30'
                         }`}
                       >
                         ✗ ไม่ผ่าน (Fail)
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => setCheckItem(idx, 'na')}
+                        className={`px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all flex items-center gap-1.5 ${
+                          c.status === 'na'
+                            ? 'bg-slate-600 text-white shadow-md shadow-slate-600/30 scale-102 ring-2 ring-slate-600/20'
+                            : 'bg-white border-2 border-gray-200 text-gray-600 hover:border-slate-500 hover:text-slate-800 hover:bg-slate-50/50'
+                        }`}
+                      >
+                        — N/A (ไม่เกี่ยวข้อง)
                       </button>
                     </div>
                   </div>
@@ -337,7 +357,7 @@ export default function InspectionFormPage() {
 
                   {!isSelected && (
                     <div className="text-[11px] text-gray-400 mt-1 italic flex items-center gap-1">
-                      <Clock className="w-3 h-3 text-amber-500" /> ยังไม่ได้ตรวจข้อนี้ (กรุณาแตะเลือก ผ่าน หรือ ไม่ผ่าน)
+                      <Clock className="w-3 h-3 text-amber-500" /> ยังไม่ได้ตรวจข้อนี้ (กรุณาแตะเลือก ผ่าน, ไม่ผ่าน หรือ N/A)
                     </div>
                   )}
                 </div>

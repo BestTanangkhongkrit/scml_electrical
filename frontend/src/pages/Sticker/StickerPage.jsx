@@ -169,7 +169,7 @@ export default function StickerPage() {
         </div>
         <div className="flex items-center gap-1.5 text-xs text-blue-800 flex-wrap">
           <span className="bg-white px-2.5 py-1 rounded-lg border border-blue-200 font-semibold shadow-2xs">
-            1. ตรวจเช็คเครื่องมือ (7 ข้อ)
+            1. ตรวจเช็คเครื่องมือตามเช็กลิสต์
           </span>
           <span className="text-blue-400">→</span>
           <span className="bg-white px-2.5 py-1 rounded-lg border border-blue-200 font-semibold shadow-2xs">

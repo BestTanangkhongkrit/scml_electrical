@@ -29,6 +29,7 @@ const equipmentSchema = new mongoose.Schema({
     trim: true
     // specific location inside department
   },
+  responsiblePerson: { type: String, trim: true },
   brand: { type: String, trim: true },
   model: { type: String, trim: true },
   serialNumber: { type: String, trim: true },

@@ -430,7 +430,7 @@ export default function DashboardPage() {
             </div>
             <div>
               <div className="font-bold text-sm">เริ่มตรวจเช็คอุปกรณ์</div>
-              <div className="text-xs text-blue-100">บันทึกผล 7 ข้อ + ภาพถ่ายจริง</div>
+              <div className="text-xs text-blue-100">บันทึกผลตรวจเช็ค + ภาพถ่ายจริง</div>
             </div>
           </div>
           <ArrowRight className="w-4 h-4 text-white/70 group-hover:translate-x-1 transition-transform" />

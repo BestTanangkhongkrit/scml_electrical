@@ -15,9 +15,10 @@ function EquipmentModal({ eq, onClose, onSaved }) {
   const [form, setForm] = useState(
     eq || {
       name: '',
-      type: 'เครื่องใช้ไฟฟ้าทั่วไป',
+      type: EQUIPMENT_TYPES[0],
       department: user.department || 'PD',
       location: '',
+      responsiblePerson: '',
       brand: '',
       model: '',
       serialNumber: '',
@@ -105,7 +106,7 @@ function EquipmentModal({ eq, onClose, onSaved }) {
               </select>
             </div>
 
-            <div className="sm:col-span-2">
+            <div>
               <label className="block text-xs font-semibold text-gray-700 mb-1">
                 ตำแหน่งติดตั้ง / พื้นที่รับผิดชอบ
               </label>
@@ -113,7 +114,19 @@ function EquipmentModal({ eq, onClose, onSaved }) {
                 className="input text-sm"
                 value={form.location || ''}
                 onChange={e => setForm(p => ({ ...p, location: e.target.value }))}
-                placeholder="เช่น อาคารผลิตสาย 1, ห้อง Lab, ชั้น 2"
+                placeholder="เช่น ออฟฟิศชั้น 2, โรงอาหาร, ป้อม รปภ."
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-gray-700 mb-1">
+                ผู้ควบคุมดูแล / ตำแหน่ง
+              </label>
+              <input
+                className="input text-sm"
+                value={form.responsiblePerson || ''}
+                onChange={e => setForm(p => ({ ...p, responsiblePerson: e.target.value }))}
+                placeholder="เช่น จีรนันท์, จุไรรัตน์ (แม่บ้าน)"
               />
             </div>
 
@@ -205,7 +218,9 @@ export default function EquipmentPage() {
       eq.assetId?.toLowerCase().includes(q) ||
       eq.name?.toLowerCase().includes(q) ||
       eq.location?.toLowerCase().includes(q) ||
-      eq.type?.toLowerCase().includes(q)
+      eq.type?.toLowerCase().includes(q) ||
+      eq.serialNumber?.toLowerCase().includes(q) ||
+      eq.responsiblePerson?.toLowerCase().includes(q)
     const matchesType = !typeFilter || eq.type === typeFilter
     return matchesSearch && matchesType
   })
@@ -346,8 +361,11 @@ export default function EquipmentPage() {
 
                 <div className="grid grid-cols-2 gap-1.5 text-xs text-gray-600 bg-gray-50 p-2.5 rounded-xl">
                   <div><span className="text-gray-400">ประเภท:</span> <span className="font-medium text-gray-800">{eq.type}</span></div>
-                  <div><span className="text-gray-400">ยี่ห้อ:</span> <span className="font-medium text-gray-800">{eq.brand || '-'}</span></div>
+                  <div><span className="text-gray-400">หมายเลขเครื่อง:</span> <span className="font-medium font-mono text-gray-800">{eq.serialNumber || '-'}</span></div>
                   <div className="col-span-2 truncate"><span className="text-gray-400">พื้นที่:</span> <span className="font-medium text-gray-800">{eq.location || '-'}</span></div>
+                  {eq.responsiblePerson && (
+                    <div className="col-span-2 truncate"><span className="text-gray-400">ผู้ควบคุมดูแล:</span> <span className="font-medium text-gray-800">{eq.responsiblePerson}</span></div>
+                  )}
                 </div>
               </div>
 

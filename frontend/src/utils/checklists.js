@@ -138,7 +138,7 @@ export const EQUIPMENT_CHECKLISTS = {
     'มีการติดตั้งระบบสายดิน (กรณีควบคุมด้วยไฟฟ้า)',
     'สายไฟ และ Power Plug มีสภาพดี ไม่ชำรุด',
     'ไม่มีเสียงผิดปกติขณะเดินเครื่อง',
-    'ไฟฉุกเฉิน / ปุ่มหยุดฉุกเฉิน ทำงานได้ตามปกติ'
+    'ไฟฉุกเฉิน / ปุ่มหยุดฉุกเฉิน'
   ],
 
   // 13. ปั๊มลม (Piston Air Compressor) - Monthly p.13
@@ -389,9 +389,14 @@ export const ALIASES = {
   'เครื่องอัดอากาศ': 'ปั๊มลม',
   'แอร์': 'เครื่องปรับอากาศ',
   'เครื่องทำลายเอกสาร': 'เครื่องทำลายกระดาษ',
+  'เครื่องทำลายกระดาษอัตโนมัติ': 'เครื่องทำลายกระดาษ',
+  'เครื่องไมโครเวฟ': 'ไมโครเวฟ',
   'เครื่องเคลือบบัตร': 'เครื่องเคลือบกระดาษ',
+  'ตู้กดน้ำ': 'ตู้กดน้ำดื่ม',
   'ตู้เย็น 2 ประตู': 'ตู้เย็น',
   'ตู้เย็น/เครื่องทำน้ำแข็ง': 'ตู้เย็น',
+  'ตู้เย็น / เครื่องทำน้ำแข็ง': 'ตู้เย็น',
+  'เครื่องทำน้ำแข็ง': 'ตู้เย็น',
   'Personnel Lift': 'Personnel Lift (รถกระเช้า)',
   'รถกระเช้า': 'Personnel Lift (รถกระเช้า)',
   'เครน': 'เครนและรอก',
@@ -456,8 +461,10 @@ export function getChecklistForType(typeName = '', equipName = '') {
 
   // 3. Substring search in keys
   const targetStr = `${typeName} ${equipName}`.toLowerCase()
+  const normalizedType = typeName.toLowerCase()
   for (const [key, items] of Object.entries(EQUIPMENT_CHECKLISTS)) {
-    if (targetStr.includes(key.toLowerCase()) || key.toLowerCase().includes(typeName.toLowerCase())) {
+    const keyLower = key.toLowerCase()
+    if (targetStr.includes(keyLower) || (normalizedType && keyLower.includes(normalizedType))) {
       return items
     }
   }
