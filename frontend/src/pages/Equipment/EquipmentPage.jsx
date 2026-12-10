@@ -5,18 +5,23 @@ import { useAuth } from '../../contexts/AuthContext'
 import { DEPARTMENTS, DEPT_NAMES, DEPT_SHORT_NAMES } from '../../utils/constants'
 import { ALL_32_EQUIPMENT_TYPES } from '../../utils/checklists'
 import toast from 'react-hot-toast'
-import { Plus, Search, Pencil, Trash2, ClipboardCheck, Zap, Building, Filter } from 'lucide-react'
+import { Plus, Search, Pencil, Trash2, ClipboardCheck, Zap, Building, Filter, CheckCircle2, AlertCircle, RefreshCw } from 'lucide-react'
 
 const EQUIPMENT_TYPES = ALL_32_EQUIPMENT_TYPES
 
-function EquipmentModal({ eq, onClose, onSaved }) {
+function EquipmentModal({ eq, defaultDepartment, onClose, onSaved }) {
   const { user } = useAuth()
   const isEdit = !!eq?._id
+  const initialDept = eq?.department
+    || (DEPARTMENTS.includes(defaultDepartment) ? defaultDepartment : null)
+    || (DEPARTMENTS.includes(user.department) ? user.department : 'PD')
+
   const [form, setForm] = useState(
     eq || {
+      assetId: '',
       name: '',
       type: EQUIPMENT_TYPES[0],
-      department: user.department || 'PD',
+      department: initialDept,
       location: '',
       responsiblePerson: '',
       brand: '',
@@ -26,6 +31,62 @@ function EquipmentModal({ eq, onClose, onSaved }) {
     }
   )
   const [saving, setSaving] = useState(false)
+  const [checkingAssetId, setCheckingAssetId] = useState(false)
+  const [assetCheck, setAssetCheck] = useState(null)
+
+  const checkAssetIdAvailability = async (dept, candidateId = '', { autoFill = false } = {}) => {
+    setCheckingAssetId(true)
+    try {
+      const params = { department: dept }
+      const trimmed = String(candidateId || '').trim()
+      if (trimmed) params.assetId = trimmed
+      const res = await api.get('/equipment/check-asset-id', { params })
+      const data = res.data.data
+      setAssetCheck(data)
+      if (autoFill && data?.suggestedAssetId) {
+        setForm(p => ({ ...p, assetId: data.suggestedAssetId }))
+      }
+      return data
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'ไม่สามารถตรวจเช็ครหัสอุปกรณ์ได้')
+      return null
+    } finally {
+      setCheckingAssetId(false)
+    }
+  }
+
+  // Auto-suggest & verify assetId whenever department changes in Add mode
+  useEffect(() => {
+    if (isEdit) return
+    let cancelled = false
+    const loadNextId = async () => {
+      setCheckingAssetId(true)
+      try {
+        const res = await api.get('/equipment/check-asset-id', {
+          params: { department: form.department }
+        })
+        if (cancelled) return
+        const data = res.data.data
+        setAssetCheck(data)
+        if (data?.suggestedAssetId) {
+          setForm(p => ({ ...p, assetId: data.suggestedAssetId }))
+        }
+      } catch {
+        // silent fallback; user can still click check button
+      } finally {
+        if (!cancelled) setCheckingAssetId(false)
+      }
+    }
+    loadNextId()
+    return () => { cancelled = true }
+  }, [form.department, isEdit])
+
+  const handleUseSuggestedId = () => {
+    if (!assetCheck?.suggestedAssetId) return
+    const nextId = assetCheck.suggestedAssetId
+    setForm(p => ({ ...p, assetId: nextId }))
+    checkAssetIdAvailability(form.department, nextId)
+  }
 
   const handleSubmit = async (e) => {
     e.preventDefault()
@@ -35,11 +96,37 @@ function EquipmentModal({ eq, onClose, onSaved }) {
         await api.put(`/equipment/${eq._id || eq.id}`, form)
         toast.success('แก้ไขข้อมูลอุปกรณ์สำเร็จ')
       } else {
-        await api.post('/equipment', form)
+        const normalizedInput = String(form.assetId || '').trim().toUpperCase()
+        const needsCheck =
+          !assetCheck ||
+          assetCheck.department !== form.department ||
+          assetCheck.assetId !== normalizedInput
+
+        const checkResult = needsCheck
+          ? await checkAssetIdAvailability(form.department, normalizedInput, { autoFill: !normalizedInput })
+          : assetCheck
+
+        if (!checkResult) {
+          setSaving(false)
+          return
+        }
+        if (!checkResult.canCreate) {
+          toast.error(checkResult.message)
+          setSaving(false)
+          return
+        }
+
+        await api.post('/equipment', {
+          ...form,
+          assetId: checkResult?.assetId || normalizedInput
+        })
         toast.success('ลงทะเบียนเครื่องใช้ไฟฟ้าใหม่สำเร็จ')
       }
       onSaved()
     } catch (err) {
+      if (err.response?.data?.check) {
+        setAssetCheck(err.response.data.check)
+      }
       toast.error(err.response?.data?.message || 'เกิดข้อผิดพลาดในการบันทึก')
     } finally {
       setSaving(false)
@@ -61,17 +148,20 @@ function EquipmentModal({ eq, onClose, onSaved }) {
 
         <form onSubmit={handleSubmit} className="p-6 space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-            <div className="sm:col-span-2">
+            <div>
               <label className="block text-xs font-semibold text-gray-700 mb-1">
-                ชื่อเครื่องใช้ไฟฟ้า / เครื่องจักร <span className="text-red-500">*</span>
+                แผนกที่รับผิดชอบ <span className="text-red-500">*</span>
               </label>
-              <input
+              <select
                 className="input text-sm"
-                value={form.name}
-                onChange={e => setForm(p => ({ ...p, name: e.target.value }))}
-                placeholder="เช่น ตู้กดน้ำดื่ม โรงอาหารกลาง"
-                required
-              />
+                value={form.department}
+                onChange={e => setForm(p => ({ ...p, department: e.target.value }))}
+                disabled={isEdit || user.role === 'representative'}
+              >
+                {DEPARTMENTS.map(d => (
+                  <option key={d} value={d}>{d} — {DEPT_SHORT_NAMES[d]}</option>
+                ))}
+              </select>
             </div>
 
             <div>
@@ -90,20 +180,93 @@ function EquipmentModal({ eq, onClose, onSaved }) {
               </select>
             </div>
 
-            <div>
+            {/* รหัสอุปกรณ์ (Asset ID) พร้อมฟังก์ชันตรวจเช็คและดึงรหัสที่ขาดหายมาสร้างก่อน */}
+            <div className="sm:col-span-2">
               <label className="block text-xs font-semibold text-gray-700 mb-1">
-                แผนกที่รับผิดชอบ <span className="text-red-500">*</span>
+                รหัสอุปกรณ์ (Asset ID) <span className="text-red-500">*</span>
+                <span className="text-[11px] font-normal text-gray-400 ml-1">
+                  (ขึ้นต้นด้วย {form.department}- เช่น {form.department}-001)
+                </span>
               </label>
-              <select
+              <div className="flex gap-2">
+                <input
+                  className="input text-sm font-mono uppercase flex-1"
+                  value={form.assetId || ''}
+                  onChange={e => {
+                    const val = e.target.value.toUpperCase()
+                    setForm(p => ({ ...p, assetId: val }))
+                    if (!isEdit) setAssetCheck(null)
+                  }}
+                  placeholder={`เช่น ${form.department}-001`}
+                  disabled={isEdit}
+                  required
+                />
+                {!isEdit && (
+                  <button
+                    type="button"
+                    onClick={() => checkAssetIdAvailability(form.department, form.assetId, { autoFill: !String(form.assetId || '').trim() })}
+                    disabled={checkingAssetId}
+                    className="btn-secondary px-3 py-2 text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap"
+                  >
+                    <RefreshCw className={`w-3.5 h-3.5 ${checkingAssetId ? 'animate-spin' : ''}`} />
+                    {checkingAssetId ? 'กำลังตรวจ...' : 'ตรวจเช็ครหัส'}
+                  </button>
+                )}
+              </div>
+
+              {!isEdit && assetCheck && (
+                <div className={`mt-2 p-2.5 rounded-xl text-xs border flex flex-col gap-1.5 ${
+                  assetCheck.canCreate
+                    ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                    : assetCheck.hasEarlierGap
+                    ? 'bg-amber-50 border-amber-200 text-amber-900'
+                    : 'bg-red-50 border-red-200 text-red-800'
+                }`}>
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex items-start gap-1.5">
+                      {assetCheck.canCreate ? (
+                        <CheckCircle2 className="w-4 h-4 text-emerald-600 flex-shrink-0 mt-0.5" />
+                      ) : (
+                        <AlertCircle className={`w-4 h-4 flex-shrink-0 mt-0.5 ${assetCheck.hasEarlierGap ? 'text-amber-600' : 'text-red-600'}`} />
+                      )}
+                      <span className="font-medium leading-snug">{assetCheck.message}</span>
+                    </div>
+
+                    {!assetCheck.canCreate && assetCheck.suggestedAssetId && (
+                      <button
+                        type="button"
+                        onClick={handleUseSuggestedId}
+                        className="px-2.5 py-1 rounded-lg bg-white border border-current text-[11px] font-bold hover:opacity-80 whitespace-nowrap flex-shrink-0"
+                      >
+                        ใช้ {assetCheck.suggestedAssetId}
+                      </button>
+                    )}
+                  </div>
+
+                  {assetCheck.missingAssetIds?.length > 0 && (
+                    <div className="text-[11px] opacity-85 pl-5">
+                      รหัสที่ขาดหายในแผนก {form.department}:{' '}
+                      <span className="font-mono font-semibold">
+                        {assetCheck.missingAssetIds.slice(0, 6).join(', ')}
+                        {assetCheck.missingAssetIds.length > 6 ? ` (+อีก ${assetCheck.missingAssetIds.length - 6})` : ''}
+                      </span>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+
+            <div className="sm:col-span-2">
+              <label className="block text-xs font-semibold text-gray-700 mb-1">
+                ชื่อเครื่องใช้ไฟฟ้า / เครื่องจักร <span className="text-red-500">*</span>
+              </label>
+              <input
                 className="input text-sm"
-                value={form.department}
-                onChange={e => setForm(p => ({ ...p, department: e.target.value }))}
-                disabled={user.role === 'representative'}
-              >
-                {DEPARTMENTS.map(d => (
-                  <option key={d} value={d}>{d} — {DEPT_SHORT_NAMES[d]}</option>
-                ))}
-              </select>
+                value={form.name}
+                onChange={e => setForm(p => ({ ...p, name: e.target.value }))}
+                placeholder="เช่น ตู้กดน้ำดื่ม โรงอาหารกลาง"
+                required
+              />
             </div>
 
             <div>
@@ -406,6 +569,7 @@ export default function EquipmentPage() {
       {modal && (
         <EquipmentModal
           eq={modal === 'add' ? null : modal}
+          defaultDepartment={deptFilter}
           onClose={() => setModal(null)}
           onSaved={() => { setModal(null); load(); }}
         />

@@ -3,6 +3,7 @@ const path = require('path');
 const sql = require('mssql');
 const bcrypt = require('bcryptjs');
 const { v4: uuidv4 } = require('uuid');
+const { computeNextAvailableAssetId } = require('../utils/assetId');
 
 /**
  * Column metadata for each Azure SQL table.
@@ -445,8 +446,8 @@ class AzureSqlTable {
     if (this.name === 'equipments') {
       if (data.isActive === undefined) data.isActive = true;
       if (!data.assetId && data.department) {
-        const deptCount = await this.countDocuments({ department: data.department });
-        data.assetId = `${data.department}-${String(deptCount + 1).padStart(3, '0')}`;
+        const deptRows = await this.find({ department: data.department });
+        data.assetId = computeNextAvailableAssetId(deptRows, data.department).nextAssetId;
       }
     }
 

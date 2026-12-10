@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const { computeNextAvailableAssetId } = require('../utils/assetId');
 
 const equipmentSchema = new mongoose.Schema({
   assetId: {
@@ -50,11 +51,11 @@ const equipmentSchema = new mongoose.Schema({
   notes: { type: String }
 }, { timestamps: true });
 
-// Auto-generate assetId if not provided
+// Auto-generate assetId (reusing lowest missing number) if not provided
 equipmentSchema.pre('validate', async function(next) {
-  if (!this.assetId) {
-    const count = await mongoose.model('Equipment').countDocuments({ department: this.department });
-    this.assetId = `${this.department}-${String(count + 1).padStart(3, '0')}`;
+  if (!this.assetId && this.department) {
+    const deptDocs = await mongoose.model('Equipment').find({ department: this.department, isActive: { $ne: false } }).select('assetId department isActive');
+    this.assetId = computeNextAvailableAssetId(deptDocs, this.department).nextAssetId;
   }
   next();
 });

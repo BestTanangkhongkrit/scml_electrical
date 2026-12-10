@@ -2,6 +2,7 @@ const fs = require('fs');
 const path = require('path');
 const bcrypt = require('bcryptjs');
 const { v4: uuidv4 } = require('uuid');
+const { computeNextAvailableAssetId } = require('../utils/assetId');
 
 const DATA_DIR = path.join(__dirname, '../data');
 if (!fs.existsSync(DATA_DIR)) {
@@ -183,9 +184,8 @@ class SqlTable {
     // Defaults for equipment
     if (this.name === 'equipments') {
       if (newDoc.isActive === undefined) newDoc.isActive = true;
-      if (!newDoc.assetId) {
-        const deptCount = items.filter(it => it.department === newDoc.department).length;
-        newDoc.assetId = `${newDoc.department}-${String(deptCount + 1).padStart(3, '0')}`;
+      if (!newDoc.assetId && newDoc.department) {
+        newDoc.assetId = computeNextAvailableAssetId(items, newDoc.department).nextAssetId;
       }
     }
 
