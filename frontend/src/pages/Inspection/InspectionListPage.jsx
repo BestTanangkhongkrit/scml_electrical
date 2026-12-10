@@ -48,6 +48,11 @@ function InspectionDetailModal({ item, onClose }) {
                 <span className="text-gray-500">5. รหัสอุปกรณ์:</span>
                 <span className="font-mono font-bold text-blue-700 ml-1.5">{assetId}</span>
                 <span className="text-gray-700 ml-1">({equipName})</span>
+                {item.equipment?.assetId && item.equipment.assetId !== assetId && (
+                  <span className="ml-2 inline-block px-2 py-0.5 rounded-md bg-amber-100 text-amber-800 text-[11px] font-semibold">
+                    ปัจจุบันย้ายเป็น: {item.equipment.assetId} ({item.equipment.department})
+                  </span>
+                )}
               </div>
             </div>
           </div>
@@ -192,11 +197,13 @@ export default function InspectionListPage() {
 
   const filtered = items.filter(i => {
     const asset = i.equipmentAssetId || i.equipment?.assetId || ''
+    const currentAsset = i.equipment?.assetId || ''
+    const currentDept = i.equipment?.department || ''
     const name = i.equipmentName || i.equipment?.name || ''
     const inspector = i.inspectorName || ''
     const area = i.responsibleArea || ''
     const type = i.equipmentCategory || i.equipment?.type || ''
-    const text = `${asset} ${name} ${inspector} ${area} ${type}`.toLowerCase()
+    const text = `${asset} ${currentAsset} ${i.department || ''} ${currentDept} ${name} ${inspector} ${area} ${type}`.toLowerCase()
     return text.includes(search.toLowerCase())
   })
 
@@ -315,7 +322,14 @@ export default function InspectionListPage() {
                 >
                   <div className="flex items-start justify-between">
                     <div>
-                      <span className="font-mono font-bold text-blue-700 text-sm">{assetId}</span>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="font-mono font-bold text-blue-700 text-sm">{assetId}</span>
+                        {item.equipment?.assetId && item.equipment.assetId !== assetId && (
+                          <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800">
+                            ปัจจุบัน: {item.equipment.assetId}
+                          </span>
+                        )}
+                      </div>
                       <h4 className="font-semibold text-gray-900 text-sm leading-tight mt-0.5">{name}</h4>
                     </div>
                     <span className={`px-2.5 py-0.5 rounded-full text-xs font-bold ${
@@ -372,7 +386,14 @@ export default function InspectionListPage() {
                     return (
                       <tr key={item._id || item.id} className="hover:bg-blue-50/30 transition-colors">
                         <td className="px-5 py-3.5">
-                          <span className="font-mono font-bold text-blue-700 text-xs tracking-wider">{assetId}</span>
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="font-mono font-bold text-blue-700 text-xs tracking-wider">{assetId}</span>
+                            {item.equipment?.assetId && item.equipment.assetId !== assetId && (
+                              <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800">
+                                ปัจจุบัน: {item.equipment.assetId}
+                              </span>
+                            )}
+                          </div>
                           <div className="font-semibold text-gray-900 text-sm">{name}</div>
                         </td>
                         <td className="px-4 py-3.5 text-xs text-gray-700 font-medium">{type}</td>

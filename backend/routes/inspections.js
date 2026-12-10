@@ -17,8 +17,19 @@ const DEFAULT_CHECKLIST = getDefaultChecklist();
 router.get('/', protect, async (req, res) => {
   try {
     const filter = {};
-    if (req.user.role === 'representative') filter.department = req.user.department;
-    else if (req.query.department) filter.department = req.query.department;
+    if (req.query.equipmentId) {
+      const targetEquip = await DB.Equipment.findById(req.query.equipmentId);
+      if (!targetEquip) {
+        return res.status(404).json({ success: false, message: 'ไม่พบข้อมูลเครื่องใช้ไฟฟ้า' });
+      }
+      if (req.user.role === 'representative' && targetEquip.department !== req.user.department) {
+        return res.status(403).json({ success: false, message: 'ไม่มีสิทธิ์เข้าถึงข้อมูลการตรวจของแผนกอื่น' });
+      }
+      filter.equipment = req.query.equipmentId;
+    } else {
+      if (req.user.role === 'representative') filter.department = req.user.department;
+      else if (req.query.department) filter.department = req.query.department;
+    }
     if (req.query.month) filter.inspectionMonth = req.query.month;
     if (req.query.result) filter.overallResult = req.query.result;
 
@@ -78,7 +89,11 @@ router.get('/:id', protect, async (req, res) => {
       .populate('equipment')
       .populate('inspector', 'name employeeId department responsibleArea');
     if (!inspection) return res.status(404).json({ success: false, message: 'ไม่พบข้อมูลการตรวจ' });
-    if (req.user.role === 'representative' && inspection.department !== req.user.department) {
+    if (
+      req.user.role === 'representative' &&
+      inspection.department !== req.user.department &&
+      inspection.equipment?.department !== req.user.department
+    ) {
       return res.status(403).json({ success: false, message: 'ไม่มีสิทธิ์เข้าถึงข้อมูลการตรวจของแผนกอื่น' });
     }
     res.json({ success: true, data: azureStorage.signInspectionPhotos(inspection) });

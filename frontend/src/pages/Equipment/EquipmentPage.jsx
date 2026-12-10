@@ -2,16 +2,16 @@ import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import api from '../../utils/api'
 import { useAuth } from '../../contexts/AuthContext'
-import { DEPARTMENTS, DEPT_NAMES, DEPT_SHORT_NAMES } from '../../utils/constants'
+import { DEPARTMENTS, DEPT_NAMES, DEPT_SHORT_NAMES, formatDate } from '../../utils/constants'
 import { ALL_32_EQUIPMENT_TYPES } from '../../utils/checklists'
 import toast from 'react-hot-toast'
-import { Plus, Search, Pencil, Trash2, ClipboardCheck, Zap, Building, Filter, CheckCircle2, AlertCircle, RefreshCw } from 'lucide-react'
+import { Plus, Search, Pencil, Trash2, ClipboardCheck, Zap, Building, Filter, CheckCircle2, AlertCircle, RefreshCw, History, ArrowRightLeft } from 'lucide-react'
 
 const EQUIPMENT_TYPES = ALL_32_EQUIPMENT_TYPES
 
 function EquipmentModal({ eq, defaultDepartment, onClose, onSaved }) {
   const { user } = useAuth()
-  const isEdit = !!eq?._id
+  const isEdit = !!(eq?._id || eq?.id)
   const initialDept = eq?.department
     || (DEPARTMENTS.includes(defaultDepartment) ? defaultDepartment : null)
     || (DEPARTMENTS.includes(user.department) ? user.department : 'PD')
@@ -34,10 +34,14 @@ function EquipmentModal({ eq, defaultDepartment, onClose, onSaved }) {
   const [checkingAssetId, setCheckingAssetId] = useState(false)
   const [assetCheck, setAssetCheck] = useState(null)
 
+  const isMovingDepartment = isEdit && form.department !== eq.department
+  const allowAssetIdCheck = !isEdit || isMovingDepartment
+
   const checkAssetIdAvailability = async (dept, candidateId = '', { autoFill = false } = {}) => {
     setCheckingAssetId(true)
     try {
       const params = { department: dept }
+      if (isEdit) params.excludeId = eq._id || eq.id
       const trimmed = String(candidateId || '').trim()
       if (trimmed) params.assetId = trimmed
       const res = await api.get('/equipment/check-asset-id', { params })
@@ -55,16 +59,20 @@ function EquipmentModal({ eq, defaultDepartment, onClose, onSaved }) {
     }
   }
 
-  // Auto-suggest & verify assetId whenever department changes in Add mode
+  // Auto-suggest & verify assetId on department change (for new equipment or department transfer)
   useEffect(() => {
-    if (isEdit) return
+    if (isEdit && form.department === eq.department) {
+      setForm(p => ({ ...p, assetId: eq.assetId || '' }))
+      setAssetCheck(null)
+      return
+    }
     let cancelled = false
     const loadNextId = async () => {
       setCheckingAssetId(true)
       try {
-        const res = await api.get('/equipment/check-asset-id', {
-          params: { department: form.department }
-        })
+        const params = { department: form.department }
+        if (isEdit) params.excludeId = eq._id || eq.id
+        const res = await api.get('/equipment/check-asset-id', { params })
         if (cancelled) return
         const data = res.data.data
         setAssetCheck(data)
@@ -79,7 +87,7 @@ function EquipmentModal({ eq, defaultDepartment, onClose, onSaved }) {
     }
     loadNextId()
     return () => { cancelled = true }
-  }, [form.department, isEdit])
+  }, [form.department, isEdit, eq])
 
   const handleUseSuggestedId = () => {
     if (!assetCheck?.suggestedAssetId) return
@@ -92,11 +100,8 @@ function EquipmentModal({ eq, defaultDepartment, onClose, onSaved }) {
     e.preventDefault()
     setSaving(true)
     try {
-      if (isEdit) {
-        await api.put(`/equipment/${eq._id || eq.id}`, form)
-        toast.success('แก้ไขข้อมูลอุปกรณ์สำเร็จ')
-      } else {
-        const normalizedInput = String(form.assetId || '').trim().toUpperCase()
+      const normalizedInput = String(form.assetId || '').trim().toUpperCase()
+      if (allowAssetIdCheck) {
         const needsCheck =
           !assetCheck ||
           assetCheck.department !== form.department ||
@@ -116,11 +121,23 @@ function EquipmentModal({ eq, defaultDepartment, onClose, onSaved }) {
           return
         }
 
-        await api.post('/equipment', {
-          ...form,
-          assetId: checkResult?.assetId || normalizedInput
-        })
-        toast.success('ลงทะเบียนเครื่องใช้ไฟฟ้าใหม่สำเร็จ')
+        if (isEdit) {
+          const res = await api.put(`/equipment/${eq._id || eq.id}`, {
+            ...form,
+            assetId: checkResult.assetId
+          })
+          const newId = res.data?.data?.assetId || checkResult.assetId
+          toast.success(`ย้ายแผนกสำเร็จ (${eq.assetId} → ${newId}) ข้อมูลตรวจเช็คเก่ายังคงอยู่`)
+        } else {
+          await api.post('/equipment', {
+            ...form,
+            assetId: checkResult.assetId || normalizedInput
+          })
+          toast.success('ลงทะเบียนเครื่องใช้ไฟฟ้าใหม่สำเร็จ')
+        }
+      } else {
+        await api.put(`/equipment/${eq._id || eq.id}`, form)
+        toast.success('แก้ไขข้อมูลอุปกรณ์สำเร็จ')
       }
       onSaved()
     } catch (err) {
@@ -139,7 +156,7 @@ function EquipmentModal({ eq, defaultDepartment, onClose, onSaved }) {
         <div className="p-6 border-b border-gray-100 flex items-center justify-between">
           <div>
             <h2 className="text-lg font-bold text-gray-900">
-              {isEdit ? '✏️ แก้ไขข้อมูลเครื่องใช้ไฟฟ้า' : '⚡ ลงทะเบียนเครื่องใช้ไฟฟ้าใหม่'}
+              {isEdit ? '✏️ แก้ไขข้อมูล / ย้ายแผนกเครื่องใช้ไฟฟ้า' : '⚡ ลงทะเบียนเครื่องใช้ไฟฟ้าใหม่'}
             </h2>
             <p className="text-xs text-gray-500">ระบบทะเบียนเครื่อง SCML / JDE Peet's</p>
           </div>
@@ -156,7 +173,7 @@ function EquipmentModal({ eq, defaultDepartment, onClose, onSaved }) {
                 className="input text-sm"
                 value={form.department}
                 onChange={e => setForm(p => ({ ...p, department: e.target.value }))}
-                disabled={isEdit || user.role === 'representative'}
+                disabled={user.role === 'representative'}
               >
                 {DEPARTMENTS.map(d => (
                   <option key={d} value={d}>{d} — {DEPT_SHORT_NAMES[d]}</option>
@@ -180,6 +197,20 @@ function EquipmentModal({ eq, defaultDepartment, onClose, onSaved }) {
               </select>
             </div>
 
+            {isMovingDepartment && (
+              <div className="sm:col-span-2 p-3 rounded-xl bg-blue-50 border border-blue-200 text-xs text-blue-900 flex items-start gap-2">
+                <ArrowRightLeft className="w-4 h-4 text-blue-600 flex-shrink-0 mt-0.5" />
+                <div>
+                  <div className="font-bold">
+                    ย้ายแผนก: {eq.department} ({eq.assetId}) → {form.department} ({form.assetId || '...'})
+                  </div>
+                  <div className="text-[11px] text-blue-700 mt-0.5">
+                    ระบบจะสร้างรหัสใหม่ให้แผนก {form.department} โดยแทนที่รหัสที่ขาดหายก่อน และข้อมูลประวัติการตรวจเช็คเดิมจะยังคงอยู่ครบถ้วน
+                  </div>
+                </div>
+              </div>
+            )}
+
             {/* รหัสอุปกรณ์ (Asset ID) พร้อมฟังก์ชันตรวจเช็คและดึงรหัสที่ขาดหายมาสร้างก่อน */}
             <div className="sm:col-span-2">
               <label className="block text-xs font-semibold text-gray-700 mb-1">
@@ -195,13 +226,13 @@ function EquipmentModal({ eq, defaultDepartment, onClose, onSaved }) {
                   onChange={e => {
                     const val = e.target.value.toUpperCase()
                     setForm(p => ({ ...p, assetId: val }))
-                    if (!isEdit) setAssetCheck(null)
+                    if (allowAssetIdCheck) setAssetCheck(null)
                   }}
                   placeholder={`เช่น ${form.department}-001`}
-                  disabled={isEdit}
+                  disabled={!allowAssetIdCheck}
                   required
                 />
-                {!isEdit && (
+                {allowAssetIdCheck && (
                   <button
                     type="button"
                     onClick={() => checkAssetIdAvailability(form.department, form.assetId, { autoFill: !String(form.assetId || '').trim() })}
@@ -214,7 +245,7 @@ function EquipmentModal({ eq, defaultDepartment, onClose, onSaved }) {
                 )}
               </div>
 
-              {!isEdit && assetCheck && (
+              {allowAssetIdCheck && assetCheck && (
                 <div className={`mt-2 p-2.5 rounded-xl text-xs border flex flex-col gap-1.5 ${
                   assetCheck.canCreate
                     ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
@@ -338,6 +369,86 @@ function EquipmentModal({ eq, defaultDepartment, onClose, onSaved }) {
   )
 }
 
+function EquipmentHistoryModal({ eq, onClose }) {
+  const [history, setHistory] = useState([])
+  const [loading, setLoading] = useState(true)
+
+  useEffect(() => {
+    let cancelled = false
+    api.get('/inspections', { params: { equipmentId: eq._id || eq.id } })
+      .then(res => {
+        if (!cancelled) setHistory(res.data.data || [])
+      })
+      .catch(() => {
+        if (!cancelled) toast.error('ไม่สามารถโหลดประวัติการตรวจเช็คได้')
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false)
+      })
+    return () => { cancelled = true }
+  }, [eq])
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+      <div className="bg-white rounded-3xl shadow-2xl w-full max-w-xl max-h-[88vh] flex flex-col">
+        <div className="p-5 border-b border-gray-100 flex items-center justify-between">
+          <div>
+            <h3 className="font-bold text-gray-900 text-base flex items-center gap-2">
+              <History className="w-5 h-5 text-blue-600" />
+              ประวัติการตรวจเช็คอุปกรณ์ ({eq.assetId})
+            </h3>
+            <p className="text-xs text-gray-500 mt-0.5">{eq.name} · แผนก {eq.department}</p>
+          </div>
+          <button onClick={onClose} className="text-gray-400 hover:text-gray-600 text-2xl font-bold">&times;</button>
+        </div>
+
+        <div className="p-5 overflow-y-auto space-y-3 flex-1">
+          {loading ? (
+            <div className="py-12 text-center text-xs text-gray-400">กำลังโหลดประวัติการตรวจเช็ค...</div>
+          ) : history.length === 0 ? (
+            <div className="py-12 text-center text-xs text-gray-400">ยังไม่มีประวัติการตรวจเช็คสำหรับอุปกรณ์นี้</div>
+          ) : (
+            history.map(item => {
+              const wasMoved = item.equipmentAssetId && item.equipmentAssetId !== eq.assetId
+              return (
+                <div key={item._id || item.id} className="p-4 rounded-2xl border border-gray-200 bg-gray-50/70 space-y-2 text-xs">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="font-bold text-gray-900">รอบเดือน {item.inspectionMonth}</span>
+                      {wasMoved && (
+                        <span className="px-2 py-0.5 rounded-md bg-amber-100 text-amber-800 font-semibold text-[11px]">
+                          รหัสขณะตรวจ: {item.equipmentAssetId} ({item.department})
+                        </span>
+                      )}
+                    </div>
+                    <span className={`px-2.5 py-0.5 rounded-full font-bold ${
+                      item.overallResult === 'pass'
+                        ? 'bg-green-100 text-green-700'
+                        : 'bg-red-100 text-red-700'
+                    }`}>
+                      {item.overallResult === 'pass' ? '✓ ผ่าน' : '✗ ไม่ผ่าน'}
+                    </span>
+                  </div>
+                  <div className="text-gray-600 flex flex-wrap gap-x-3 gap-y-1">
+                    <span>ผู้ตรวจ: <strong className="text-gray-800">{item.inspectorName || '-'}</strong></span>
+                    <span>พื้นที่: <strong className="text-gray-800">{item.responsibleArea || '-'}</strong></span>
+                    <span>วันที่: <strong className="text-gray-800">{formatDate(item.submittedAt)}</strong></span>
+                  </div>
+                  {item.hasDefect && (
+                    <div className="text-red-700 bg-red-50 border border-red-200 rounded-xl p-2">
+                      ข้อบกพร่อง: {item.defectDescription || '-'} ({item.repairStatus === 'repaired' ? 'ซ่อมแซมแล้ว' : 'รอการซ่อม'})
+                    </div>
+                  )}
+                </div>
+              )
+            })
+          )}
+        </div>
+      </div>
+    </div>
+  )
+}
+
 export default function EquipmentPage() {
   const { user } = useAuth()
   const navigate = useNavigate()
@@ -347,6 +458,7 @@ export default function EquipmentPage() {
   const [deptFilter, setDeptFilter] = useState('')
   const [typeFilter, setTypeFilter] = useState('')
   const [modal, setModal] = useState(null) // null | 'add' | eq object
+  const [historyEq, setHistoryEq] = useState(null)
 
   const canEdit = user.role === 'admin' || user.role === 'she'
 
@@ -534,19 +646,28 @@ export default function EquipmentPage() {
 
               {/* Action buttons */}
               <div className="flex items-center justify-between pt-2 border-t border-gray-100 text-xs">
-                <button
-                  onClick={() => navigate(`/inspection/new/${eq._id || eq.id}`)}
-                  className="btn-primary text-xs py-1.5 px-3 rounded-xl flex items-center gap-1 font-bold"
-                >
-                  <ClipboardCheck className="w-3.5 h-3.5" /> ตรวจเช็คเครื่องนี้
-                </button>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    onClick={() => navigate(`/inspection/new/${eq._id || eq.id}`)}
+                    className="btn-primary text-xs py-1.5 px-3 rounded-xl flex items-center gap-1 font-bold"
+                  >
+                    <ClipboardCheck className="w-3.5 h-3.5" /> ตรวจเช็คเครื่องนี้
+                  </button>
+                  <button
+                    onClick={() => setHistoryEq(eq)}
+                    className="p-1.5 text-gray-500 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-colors flex items-center gap-1"
+                    title="ดูประวัติการตรวจเช็ค"
+                  >
+                    <History className="w-4 h-4" />
+                  </button>
+                </div>
 
                 {canEdit && (
                   <div className="flex items-center gap-1">
                     <button
                       onClick={() => setModal(eq)}
                       className="p-1.5 text-gray-500 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
-                      title="แก้ไข"
+                      title="แก้ไข / ย้ายแผนก"
                     >
                       <Pencil className="w-4 h-4" />
                     </button>
@@ -572,6 +693,14 @@ export default function EquipmentPage() {
           defaultDepartment={deptFilter}
           onClose={() => setModal(null)}
           onSaved={() => { setModal(null); load(); }}
+        />
+      )}
+
+      {/* Inspection History Modal */}
+      {historyEq && (
+        <EquipmentHistoryModal
+          eq={historyEq}
+          onClose={() => setHistoryEq(null)}
         />
       )}
     </div>

@@ -54,7 +54,8 @@ router.get('/check-asset-id', protect, async (req, res) => {
     const deptEquips = await DB.Equipment.find({ department });
     const result = checkEquipmentAssetId(deptEquips, {
       department,
-      assetId: req.query.assetId
+      assetId: req.query.assetId,
+      excludeId: req.query.excludeId || null
     });
     res.json({ success: true, data: result });
   } catch (err) {
@@ -115,7 +116,7 @@ router.post('/', protect, authorize('admin', 'she'), async (req, res) => {
   }
 });
 
-// PUT /api/equipment/:id — Admin/SHE only
+// PUT /api/equipment/:id — Admin/SHE only (supports moving departments & re-indexing assetId while preserving inspection history)
 router.put('/:id', protect, authorize('admin', 'she'), async (req, res) => {
   try {
     const current = await DB.Equipment.findById(req.params.id);
@@ -124,15 +125,53 @@ router.put('/:id', protect, authorize('admin', 'she'), async (req, res) => {
     }
 
     const updateData = { ...req.body };
+    delete updateData._id;
+    delete updateData.id;
+
+    const currentDepartment = normalizeDepartment(current.department);
     const nextDepartment = updateData.department
       ? normalizeDepartment(updateData.department)
-      : normalizeDepartment(current.department);
+      : currentDepartment;
     updateData.department = nextDepartment;
 
-    if (updateData.assetId !== undefined) {
-      const normalized = normalizeAssetId(updateData.assetId);
-      if (normalized && normalized !== normalizeAssetId(current.assetId)) {
-        const formatCheck = validateAssetIdFormat(normalized, nextDepartment);
+    const isMovingDepartment = nextDepartment !== currentDepartment;
+    const requestedAssetId = normalizeAssetId(updateData.assetId);
+    const currentAssetIdNorm = normalizeAssetId(current.assetId);
+
+    if (isMovingDepartment) {
+      const targetDeptEquips = await DB.Equipment.find({ department: nextDepartment });
+      // If caller didn't send a new target-dept assetId (or sent the old one), auto-assign next/gap-filled ID
+      const candidateAssetId =
+        !requestedAssetId || requestedAssetId === currentAssetIdNorm ? '' : requestedAssetId;
+
+      const check = checkEquipmentAssetId(targetDeptEquips, {
+        department: nextDepartment,
+        assetId: candidateAssetId,
+        excludeId: req.params.id
+      });
+
+      if (!check.canCreate) {
+        return res.status(400).json({
+          success: false,
+          message: check.message,
+          suggestedAssetId: check.suggestedAssetId,
+          check
+        });
+      }
+
+      const activeConflict = await releaseInactiveAssetIdCollision(check.assetId);
+      if (activeConflict && String(activeConflict._id || activeConflict.id) !== String(req.params.id)) {
+        return res.status(400).json({
+          success: false,
+          message: `รหัสอุปกรณ์ ${check.assetId} มีในระบบแล้ว (รหัสว่างที่แนะนำ: ${check.suggestedAssetId})`,
+          suggestedAssetId: check.suggestedAssetId
+        });
+      }
+
+      updateData.assetId = check.assetId;
+    } else if (updateData.assetId !== undefined) {
+      if (requestedAssetId && requestedAssetId !== currentAssetIdNorm) {
+        const formatCheck = validateAssetIdFormat(requestedAssetId, nextDepartment);
         if (!formatCheck.valid) {
           return res.status(400).json({ success: false, message: formatCheck.message });
         }
@@ -150,8 +189,17 @@ router.put('/:id', protect, authorize('admin', 'she'), async (req, res) => {
       new: true, runValidators: true
     });
     if (!eq) return res.status(404).json({ success: false, message: 'ไม่พบข้อมูลเครื่องใช้ไฟฟ้า' });
-    res.json({ success: true, data: eq });
+
+    res.json({
+      success: true,
+      movedDepartment: isMovingDepartment,
+      previousAssetId: current.assetId,
+      previousDepartment: current.department,
+      data: eq
+    });
   } catch (err) {
+    if (err.code === 11000)
+      return res.status(400).json({ success: false, message: 'รหัสอุปกรณ์นี้มีในระบบแล้ว' });
     res.status(400).json({ success: false, message: err.message });
   }
 });

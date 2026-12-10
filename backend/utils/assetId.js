@@ -86,13 +86,14 @@ function validateAssetIdFormat(assetId, department) {
   };
 }
 
-function computeNextAvailableAssetId(equipments = [], department) {
+function computeNextAvailableAssetId(equipments = [], department, excludeId = null) {
   const dept = normalizeDepartment(department);
   const usedNumbers = new Set();
   let maxNumber = 0;
 
   for (const eq of equipments) {
     if (!eq || eq.isActive === false) continue;
+    if (excludeId && String(eq._id || eq.id) === String(excludeId)) continue;
     if (normalizeDepartment(eq.department) !== dept) continue;
     const num = parseDepartmentAssetNumber(eq.assetId, dept);
     if (num !== null) {
@@ -125,7 +126,7 @@ function computeNextAvailableAssetId(equipments = [], department) {
  * Evaluate whether a candidate assetId can be used for a department,
  * returning format check, availability, gap-fill suggestion, and user-facing message.
  */
-function checkEquipmentAssetId(equipments = [], { department, assetId } = {}) {
+function checkEquipmentAssetId(equipments = [], { department, assetId, excludeId = null } = {}) {
   const dept = normalizeDepartment(department);
   if (!VALID_DEPARTMENTS.includes(dept)) {
     return {
@@ -143,7 +144,7 @@ function checkEquipmentAssetId(equipments = [], { department, assetId } = {}) {
     };
   }
 
-  const { nextAssetId, nextNumber, hasGap, missingAssetIds } = computeNextAvailableAssetId(equipments, dept);
+  const { nextAssetId, nextNumber, hasGap, missingAssetIds } = computeNextAvailableAssetId(equipments, dept, excludeId);
   const rawInput = normalizeAssetId(assetId);
 
   if (!rawInput) {
@@ -183,7 +184,11 @@ function checkEquipmentAssetId(equipments = [], { department, assetId } = {}) {
 
   const normId = formatCheck.normalizedAssetId;
   const activeDuplicate = equipments.some(
-    eq => eq && eq.isActive !== false && normalizeAssetId(eq.assetId) === normId
+    eq =>
+      eq &&
+      eq.isActive !== false &&
+      (!excludeId || String(eq._id || eq.id) !== String(excludeId)) &&
+      normalizeAssetId(eq.assetId) === normId
   );
 
   if (activeDuplicate) {
