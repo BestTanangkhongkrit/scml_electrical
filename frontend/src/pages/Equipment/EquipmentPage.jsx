@@ -372,7 +372,7 @@ function EquipmentModal({ eq, defaultDepartment, onClose, onSaved }) {
             </div>
 
             <div className="sm:col-span-2">
-              <label className="block text-xs font-semibold text-gray-700 mb-1">Serial Number</label>
+              <label className="block text-xs font-semibold text-gray-700 mb-1">หมายเลขเครื่องจักรหรืออุปกรณ์</label>
               <input
                 className="input text-sm font-mono"
                 value={form.serialNumber || ''}
