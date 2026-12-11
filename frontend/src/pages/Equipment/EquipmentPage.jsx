@@ -27,7 +27,8 @@ function EquipmentModal({ eq, defaultDepartment, onClose, onSaved }) {
       brand: '',
       model: '',
       serialNumber: '',
-      purchaseYear: new Date().getFullYear()
+      purchaseYear: new Date().getFullYear(),
+      notes: ''
     }
   )
   const [saving, setSaving] = useState(false)
@@ -353,6 +354,19 @@ function EquipmentModal({ eq, defaultDepartment, onClose, onSaved }) {
                 placeholder="SN-XXXXX"
               />
             </div>
+
+            <div className="sm:col-span-2">
+              <label className="block text-xs font-semibold text-gray-700 mb-1">
+                รายละเอียดเพิ่มเติมของเครื่องใช้ไฟฟ้า
+                <span className="text-[11px] font-normal text-gray-400 ml-1">(ไม่บังคับ)</span>
+              </label>
+              <textarea
+                className="input text-sm min-h-[76px] resize-y"
+                value={form.notes || ''}
+                onChange={e => setForm(p => ({ ...p, notes: e.target.value }))}
+                placeholder="เช่น กำลังไฟ 220V, จุดสังเกตหน้างาน, รายละเอียดการใช้งาน หรือหมายเหตุอื่นๆ..."
+              />
+            </div>
           </div>
 
           <div className="flex gap-2 pt-3">
@@ -398,6 +412,9 @@ function EquipmentHistoryModal({ eq, onClose }) {
               ประวัติการตรวจเช็คอุปกรณ์ ({eq.assetId})
             </h3>
             <p className="text-xs text-gray-500 mt-0.5">{eq.name} · แผนก {eq.department}</p>
+            {eq.notes && (
+              <p className="text-[11px] text-gray-500 mt-0.5">รายละเอียดเพิ่มเติม: {eq.notes}</p>
+            )}
           </div>
           <button onClick={onClose} className="text-gray-400 hover:text-gray-600 text-2xl font-bold">&times;</button>
         </div>
@@ -495,7 +512,8 @@ export default function EquipmentPage() {
       eq.location?.toLowerCase().includes(q) ||
       eq.type?.toLowerCase().includes(q) ||
       eq.serialNumber?.toLowerCase().includes(q) ||
-      eq.responsiblePerson?.toLowerCase().includes(q)
+      eq.responsiblePerson?.toLowerCase().includes(q) ||
+      eq.notes?.toLowerCase().includes(q)
     const matchesType = !typeFilter || eq.type === typeFilter
     return matchesSearch && matchesType
   })
@@ -640,6 +658,9 @@ export default function EquipmentPage() {
                   <div className="col-span-2 truncate"><span className="text-gray-400">พื้นที่:</span> <span className="font-medium text-gray-800">{eq.location || '-'}</span></div>
                   {eq.responsiblePerson && (
                     <div className="col-span-2 truncate"><span className="text-gray-400">ผู้ควบคุมดูแล:</span> <span className="font-medium text-gray-800">{eq.responsiblePerson}</span></div>
+                  )}
+                  {eq.notes && (
+                    <div className="col-span-2 break-words"><span className="text-gray-400">รายละเอียดเพิ่มเติม:</span> <span className="font-medium text-gray-800">{eq.notes}</span></div>
                   )}
                 </div>
               </div>

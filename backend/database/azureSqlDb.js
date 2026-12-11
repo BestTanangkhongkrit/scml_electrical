@@ -149,6 +149,7 @@ function serializeValue(spec, value) {
     return value ? 1 : 0;
   }
   if (spec.type === 'int') {
+    if (value === '') return null;
     const n = Number(value);
     return Number.isNaN(n) ? null : Math.trunc(n);
   }
