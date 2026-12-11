@@ -214,8 +214,16 @@ export default function InspectionListPage() {
     }
     const q = equipSearch.trim().toLowerCase()
     if (!q) return true
-    return [eq.assetId, eq.name, eq.type, eq.location, eq.serialNumber, eq.responsiblePerson]
-      .some(v => v?.toLowerCase().includes(q))
+    return [
+      eq.assetId,
+      eq.name,
+      eq.type,
+      eq.location,
+      eq.responsibleArea,
+      eq.serialNumber,
+      eq.responsiblePerson,
+      eq.responsiblePosition
+    ].some(v => v?.toLowerCase().includes(q))
   })
 
   return (
@@ -498,11 +506,14 @@ export default function InspectionListPage() {
                         </>
                       )}
                       <span>·</span>
-                      <span>พื้นที่: {eq.location || '-'}</span>
+                      <span>พื้นที่: {eq.responsibleArea || eq.location || '-'}</span>
                       {eq.responsiblePerson && (
                         <>
                           <span>·</span>
-                          <span>ผู้ดูแล: {eq.responsiblePerson}</span>
+                          <span>
+                            ผู้ดูแล: {eq.responsiblePerson}
+                            {eq.responsiblePosition ? ` (${eq.responsiblePosition})` : ''}
+                          </span>
                         </>
                       )}
                     </div>

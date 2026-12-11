@@ -33,7 +33,9 @@ BEGIN
         type NVARCHAR(150) NOT NULL,
         department NVARCHAR(20) NOT NULL,
         location NVARCHAR(255) NULL CONSTRAINT DF_equipments_location DEFAULT N'',
+        responsible_area NVARCHAR(255) NULL CONSTRAINT DF_equipments_resp_area DEFAULT N'',
         responsible_person NVARCHAR(150) NULL CONSTRAINT DF_equipments_resp DEFAULT N'',
+        responsible_position NVARCHAR(150) NULL CONSTRAINT DF_equipments_resp_pos DEFAULT N'',
         brand NVARCHAR(100) NULL CONSTRAINT DF_equipments_brand DEFAULT N'',
         model NVARCHAR(100) NULL CONSTRAINT DF_equipments_model DEFAULT N'',
         serial_number NVARCHAR(100) NULL CONSTRAINT DF_equipments_sn DEFAULT N'',
@@ -46,6 +48,13 @@ BEGIN
         updated_at DATETIME2 NOT NULL CONSTRAINT DF_equipments_updated DEFAULT SYSUTCDATETIME()
     );
 END;
+
+-- Safe column migrations for existing Azure SQL tables
+IF COL_LENGTH(N'dbo.equipments', N'responsible_area') IS NULL
+    ALTER TABLE dbo.equipments ADD responsible_area NVARCHAR(255) NULL CONSTRAINT DF_equipments_resp_area DEFAULT N'';
+
+IF COL_LENGTH(N'dbo.equipments', N'responsible_position') IS NULL
+    ALTER TABLE dbo.equipments ADD responsible_position NVARCHAR(150) NULL CONSTRAINT DF_equipments_resp_pos DEFAULT N'';
 
 -- 3. ตารางประวัติการตรวจเช็คความปลอดภัยประจำเดือน (Monthly Safety Inspections)
 IF OBJECT_ID(N'dbo.inspections', N'U') IS NULL

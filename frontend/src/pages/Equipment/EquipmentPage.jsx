@@ -23,7 +23,9 @@ function EquipmentModal({ eq, defaultDepartment, onClose, onSaved }) {
       type: EQUIPMENT_TYPES[0],
       department: initialDept,
       location: '',
+      responsibleArea: '',
       responsiblePerson: '',
+      responsiblePosition: '',
       brand: '',
       model: '',
       serialNumber: '',
@@ -303,7 +305,7 @@ function EquipmentModal({ eq, defaultDepartment, onClose, onSaved }) {
 
             <div>
               <label className="block text-xs font-semibold text-gray-700 mb-1">
-                ตำแหน่งติดตั้ง / พื้นที่รับผิดชอบ
+                ตำแหน่งติดตั้ง
               </label>
               <input
                 className="input text-sm"
@@ -315,13 +317,37 @@ function EquipmentModal({ eq, defaultDepartment, onClose, onSaved }) {
 
             <div>
               <label className="block text-xs font-semibold text-gray-700 mb-1">
-                ผู้ควบคุมดูแล / ตำแหน่ง
+                พื้นที่รับผิดชอบ
+              </label>
+              <input
+                className="input text-sm"
+                value={form.responsibleArea || ''}
+                onChange={e => setForm(p => ({ ...p, responsibleArea: e.target.value }))}
+                placeholder="เช่น อาคารสำนักงาน, สายการผลิต 1"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-gray-700 mb-1">
+                ผู้ควบคุมดูแล
               </label>
               <input
                 className="input text-sm"
                 value={form.responsiblePerson || ''}
                 onChange={e => setForm(p => ({ ...p, responsiblePerson: e.target.value }))}
-                placeholder="เช่น จีรนันท์, จุไรรัตน์ (แม่บ้าน)"
+                placeholder="เช่น จีรนันท์, จุไรรัตน์ มิ่งขวัญ"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-gray-700 mb-1">
+                ตำแหน่ง
+              </label>
+              <input
+                className="input text-sm"
+                value={form.responsiblePosition || ''}
+                onChange={e => setForm(p => ({ ...p, responsiblePosition: e.target.value }))}
+                placeholder="เช่น แม่บ้าน, เจ้าหน้าที่ฝ่ายบุคคล"
               />
             </div>
 
@@ -358,7 +384,6 @@ function EquipmentModal({ eq, defaultDepartment, onClose, onSaved }) {
             <div className="sm:col-span-2">
               <label className="block text-xs font-semibold text-gray-700 mb-1">
                 รายละเอียดเพิ่มเติมของเครื่องใช้ไฟฟ้า
-                <span className="text-[11px] font-normal text-gray-400 ml-1">(ไม่บังคับ)</span>
               </label>
               <textarea
                 className="input text-sm min-h-[76px] resize-y"
@@ -510,9 +535,11 @@ export default function EquipmentPage() {
       eq.assetId?.toLowerCase().includes(q) ||
       eq.name?.toLowerCase().includes(q) ||
       eq.location?.toLowerCase().includes(q) ||
+      eq.responsibleArea?.toLowerCase().includes(q) ||
       eq.type?.toLowerCase().includes(q) ||
       eq.serialNumber?.toLowerCase().includes(q) ||
       eq.responsiblePerson?.toLowerCase().includes(q) ||
+      eq.responsiblePosition?.toLowerCase().includes(q) ||
       eq.notes?.toLowerCase().includes(q)
     const matchesType = !typeFilter || eq.type === typeFilter
     return matchesSearch && matchesType
@@ -655,9 +682,19 @@ export default function EquipmentPage() {
                 <div className="grid grid-cols-2 gap-1.5 text-xs text-gray-600 bg-gray-50 p-2.5 rounded-xl">
                   <div><span className="text-gray-400">ประเภท:</span> <span className="font-medium text-gray-800">{eq.type}</span></div>
                   <div><span className="text-gray-400">หมายเลขเครื่อง:</span> <span className="font-medium font-mono text-gray-800">{eq.serialNumber || '-'}</span></div>
-                  <div className="col-span-2 truncate"><span className="text-gray-400">พื้นที่:</span> <span className="font-medium text-gray-800">{eq.location || '-'}</span></div>
+                  <div className="col-span-2 truncate"><span className="text-gray-400">ตำแหน่งติดตั้ง:</span> <span className="font-medium text-gray-800">{eq.location || '-'}</span></div>
+                  {eq.responsibleArea && (
+                    <div className="col-span-2 truncate"><span className="text-gray-400">พื้นที่รับผิดชอบ:</span> <span className="font-medium text-gray-800">{eq.responsibleArea}</span></div>
+                  )}
                   {eq.responsiblePerson && (
-                    <div className="col-span-2 truncate"><span className="text-gray-400">ผู้ควบคุมดูแล:</span> <span className="font-medium text-gray-800">{eq.responsiblePerson}</span></div>
+                    <div className={eq.responsiblePosition ? 'truncate' : 'col-span-2 truncate'}>
+                      <span className="text-gray-400">ผู้ควบคุมดูแล:</span> <span className="font-medium text-gray-800">{eq.responsiblePerson}</span>
+                    </div>
+                  )}
+                  {eq.responsiblePosition && (
+                    <div className={eq.responsiblePerson ? 'truncate' : 'col-span-2 truncate'}>
+                      <span className="text-gray-400">ตำแหน่ง:</span> <span className="font-medium text-gray-800">{eq.responsiblePosition}</span>
+                    </div>
                   )}
                   {eq.notes && (
                     <div className="col-span-2 break-words"><span className="text-gray-400">รายละเอียดเพิ่มเติม:</span> <span className="font-medium text-gray-800">{eq.notes}</span></div>

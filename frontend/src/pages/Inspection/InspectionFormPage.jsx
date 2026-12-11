@@ -32,7 +32,7 @@ export default function InspectionFormPage() {
       .then(res => {
         const eq = res.data.data
         setEquipment(eq)
-        setResponsibleAreaInput(eq.location || user?.responsibleArea || '')
+        setResponsibleAreaInput(eq.responsibleArea || eq.location || user?.responsibleArea || '')
 
         // โหลดเช็คลิสต์เฉพาะของประเภทอุปกรณ์นั้นๆ จากมาตรฐาน 32 ประเภท JDE Peet's
         const items = getChecklistForType(eq.type, eq.name)
@@ -232,10 +232,18 @@ export default function InspectionFormPage() {
                   {equipment.assetId}
                 </span>
                 <span className="text-white text-xs ml-2 font-medium">({equipment.name})</span>
-                {(equipment.serialNumber || equipment.responsiblePerson) && (
+                {(equipment.serialNumber || equipment.responsiblePerson || equipment.responsiblePosition) && (
                   <div className="text-[11px] text-blue-200/90 mt-1 flex flex-wrap gap-x-3 gap-y-0.5">
                     {equipment.serialNumber && <span>หมายเลขเครื่อง: <strong className="text-white font-mono">{equipment.serialNumber}</strong></span>}
-                    {equipment.responsiblePerson && <span>ผู้ควบคุมดูแล: <strong className="text-white">{equipment.responsiblePerson}</strong></span>}
+                    {equipment.responsiblePerson && (
+                      <span>
+                        ผู้ควบคุมดูแล: <strong className="text-white">{equipment.responsiblePerson}</strong>
+                        {equipment.responsiblePosition ? ` (${equipment.responsiblePosition})` : ''}
+                      </span>
+                    )}
+                    {!equipment.responsiblePerson && equipment.responsiblePosition && (
+                      <span>ตำแหน่ง: <strong className="text-white">{equipment.responsiblePosition}</strong></span>
+                    )}
                   </div>
                 )}
               </div>
