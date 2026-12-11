@@ -9,7 +9,27 @@ const {
   checkEquipmentAssetId,
   buildArchivedAssetId
 } = require('../utils/assetId');
-const { normalizePdFields } = require('../utils/inspectionSummary');
+const { normalizePdFields, isStickerRecordActive } = require('../utils/inspectionSummary');
+
+async function cleanupDepartmentOrphanedStickers(department) {
+  if (!department) return;
+  const deptStickers = await DB.StickerRecord.find({ department });
+  if (deptStickers.length === 0) return;
+
+  const remainingEquips = await DB.Equipment.find({ department, isActive: true });
+  const months = [...new Set(deptStickers.map(s => s.month).filter(Boolean))];
+  const inspsByMonth = new Map();
+  await Promise.all(months.map(async (m) => {
+    inspsByMonth.set(m, await DB.Inspection.find({ department, inspectionMonth: m }));
+  }));
+
+  for (const sr of deptStickers) {
+    const mInsps = inspsByMonth.get(sr.month) || [];
+    if (!isStickerRecordActive(sr, remainingEquips, mInsps)) {
+      await DB.StickerRecord.deleteMany({ _id: sr._id || sr.id });
+    }
+  }
+}
 
 async function releaseInactiveAssetIdCollision(targetAssetId) {
   const existing = await DB.Equipment.findOne({ assetId: targetAssetId });
@@ -214,6 +234,27 @@ router.put('/:id', protect, authorize('admin', 'she'), async (req, res) => {
     });
     if (!eq) return res.status(404).json({ success: false, message: 'ไม่พบข้อมูลเครื่องใช้ไฟฟ้า' });
 
+    const identityChanged =
+      isMovingDepartment ||
+      eq.assetId !== current.assetId ||
+      eq.name !== current.name ||
+      eq.type !== current.type;
+
+    if (identityChanged) {
+      await DB.Inspection.updateMany(
+        { equipment: String(eq._id || eq.id) },
+        {
+          department: eq.department,
+          equipmentAssetId: eq.assetId,
+          equipmentName: eq.name,
+          equipmentCategory: eq.type
+        }
+      );
+      if (isMovingDepartment) {
+        await cleanupDepartmentOrphanedStickers(currentDepartment);
+      }
+    }
+
     res.json({
       success: true,
       movedDepartment: isMovingDepartment,
@@ -271,13 +312,15 @@ router.delete('/:id', protect, authorize('admin'), async (req, res) => {
     const id = eq._id || eq.id;
     const inspCount = await DB.Inspection.countDocuments({ equipment: id });
     if (inspCount === 0) {
-      await DB.Equipment.deleteMany({ id });
+      await DB.Equipment.deleteMany({ _id: id });
     } else {
       await DB.Equipment.findByIdAndUpdate(id, {
         isActive: false,
         assetId: buildArchivedAssetId(eq.assetId, id)
       });
     }
+
+    await cleanupDepartmentOrphanedStickers(eq.department);
 
     res.json({ success: true, message: 'ลบข้อมูลเครื่องใช้ไฟฟ้าสำเร็จ' });
   } catch (err) {

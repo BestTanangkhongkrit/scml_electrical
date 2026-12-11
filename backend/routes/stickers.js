@@ -2,7 +2,11 @@ const express = require('express');
 const router = express.Router();
 const DB = require('../database');
 const { protect, authorize } = require('../middleware/auth');
-const { summarizeEquipmentsForMonth, getBangkokDateString } = require('../utils/inspectionSummary');
+const {
+  summarizeEquipmentsForMonth,
+  getBangkokDateString,
+  isStickerRecordActive
+} = require('../utils/inspectionSummary');
 
 // GET /api/stickers — list all sticker records across all 7 departments
 router.get('/', protect, async (req, res) => {
@@ -12,12 +16,27 @@ router.get('/', protect, async (req, res) => {
     if (req.query.month) filter.month = req.query.month;
     if (req.query.status) filter.status = req.query.status;
 
-    const records = await DB.StickerRecord.find(filter)
-      .populate('requestedBy', 'name')
-      .populate('approvedBy', 'name')
-      .sort({ createdAt: -1 });
+    const [records, activeEquipments] = await Promise.all([
+      DB.StickerRecord.find(filter)
+        .populate('requestedBy', 'name')
+        .populate('approvedBy', 'name')
+        .sort({ createdAt: -1 }),
+      DB.Equipment.find({ isActive: true })
+    ]);
 
-    res.json({ success: true, count: records.length, data: records });
+    const months = [...new Set(records.map(r => r.month).filter(Boolean))];
+    const inspsByMonth = new Map();
+    await Promise.all(months.map(async (m) => {
+      inspsByMonth.set(m, await DB.Inspection.find({ inspectionMonth: m }));
+    }));
+
+    const activeRecords = records.filter((rec) => {
+      const deptEquips = activeEquipments.filter(e => e && e.isActive !== false && e.department === rec.department);
+      const monthInsps = inspsByMonth.get(rec.month) || [];
+      return isStickerRecordActive(rec, deptEquips, monthInsps);
+    });
+
+    res.json({ success: true, count: activeRecords.length, data: activeRecords });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
   }
@@ -30,16 +49,20 @@ router.post('/request', protect, async (req, res) => {
     const dept = req.user.role === 'representative' ? req.user.department : req.body.department;
     if (!dept) return res.status(400).json({ success: false, message: 'กรุณาระบุแผนก' });
 
-    const existingRecord = await DB.StickerRecord.findOne({ department: dept, month: targetMonth });
-    if (existingRecord) {
-      return res.status(400).json({ success: false, message: 'มีการเบิกสติกเกอร์ของแผนกและเดือนนี้แล้ว' });
-    }
-
     // Roll up per unique active equipment (prevents daily cranes from counting multiple times)
-    const [deptEquipments, deptInspections] = await Promise.all([
+    const [existingRecord, deptEquipments, deptInspections] = await Promise.all([
+      DB.StickerRecord.findOne({ department: dept, month: targetMonth }),
       DB.Equipment.find({ department: dept, isActive: true }),
       DB.Inspection.find({ department: dept, inspectionMonth: targetMonth })
     ]);
+
+    if (existingRecord) {
+      if (isStickerRecordActive(existingRecord, deptEquipments, deptInspections)) {
+        return res.status(400).json({ success: false, message: 'มีการเบิกสติกเกอร์ของแผนกและเดือนนี้แล้ว' });
+      }
+      // Replace orphaned sticker record left after old equipment in this dept were deleted
+      await DB.StickerRecord.deleteMany({ _id: existingRecord._id || existingRecord.id });
+    }
 
     const rollup = summarizeEquipmentsForMonth(deptEquipments, deptInspections);
     const passedMachines = rollup.perEquipment.filter(

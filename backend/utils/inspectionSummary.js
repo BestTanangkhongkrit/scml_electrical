@@ -166,8 +166,19 @@ function summarizeEquipmentsForMonth(equipments = [], monthInspections = []) {
     });
   }
 
+  const nonDeletedIds = new Set(
+    equipments
+      .filter(eq => eq && eq.isActive !== false)
+      .map(eq => String(eq._id || eq.id || ''))
+      .filter(Boolean)
+  );
+  const activeMonthInspections = monthInspections.filter(i => nonDeletedIds.has(getEquipRefId(i)));
+
   const totalEquipment = active.length;
-  const defects = monthInspections.filter(i => Boolean(i.hasDefect)).length;
+  const defects = activeMonthInspections.filter(i => Boolean(i.hasDefect)).length;
+  const pendingDefects = activeMonthInspections.filter(
+    i => Boolean(i.hasDefect) && i.repairStatus !== 'repaired'
+  ).length;
 
   return {
     totalEquipment,
@@ -177,6 +188,7 @@ function summarizeEquipmentsForMonth(equipments = [], monthInspections = []) {
     failed,
     pending: Math.max(0, totalEquipment - inspected),
     defects,
+    pendingDefects,
     daysInspectedTotal,
     completionRate: totalEquipment > 0 ? Math.round((inspected / totalEquipment) * 100) : 0,
     perEquipment
@@ -195,9 +207,38 @@ function summarizeSlice(equipments, monthInspections) {
     failed: res.failed,
     pending: res.pending,
     defects: res.defects,
+    pendingDefects: res.pendingDefects,
     daysInspectedTotal: res.daysInspectedTotal,
     completionRate: res.completionRate
   };
+}
+
+/**
+ * Determine whether a StickerRecord still corresponds to at least one active
+ * (non-deleted) equipment inspection in that month.
+ */
+function isStickerRecordActive(record, activeEquipments = [], monthInspections = []) {
+  if (!record) return false;
+  const activeIds = new Set(
+    activeEquipments
+      .filter(e => e && e.isActive !== false)
+      .map(e => String(e._id || e.id || ''))
+      .filter(Boolean)
+  );
+  if (activeIds.size === 0) return false;
+
+  const activeInspIds = new Set(
+    monthInspections
+      .filter(i => activeIds.has(getEquipRefId(i)))
+      .map(i => String(i._id || i.id || ''))
+      .filter(Boolean)
+  );
+
+  const refs = Array.isArray(record.inspections) ? record.inspections.map(id => String(id)) : [];
+  if (refs.length > 0) {
+    return refs.some(id => activeInspIds.has(id));
+  }
+  return activeInspIds.size > 0;
 }
 
 /**
@@ -343,5 +384,6 @@ module.exports = {
   getDaysInMonth,
   summarizeEquipmentsForMonth,
   buildPdBreakdown,
-  buildDailyMonthlyMatrix
+  buildDailyMonthlyMatrix,
+  isStickerRecordActive
 };

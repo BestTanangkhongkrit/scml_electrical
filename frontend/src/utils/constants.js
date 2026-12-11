@@ -38,13 +38,15 @@ export const STICKER_STATUS_LABELS = {
   affixed: 'ติดสติกเกอร์ครบแล้ว',
 }
 
-export const getCurrentMonth = () => new Date().toISOString().slice(0, 7)
+export const getCurrentMonth = () => new Date(Date.now() + 7 * 60 * 60 * 1000).toISOString().slice(0, 7)
 
 export const formatMonth = (month) => {
-  if (!month) return '-'
+  if (!month || !/^\d{4}-\d{2}$/.test(month)) return '-'
   const [y, m] = month.split('-')
   const months = ['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน','กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม']
-  return `${months[parseInt(m) - 1]} ${parseInt(y) + 543}`
+  const idx = parseInt(m, 10) - 1
+  if (idx < 0 || idx > 11) return '-'
+  return `${months[idx]} ${parseInt(y, 10) + 543}`
 }
 
 export const formatDate = (date) => {

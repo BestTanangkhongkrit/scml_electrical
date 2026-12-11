@@ -51,6 +51,14 @@ app.use(express.urlencoded({ extended: true, limit: '5mb' }));
 // Static files for local uploads (used only in Local Emulation fallback mode)
 app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
 
+// Disable HTTP caching for all API responses so Dashboard & lists always show fresh DB state
+app.use('/api', (req, res, next) => {
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+  res.setHeader('Pragma', 'no-cache');
+  res.setHeader('Expires', '0');
+  next();
+});
+
 // API Routes
 app.use('/api/auth',        require('./routes/auth'));
 app.use('/api/users',       require('./routes/users'));
@@ -132,11 +140,17 @@ const frontendDistDir = process.env.FRONTEND_DIST_PATH
 if (fs.existsSync(path.join(frontendDistDir, 'index.html'))) {
   app.use(express.static(frontendDistDir, {
     maxAge: isProd ? '1d' : 0,
-    index: false
+    index: false,
+    setHeaders: (res, filePath) => {
+      if (filePath.endsWith('.html')) {
+        res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+      }
+    }
   }));
 
   // SPA Fallback for React Router paths (/inspection, /equipment, /sticker, /account, /login)
   app.get('*', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
     res.sendFile(path.join(frontendDistDir, 'index.html'));
   });
 }

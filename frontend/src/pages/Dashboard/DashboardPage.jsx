@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useRef, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
 import api from '../../utils/api'
 import { useAuth } from '../../contexts/AuthContext'
@@ -10,7 +10,7 @@ import {
 import {
   AlertTriangle, CheckCircle, Clock, Zap, Tag, TrendingUp,
   ClipboardCheck, UserCheck, Cloud, Database, ArrowRight, Plus,
-  ChevronLeft, ChevronRight, PieChart as PieChartIcon, ShieldCheck, Layers, Calendar
+  ChevronLeft, ChevronRight, PieChart as PieChartIcon, ShieldCheck, Layers, Calendar, RefreshCw
 } from 'lucide-react'
 
 const StatCard = ({ icon: Icon, label, value, color, sub, textColor = 'text-gray-900' }) => (
@@ -52,11 +52,13 @@ function PieChartCarousel({ overall, departments, defects }) {
 
   // 1. Chart 1: สัดส่วนผลการตรวจเช็คภาพรวม (Inspection Results)
   const pendingCount = Math.max(0, overall.totalEquipment - overall.inspected)
-  const inspectionPieData = [
-    { name: 'ผ่านเกณฑ์ความปลอดภัย', value: overall.passed, color: '#10b981' },
-    { name: 'พบจุดเสี่ยง/ไม่ผ่าน', value: overall.failed, color: '#ef4444' },
-    { name: 'ยังไม่ได้ตรวจเช็ค', value: pendingCount, color: '#cbd5e1' },
-  ].filter(d => d.value > 0)
+  const inspectionPieData = overall.totalEquipment > 0
+    ? [
+        { name: 'ผ่านเกณฑ์ความปลอดภัย', value: overall.passed, color: '#10b981' },
+        { name: 'พบจุดเสี่ยง/ไม่ผ่าน', value: overall.failed, color: '#ef4444' },
+        { name: 'ยังไม่ได้ตรวจเช็ค', value: pendingCount, color: '#cbd5e1' },
+      ].filter(d => d.value > 0)
+    : [{ name: 'ยังไม่มีอุปกรณ์ในระบบ', value: 1, color: '#e2e8f0' }]
 
   // 2. Chart 2: สัดส่วนอุปกรณ์เครื่องใช้ไฟฟ้าตาม 7 แผนก (Equipment by 7 Depts)
   const deptColorPalette = {
@@ -252,7 +254,9 @@ function PieChartCarousel({ overall, departments, defects }) {
         className="flex gap-4 overflow-x-auto snap-x snap-mandatory py-2 px-1 focus:outline-none"
         style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
       >
-        {pieCards.map((card, i) => (
+        {pieCards.map((card, i) => {
+          const cardTotal = card.data.reduce((sum, item) => sum + (Number(item.value) || 0), 0)
+          return (
           <div
             key={card.id}
             className="w-[310px] sm:w-[350px] md:w-[360px] flex-shrink-0 snap-start bg-slate-50/70 p-4 sm:p-5 rounded-2xl border border-gray-200/90 shadow-2xs hover:shadow-md transition-all flex flex-col justify-between"
@@ -272,7 +276,10 @@ function PieChartCarousel({ overall, departments, defects }) {
                 <ResponsiveContainer width="100%" height="100%">
                   <PieChart>
                     <Tooltip
-                      formatter={(val, name) => [`${val} (${typeof val === 'number' && overall.totalEquipment > 0 ? Math.round((val / overall.totalEquipment) * 100) : ''}%)`, name]}
+                      formatter={(val, name) => {
+                        const pct = typeof val === 'number' && cardTotal > 0 ? Math.round((val / cardTotal) * 100) : 0
+                        return [`${val} (${pct}%)`, name]
+                      }}
                       contentStyle={{ borderRadius: '12px', border: '1px solid #e2e8f0', fontSize: '11px', padding: '6px 10px' }}
                     />
                     <Pie
@@ -322,7 +329,8 @@ function PieChartCarousel({ overall, departments, defects }) {
               </div>
             </div>
           </div>
-        ))}
+          )
+        })}
       </div>
 
       {/* Carousel Dot Indicators */}
@@ -352,26 +360,75 @@ export default function DashboardPage() {
   const [month, setMonth] = useState(getCurrentMonth())
   const [data, setData] = useState(null)
   const [defects, setDefects] = useState([])
-  const [systemStatus, setSystemStatus] = useState(null)
   const [loading, setLoading] = useState(true)
+  const [refreshing, setRefreshing] = useState(false)
+  const [error, setError] = useState('')
+  const [defectWarning, setDefectWarning] = useState('')
+  const [lastUpdated, setLastUpdated] = useState(null)
+  const requestSeqRef = useRef(0)
 
-  useEffect(() => {
-    setLoading(true)
-    Promise.all([
-      api.get(`/dashboard/summary?month=${month}`),
-      api.get(`/dashboard/defects?month=${month}`),
-      api.get('/system/status')
-    ])
-      .then(([sumRes, defRes, sysRes]) => {
-        setData(sumRes.data)
-        setDefects(defRes.data.data || [])
-        setSystemStatus(sysRes.data)
-      })
-      .catch(() => {})
-      .finally(() => setLoading(false))
+  const loadDashboard = useCallback(async ({ silent = false } = {}) => {
+    const seq = ++requestSeqRef.current
+    if (silent) setRefreshing(true)
+    else setLoading(true)
+    setError('')
+    setDefectWarning('')
+
+    try {
+      const cacheBust = Date.now()
+      const [sumResult, defResult] = await Promise.allSettled([
+        api.get('/dashboard/summary', { params: { month, _t: cacheBust } }),
+        api.get('/dashboard/defects', { params: { month, _t: cacheBust } })
+      ])
+
+      if (seq !== requestSeqRef.current) return
+
+      if (sumResult.status === 'fulfilled') {
+        setData(sumResult.value.data)
+        setLastUpdated(new Date())
+      } else {
+        setError(sumResult.reason?.response?.data?.message || 'ไม่สามารถโหลดข้อมูล Dashboard ได้ กรุณาลองใหม่อีกครั้ง')
+      }
+
+      if (defResult.status === 'fulfilled') {
+        setDefects(defResult.value.data?.data || [])
+      } else {
+        setDefectWarning('ไม่สามารถโหลดรายละเอียดข้อบกพร่องได้ชั่วคราว')
+      }
+    } finally {
+      if (seq === requestSeqRef.current) {
+        setLoading(false)
+        setRefreshing(false)
+      }
+    }
   }, [month])
 
-  if (loading) {
+  useEffect(() => {
+    loadDashboard({ silent: false })
+  }, [loadDashboard])
+
+  useEffect(() => {
+    const handleFocusOrVisible = () => {
+      if (document.visibilityState === 'visible') {
+        loadDashboard({ silent: true })
+      }
+    }
+    window.addEventListener('focus', handleFocusOrVisible)
+    document.addEventListener('visibilitychange', handleFocusOrVisible)
+    const timer = setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        loadDashboard({ silent: true })
+      }
+    }, 30000)
+
+    return () => {
+      window.removeEventListener('focus', handleFocusOrVisible)
+      document.removeEventListener('visibilitychange', handleFocusOrVisible)
+      clearInterval(timer)
+    }
+  }, [loadDashboard])
+
+  if (loading && !data) {
     return (
       <div className="flex flex-col items-center justify-center py-24">
         <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-blue-600 mb-3" />
@@ -380,9 +437,26 @@ export default function DashboardPage() {
     )
   }
 
-  if (!data) return null
+  if (!data) {
+    return (
+      <div className="max-w-xl mx-auto my-16 bg-white border border-red-200 rounded-3xl p-6 text-center space-y-3 shadow-sm">
+        <AlertTriangle className="w-10 h-10 text-red-500 mx-auto" />
+        <h2 className="text-base font-bold text-gray-900">โหลดข้อมูล Dashboard ไม่สำเร็จ</h2>
+        <p className="text-xs text-red-600">{error || 'เกิดข้อผิดพลาดในการเชื่อมต่อกับเซิร์ฟเวอร์'}</p>
+        <button
+          type="button"
+          onClick={() => loadDashboard({ silent: false })}
+          className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-blue-600 text-white text-xs font-bold hover:bg-blue-700 transition-colors"
+        >
+          <RefreshCw className="w-3.5 h-3.5" />
+          ลองใหม่อีกครั้ง
+        </button>
+      </div>
+    )
+  }
 
   const { overall, departments, pdBreakdown } = data
+  const pendingDefectCount = overall.pendingDefects ?? defects.filter(d => d.repairStatus !== 'repaired').length
 
   const chartData = departments.map(d => ({
     name: d.department,
@@ -394,6 +468,19 @@ export default function DashboardPage() {
 
   return (
     <div className="space-y-6 max-w-6xl mx-auto pb-16">
+      {(error || defectWarning) && (
+        <div className="bg-amber-50 border border-amber-200 text-amber-800 px-4 py-2.5 rounded-2xl flex items-center justify-between gap-3 text-xs">
+          <span>⚠️ {error || defectWarning}</span>
+          <button
+            type="button"
+            onClick={() => loadDashboard({ silent: true })}
+            className="font-bold underline hover:text-amber-950 whitespace-nowrap"
+          >
+            รีเฟรชข้อมูล
+          </button>
+        </div>
+      )}
+
       {/* Top Header & Month Filter */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-5 rounded-3xl border border-gray-200/80 shadow-sm">
         <div>
@@ -408,13 +495,28 @@ export default function DashboardPage() {
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {lastUpdated && (
+            <span className="text-[11px] text-gray-400 mr-1">
+              อัปเดตล่าสุด {lastUpdated.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
+            </span>
+          )}
           <input
             type="month"
             value={month}
-            onChange={e => setMonth(e.target.value)}
+            onChange={e => setMonth(e.target.value || getCurrentMonth())}
             className="input w-auto text-xs sm:text-sm py-2 font-semibold bg-gray-50"
           />
+          <button
+            type="button"
+            onClick={() => loadDashboard({ silent: true })}
+            disabled={refreshing}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-gray-200 bg-gray-50 hover:bg-gray-100 text-xs font-bold text-gray-700 transition-colors disabled:opacity-60"
+            title="รีเฟรชข้อมูล Dashboard"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin text-blue-600' : ''}`} />
+            รีเฟรช
+          </button>
         </div>
       </div>
 
@@ -512,10 +614,16 @@ export default function DashboardPage() {
         <StatCard
           icon={AlertTriangle}
           label="พบข้อบกพร่อง/รอซ่อม"
-          value={overall.defects}
+          value={pendingDefectCount}
           color="bg-rose-600"
-          sub={overall.defects > 0 ? 'ต้องดำเนินการแก้ไข' : 'ไม่มีจุดชำรุด'}
-          textColor={overall.defects > 0 ? 'text-red-600' : 'text-gray-900'}
+          sub={
+            pendingDefectCount > 0
+              ? 'ต้องดำเนินการแก้ไข'
+              : overall.defects > 0
+                ? `ซ่อมแซมแล้วครบ ${overall.defects} จุด`
+                : 'ไม่มีจุดชำรุด'
+          }
+          textColor={pendingDefectCount > 0 ? 'text-red-600' : 'text-gray-900'}
         />
       </div>
 
