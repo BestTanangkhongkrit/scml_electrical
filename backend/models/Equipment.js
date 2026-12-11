@@ -41,6 +41,15 @@ const equipmentSchema = new mongoose.Schema({
     type: Boolean,
     default: true
   },
+  isSuspended: {
+    type: Boolean,
+    default: false
+  },
+  suspendedReason: {
+    type: String,
+    trim: true,
+    default: ''
+  },
   currentStickerMonth: {
     type: String,
     default: null

@@ -89,6 +89,11 @@ export default function InspectionFormPage() {
   const handleSubmit = async (e) => {
     e.preventDefault()
 
+    if (equipment?.isSuspended) {
+      toast.error('อุปกรณ์นี้อยู่ระหว่างงดใช้งานชั่วคราว ไม่สามารถบันทึกผลการตรวจเช็คได้')
+      return
+    }
+
     // ตรวจสอบว่าเลือกครบทุกข้อหรือยัง (ผ่าน / ไม่ผ่าน / N/A)
     if (!isAllChecked) {
       toast.error(`⚠️ กรุณาตรวจเช็คและเลือกผล (ผ่าน / ไม่ผ่าน / N/A) ให้ครบทั้ง ${checklist.length} ข้อ (ขณะนี้เลือกแล้ว ${checkedCount}/${checklist.length} ข้อ)`)
@@ -162,6 +167,19 @@ export default function InspectionFormPage() {
           </p>
         </div>
       </div>
+
+      {equipment.isSuspended && (
+        <div className="p-4 rounded-2xl bg-amber-50 border-2 border-amber-300 text-amber-900 text-sm flex items-start gap-2.5">
+          <AlertTriangle className="w-5 h-5 text-amber-600 flex-shrink-0 mt-0.5" />
+          <div>
+            <div className="font-bold">อุปกรณ์นี้อยู่ระหว่าง "งดใช้งานชั่วคราว"</div>
+            <div className="text-xs text-amber-800 mt-0.5">
+              {equipment.suspendedReason ? `เหตุผล: ${equipment.suspendedReason} — ` : ''}
+              กรุณาเปิดใช้งานอุปกรณ์ในหน้าทะเบียนอุปกรณ์ก่อนจึงจะสามารถบันทึกผลการตรวจเช็คได้
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* 5 KEY VARIABLES CARD */}
       <div className="bg-gradient-to-br from-blue-900 via-indigo-900 to-slate-900 text-white p-5 rounded-3xl shadow-xl shadow-blue-950/20">
@@ -497,7 +515,7 @@ export default function InspectionFormPage() {
           </button>
           <button
             type="submit"
-            disabled={submitting}
+            disabled={submitting || equipment.isSuspended}
             className={`flex-2 py-3.5 px-6 rounded-2xl text-white font-bold text-sm sm:text-base shadow-lg transition-all flex items-center justify-center gap-2 ${
               !isAllChecked
                 ? 'bg-gray-400 hover:bg-gray-500 cursor-pointer shadow-gray-400/20'

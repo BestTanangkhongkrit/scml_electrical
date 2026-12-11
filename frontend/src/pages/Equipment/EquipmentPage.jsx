@@ -5,7 +5,7 @@ import { useAuth } from '../../contexts/AuthContext'
 import { DEPARTMENTS, DEPT_NAMES, DEPT_SHORT_NAMES, formatDate } from '../../utils/constants'
 import { ALL_32_EQUIPMENT_TYPES } from '../../utils/checklists'
 import toast from 'react-hot-toast'
-import { Plus, Search, Pencil, Trash2, ClipboardCheck, Zap, Building, Filter, CheckCircle2, AlertCircle, RefreshCw, History, ArrowRightLeft } from 'lucide-react'
+import { Plus, Search, Pencil, Trash2, ClipboardCheck, Zap, Building, Filter, CheckCircle2, AlertCircle, RefreshCw, History, ArrowRightLeft, PauseCircle, PlayCircle } from 'lucide-react'
 
 const EQUIPMENT_TYPES = ALL_32_EQUIPMENT_TYPES
 
@@ -30,7 +30,9 @@ function EquipmentModal({ eq, defaultDepartment, onClose, onSaved }) {
       model: '',
       serialNumber: '',
       purchaseYear: new Date().getFullYear(),
-      notes: ''
+      notes: '',
+      isSuspended: false,
+      suspendedReason: ''
     }
   )
   const [saving, setSaving] = useState(false)
@@ -392,6 +394,41 @@ function EquipmentModal({ eq, defaultDepartment, onClose, onSaved }) {
                 placeholder="เช่น กำลังไฟ 220V, จุดสังเกตหน้างาน, รายละเอียดการใช้งาน หรือหมายเหตุอื่นๆ..."
               />
             </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-gray-700 mb-1">
+                สถานะการใช้งาน
+              </label>
+              <select
+                className="input text-sm"
+                value={form.isSuspended ? 'suspended' : 'active'}
+                onChange={e => {
+                  const isSuspended = e.target.value === 'suspended'
+                  setForm(p => ({
+                    ...p,
+                    isSuspended,
+                    suspendedReason: isSuspended ? (p.suspendedReason || '') : ''
+                  }))
+                }}
+              >
+                <option value="active">ใช้งานปกติ</option>
+                <option value="suspended">งดใช้งานชั่วคราว</option>
+              </select>
+            </div>
+
+            {form.isSuspended && (
+              <div>
+                <label className="block text-xs font-semibold text-gray-700 mb-1">
+                  เหตุผลที่งดใช้งานชั่วคราว
+                </label>
+                <input
+                  className="input text-sm"
+                  value={form.suspendedReason || ''}
+                  onChange={e => setForm(p => ({ ...p, suspendedReason: e.target.value }))}
+                  placeholder="เช่น รอซ่อม, ส่งซ่อมภายนอก, ไม่ได้ใช้งาน"
+                />
+              </div>
+            )}
           </div>
 
           <div className="flex gap-2 pt-3">
@@ -499,6 +536,7 @@ export default function EquipmentPage() {
   const [search, setSearch] = useState('')
   const [deptFilter, setDeptFilter] = useState('')
   const [typeFilter, setTypeFilter] = useState('')
+  const [statusFilter, setStatusFilter] = useState('')
   const [modal, setModal] = useState(null) // null | 'add' | eq object
   const [historyEq, setHistoryEq] = useState(null)
 
@@ -517,6 +555,20 @@ export default function EquipmentPage() {
   useEffect(() => {
     load()
   }, [deptFilter])
+
+  const handleToggleStatus = async (eq) => {
+    try {
+      const res = await api.patch(`/equipment/${eq._id || eq.id}/status`, {
+        isSuspended: !eq.isSuspended
+      })
+      toast.success(
+        res.data?.message || (eq.isSuspended ? 'เปิดใช้งานอุปกรณ์เรียบร้อย' : 'งดใช้งานชั่วคราวเรียบร้อย')
+      )
+      load()
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'เกิดข้อผิดพลาดในการเปลี่ยนสถานะ')
+    }
+  }
 
   const handleDelete = async (id, assetId) => {
     if (!confirm(`ยืนยันการลบเครื่องใช้ไฟฟ้า ${assetId}?`)) return
@@ -540,10 +592,17 @@ export default function EquipmentPage() {
       eq.serialNumber?.toLowerCase().includes(q) ||
       eq.responsiblePerson?.toLowerCase().includes(q) ||
       eq.responsiblePosition?.toLowerCase().includes(q) ||
-      eq.notes?.toLowerCase().includes(q)
+      eq.notes?.toLowerCase().includes(q) ||
+      eq.suspendedReason?.toLowerCase().includes(q)
     const matchesType = !typeFilter || eq.type === typeFilter
-    return matchesSearch && matchesType
+    const matchesStatus =
+      !statusFilter ||
+      (statusFilter === 'active' && !eq.isSuspended) ||
+      (statusFilter === 'suspended' && Boolean(eq.isSuspended))
+    return matchesSearch && matchesType && matchesStatus
   })
+
+  const suspendedTotal = items.filter(e => e.isSuspended).length
 
   // Count equipments per department
   const deptCounts = DEPARTMENTS.reduce((acc, d) => {
@@ -556,13 +615,18 @@ export default function EquipmentPage() {
       {/* Top Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-5 rounded-3xl border border-gray-200/80 shadow-sm">
         <div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <h1 className="text-xl sm:text-2xl font-extrabold text-gray-900">
               ทะเบียนเครื่องใช้ไฟฟ้าและเครื่องจักร
             </h1>
             <span className="bg-blue-100 text-blue-800 text-xs font-bold px-2.5 py-0.5 rounded-full">
               รวม {items.length} เครื่อง (7 แผนก)
             </span>
+            {suspendedTotal > 0 && (
+              <span className="bg-amber-100 text-amber-800 text-xs font-bold px-2.5 py-0.5 rounded-full border border-amber-200">
+                งดใช้งานชั่วคราว {suspendedTotal} เครื่อง
+              </span>
+            )}
           </div>
           <p className="text-xs sm:text-sm text-gray-500 mt-0.5">
             ฐานข้อมูลอุปกรณ์เครื่องใช้ไฟฟ้าที่ต้องตรวจเช็คความปลอดภัยประจำเดือน (Electrical Asset Registry)
@@ -646,6 +710,16 @@ export default function EquipmentPage() {
             <option key={t} value={t}>{t}</option>
           ))}
         </select>
+
+        <select
+          className="input w-auto text-xs sm:text-sm py-2"
+          value={statusFilter}
+          onChange={e => setStatusFilter(e.target.value)}
+        >
+          <option value="">ทุกสถานะการใช้งาน</option>
+          <option value="active">ใช้งานปกติ</option>
+          <option value="suspended">งดใช้งานชั่วคราว</option>
+        </select>
       </div>
 
       {/* Main List */}
@@ -665,19 +739,32 @@ export default function EquipmentPage() {
           {filtered.map(eq => (
             <div
               key={eq._id || eq.id}
-              className="bg-white p-4 sm:p-5 rounded-2xl border border-gray-200/80 shadow-sm space-y-3 hover:shadow-md transition-shadow flex flex-col justify-between"
+              className={`p-4 sm:p-5 rounded-2xl border shadow-sm space-y-3 hover:shadow-md transition-shadow flex flex-col justify-between ${
+                eq.isSuspended
+                  ? 'bg-amber-50/40 border-amber-300'
+                  : 'bg-white border-gray-200/80'
+              }`}
             >
               <div className="space-y-2">
                 <div className="flex items-start justify-between gap-2">
-                  <span className="font-mono font-extrabold text-blue-700 text-sm bg-blue-50 px-2.5 py-0.5 rounded-lg border border-blue-200">
-                    {eq.assetId}
-                  </span>
-                  <span className="text-[11px] font-bold px-2 py-0.5 bg-gray-100 text-gray-700 rounded-md">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="font-mono font-extrabold text-blue-700 text-sm bg-blue-50 px-2.5 py-0.5 rounded-lg border border-blue-200">
+                      {eq.assetId}
+                    </span>
+                    <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
+                      eq.isSuspended
+                        ? 'bg-amber-100 text-amber-800 border-amber-300'
+                        : 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                    }`}>
+                      {eq.isSuspended ? '⏸ งดใช้งานชั่วคราว' : '● ใช้งานปกติ'}
+                    </span>
+                  </div>
+                  <span className="text-[11px] font-bold px-2 py-0.5 bg-gray-100 text-gray-700 rounded-md whitespace-nowrap">
                     {eq.department} · {DEPT_SHORT_NAMES[eq.department]}
                   </span>
                 </div>
 
-                <h3 className="font-bold text-gray-900 text-sm leading-snug">{eq.name}</h3>
+                <h3 className={`font-bold text-sm leading-snug ${eq.isSuspended ? 'text-gray-600' : 'text-gray-900'}`}>{eq.name}</h3>
 
                 <div className="grid grid-cols-2 gap-1.5 text-xs text-gray-600 bg-gray-50 p-2.5 rounded-xl">
                   <div><span className="text-gray-400">ประเภท:</span> <span className="font-medium text-gray-800">{eq.type}</span></div>
@@ -699,18 +786,33 @@ export default function EquipmentPage() {
                   {eq.notes && (
                     <div className="col-span-2 break-words"><span className="text-gray-400">รายละเอียดเพิ่มเติม:</span> <span className="font-medium text-gray-800">{eq.notes}</span></div>
                   )}
+                  {eq.isSuspended && eq.suspendedReason && (
+                    <div className="col-span-2 break-words text-amber-800">
+                      <span className="text-amber-600">เหตุผลงดใช้งาน:</span> <span className="font-medium">{eq.suspendedReason}</span>
+                    </div>
+                  )}
                 </div>
               </div>
 
               {/* Action buttons */}
-              <div className="flex items-center justify-between pt-2 border-t border-gray-100 text-xs">
+              <div className="flex items-center justify-between gap-2 pt-2 border-t border-gray-100 text-xs">
                 <div className="flex items-center gap-1.5">
-                  <button
-                    onClick={() => navigate(`/inspection/new/${eq._id || eq.id}`)}
-                    className="btn-primary text-xs py-1.5 px-3 rounded-xl flex items-center gap-1 font-bold"
-                  >
-                    <ClipboardCheck className="w-3.5 h-3.5" /> ตรวจเช็คเครื่องนี้
-                  </button>
+                  {eq.isSuspended ? (
+                    <button
+                      type="button"
+                      disabled
+                      className="text-xs py-1.5 px-3 rounded-xl flex items-center gap-1 font-bold bg-gray-100 text-gray-400 border border-gray-200 cursor-not-allowed"
+                    >
+                      <PauseCircle className="w-3.5 h-3.5" /> งดใช้งานชั่วคราว
+                    </button>
+                  ) : (
+                    <button
+                      onClick={() => navigate(`/inspection/new/${eq._id || eq.id}`)}
+                      className="btn-primary text-xs py-1.5 px-3 rounded-xl flex items-center gap-1 font-bold"
+                    >
+                      <ClipboardCheck className="w-3.5 h-3.5" /> ตรวจเช็คเครื่องนี้
+                    </button>
+                  )}
                   <button
                     onClick={() => setHistoryEq(eq)}
                     className="p-1.5 text-gray-500 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-colors flex items-center gap-1"
@@ -722,6 +824,25 @@ export default function EquipmentPage() {
 
                 {canEdit && (
                   <div className="flex items-center gap-1">
+                    <button
+                      onClick={() => handleToggleStatus(eq)}
+                      className={`px-2 py-1 rounded-lg border text-[11px] font-semibold flex items-center gap-1 transition-colors ${
+                        eq.isSuspended
+                          ? 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border-emerald-200'
+                          : 'bg-amber-50 text-amber-700 hover:bg-amber-100 border-amber-200'
+                      }`}
+                      title={eq.isSuspended ? 'เปิดใช้งานอุปกรณ์' : 'ปิด / งดใช้งานชั่วคราว'}
+                    >
+                      {eq.isSuspended ? (
+                        <>
+                          <PlayCircle className="w-3.5 h-3.5" /> เปิดใช้งาน
+                        </>
+                      ) : (
+                        <>
+                          <PauseCircle className="w-3.5 h-3.5" /> งดใช้ชั่วคราว
+                        </>
+                      )}
+                    </button>
                     <button
                       onClick={() => setModal(eq)}
                       className="p-1.5 text-gray-500 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"

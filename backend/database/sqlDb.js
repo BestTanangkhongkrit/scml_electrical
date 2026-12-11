@@ -122,6 +122,10 @@ class SqlTable {
         if (item.isActive === false) return false;
         continue;
       }
+      if (key === 'isSuspended' && val === false) {
+        if (item.isSuspended === true) return false;
+        continue;
+      }
       if (key === '_id' || key === 'id') {
         const idVal = val?._id || val;
         if (item._id !== String(idVal) && item.id !== String(idVal)) return false;
@@ -184,6 +188,8 @@ class SqlTable {
     // Defaults for equipment
     if (this.name === 'equipments') {
       if (newDoc.isActive === undefined) newDoc.isActive = true;
+      if (newDoc.isSuspended === undefined) newDoc.isSuspended = false;
+      if (newDoc.suspendedReason === undefined) newDoc.suspendedReason = '';
       if (!newDoc.assetId && newDoc.department) {
         newDoc.assetId = computeNextAvailableAssetId(items, newDoc.department).nextAssetId;
       }

@@ -112,7 +112,15 @@ router.post('/', protect, upload.fields([
             defectDescription, notes, inspectionMonth, responsibleArea } = req.body;
 
     const equipment = await DB.Equipment.findById(equipmentId);
-    if (!equipment) return res.status(404).json({ success: false, message: 'ไม่พบข้อมูลเครื่องใช้ไฟฟ้า' });
+    if (!equipment || equipment.isActive === false) {
+      return res.status(404).json({ success: false, message: 'ไม่พบข้อมูลเครื่องใช้ไฟฟ้า' });
+    }
+    if (equipment.isSuspended) {
+      return res.status(400).json({
+        success: false,
+        message: 'อุปกรณ์นี้อยู่ระหว่างงดใช้งานชั่วคราว ไม่สามารถบันทึกผลการตรวจเช็คได้'
+      });
+    }
 
     if (req.user.role === 'representative' && equipment.department !== req.user.department) {
       return res.status(403).json({ success: false, message: 'ไม่มีสิทธิ์ตรวจเครื่องของแผนกอื่น' });

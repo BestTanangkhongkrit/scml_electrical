@@ -603,6 +603,9 @@ export default function DashboardPage() {
                     ✗ ไม่ผ่าน: {d.failed}
                   </span>
                   <span>คงเหลือ: {d.pending}</span>
+                  {d.suspendedCount > 0 && (
+                    <span className="text-amber-700 font-semibold">งดใช้: {d.suspendedCount}</span>
+                  )}
                 </div>
               </div>
             )

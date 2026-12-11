@@ -22,7 +22,8 @@ router.get('/summary', protect, async (req, res) => {
 
     // Always calculate for all 7 departments so users can see full factory progress
     const summary = await Promise.all(DEPARTMENTS.map(async (dept) => {
-      const totalEquipment = await DB.Equipment.countDocuments({ department: dept, isActive: true });
+      const totalEquipment = await DB.Equipment.countDocuments({ department: dept, isActive: true, isSuspended: false });
+      const suspendedCount = await DB.Equipment.countDocuments({ department: dept, isActive: true, isSuspended: true });
       const inspected = await DB.Inspection.countDocuments({ department: dept, inspectionMonth: month });
       const passed = await DB.Inspection.countDocuments({ department: dept, inspectionMonth: month, overallResult: 'pass' });
       const failed = await DB.Inspection.countDocuments({ department: dept, inspectionMonth: month, overallResult: 'fail' });
@@ -33,6 +34,7 @@ router.get('/summary', protect, async (req, res) => {
         department: dept,
         departmentName: DEPT_NAMES[dept],
         totalEquipment,
+        suspendedCount,
         inspected,
         pending: Math.max(0, totalEquipment - inspected),
         passed,
@@ -46,6 +48,7 @@ router.get('/summary', protect, async (req, res) => {
     // Overall stats across all 7 departments
     const overall = {
       totalEquipment: summary.reduce((s, d) => s + d.totalEquipment, 0),
+      suspendedCount: summary.reduce((s, d) => s + d.suspendedCount, 0),
       inspected: summary.reduce((s, d) => s + d.inspected, 0),
       passed: summary.reduce((s, d) => s + d.passed, 0),
       failed: summary.reduce((s, d) => s + d.failed, 0),

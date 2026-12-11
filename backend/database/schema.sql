@@ -41,6 +41,8 @@ BEGIN
         serial_number NVARCHAR(100) NULL CONSTRAINT DF_equipments_sn DEFAULT N'',
         purchase_year INT NULL,
         is_active BIT NOT NULL CONSTRAINT DF_equipments_active DEFAULT 1,
+        is_suspended BIT NOT NULL CONSTRAINT DF_equipments_suspended DEFAULT 0,
+        suspended_reason NVARCHAR(255) NULL CONSTRAINT DF_equipments_susp_reason DEFAULT N'',
         current_sticker_month NVARCHAR(10) NULL,
         last_inspected_at DATETIME2 NULL,
         notes NVARCHAR(MAX) NULL CONSTRAINT DF_equipments_notes DEFAULT N'',
@@ -55,6 +57,12 @@ IF COL_LENGTH(N'dbo.equipments', N'responsible_area') IS NULL
 
 IF COL_LENGTH(N'dbo.equipments', N'responsible_position') IS NULL
     ALTER TABLE dbo.equipments ADD responsible_position NVARCHAR(150) NULL CONSTRAINT DF_equipments_resp_pos DEFAULT N'';
+
+IF COL_LENGTH(N'dbo.equipments', N'is_suspended') IS NULL
+    ALTER TABLE dbo.equipments ADD is_suspended BIT NOT NULL CONSTRAINT DF_equipments_suspended DEFAULT 0;
+
+IF COL_LENGTH(N'dbo.equipments', N'suspended_reason') IS NULL
+    ALTER TABLE dbo.equipments ADD suspended_reason NVARCHAR(255) NULL CONSTRAINT DF_equipments_susp_reason DEFAULT N'';
 
 -- 3. ตารางประวัติการตรวจเช็คความปลอดภัยประจำเดือน (Monthly Safety Inspections)
 IF OBJECT_ID(N'dbo.inspections', N'U') IS NULL

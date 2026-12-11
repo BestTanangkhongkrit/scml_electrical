@@ -45,6 +45,8 @@ const TABLE_SPECS = {
       serialNumber:        { col: 'serial_number',         type: 'nvarchar', max: 100 },
       purchaseYear:        { col: 'purchase_year',         type: 'int' },
       isActive:            { col: 'is_active',             type: 'bit' },
+      isSuspended:         { col: 'is_suspended',          type: 'bit' },
+      suspendedReason:     { col: 'suspended_reason',      type: 'nvarchar', max: 255 },
       currentStickerMonth: { col: 'current_sticker_month', type: 'nvarchar', max: 10 },
       lastInspectedAt:     { col: 'last_inspected_at',     type: 'datetime2' },
       notes:               { col: 'notes',                 type: 'nvarcharMax' },
@@ -448,6 +450,8 @@ class AzureSqlTable {
     // Defaults for equipments
     if (this.name === 'equipments') {
       if (data.isActive === undefined) data.isActive = true;
+      if (data.isSuspended === undefined) data.isSuspended = false;
+      if (data.suspendedReason === undefined) data.suspendedReason = '';
       if (!data.assetId && data.department) {
         const deptRows = await this.find({ department: data.department });
         data.assetId = computeNextAvailableAssetId(deptRows, data.department).nextAssetId;

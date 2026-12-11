@@ -481,19 +481,29 @@ export default function InspectionListPage() {
                 <div
                   key={eq._id || eq.id}
                   onClick={() => {
+                    if (eq.isSuspended) return
                     setShowEquipPicker(false)
                     navigate(`/inspection/new/${eq._id || eq.id}`)
                   }}
-                  className="p-3.5 rounded-2xl border border-gray-200 hover:border-blue-500 hover:bg-blue-50/40 cursor-pointer transition-all flex items-center justify-between group"
+                  className={`p-3.5 rounded-2xl border transition-all flex items-center justify-between gap-2 group ${
+                    eq.isSuspended
+                      ? 'border-amber-200 bg-amber-50/40 opacity-75 cursor-not-allowed'
+                      : 'border-gray-200 hover:border-blue-500 hover:bg-blue-50/40 cursor-pointer'
+                  }`}
                 >
                   <div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       <span className="font-mono font-bold text-blue-700 text-xs px-2 py-0.5 bg-blue-100 rounded-md">
                         {eq.assetId}
                       </span>
-                      <span className="font-bold text-gray-900 text-sm group-hover:text-blue-700 transition-colors">
+                      <span className={`font-bold text-sm ${eq.isSuspended ? 'text-gray-600' : 'text-gray-900 group-hover:text-blue-700 transition-colors'}`}>
                         {eq.name}
                       </span>
+                      {eq.isSuspended && (
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-300">
+                          ⏸ งดใช้งานชั่วคราว
+                        </span>
+                      )}
                     </div>
                     <div className="text-xs text-gray-500 mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5">
                       <span>ประเภท: {eq.type}</span>
@@ -519,9 +529,15 @@ export default function InspectionListPage() {
                     </div>
                   </div>
 
-                  <span className="text-xs font-bold text-blue-600 bg-blue-50 group-hover:bg-blue-600 group-hover:text-white px-3 py-1.5 rounded-xl transition-all">
-                    ตรวจเครื่องนี้ →
-                  </span>
+                  {eq.isSuspended ? (
+                    <span className="text-xs font-semibold text-amber-700 bg-amber-100 px-3 py-1.5 rounded-xl whitespace-nowrap">
+                      งดใช้งานชั่วคราว
+                    </span>
+                  ) : (
+                    <span className="text-xs font-bold text-blue-600 bg-blue-50 group-hover:bg-blue-600 group-hover:text-white px-3 py-1.5 rounded-xl transition-all whitespace-nowrap">
+                      ตรวจเครื่องนี้ →
+                    </span>
+                  )}
                 </div>
               ))}
             </div>

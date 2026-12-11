@@ -185,6 +185,10 @@ router.put('/:id', protect, authorize('admin', 'she'), async (req, res) => {
       }
     }
 
+    if (updateData.isSuspended === false) {
+      updateData.suspendedReason = '';
+    }
+
     const eq = await DB.Equipment.findByIdAndUpdate(req.params.id, updateData, {
       new: true, runValidators: true
     });
@@ -200,6 +204,38 @@ router.put('/:id', protect, authorize('admin', 'she'), async (req, res) => {
   } catch (err) {
     if (err.code === 11000)
       return res.status(400).json({ success: false, message: 'รหัสอุปกรณ์นี้มีในระบบแล้ว' });
+    res.status(400).json({ success: false, message: err.message });
+  }
+});
+
+// PATCH /api/equipment/:id/status — Admin/SHE only (toggle / set temporary suspension)
+router.patch('/:id/status', protect, authorize('admin', 'she'), async (req, res) => {
+  try {
+    const eq = await DB.Equipment.findById(req.params.id);
+    if (!eq || eq.isActive === false) {
+      return res.status(404).json({ success: false, message: 'ไม่พบข้อมูลเครื่องใช้ไฟฟ้า' });
+    }
+
+    const nextSuspended =
+      req.body.isSuspended !== undefined ? Boolean(req.body.isSuspended) : !Boolean(eq.isSuspended);
+    const nextReason = nextSuspended
+      ? (req.body.suspendedReason !== undefined ? String(req.body.suspendedReason).trim() : (eq.suspendedReason || ''))
+      : '';
+
+    const updated = await DB.Equipment.findByIdAndUpdate(
+      eq._id || eq.id,
+      { isSuspended: nextSuspended, suspendedReason: nextReason },
+      { new: true }
+    );
+
+    res.json({
+      success: true,
+      message: nextSuspended
+        ? `งดใช้งานชั่วคราวอุปกรณ์ ${updated.assetId} เรียบร้อย`
+        : `เปิดใช้งานอุปกรณ์ ${updated.assetId} เรียบร้อย`,
+      data: updated
+    });
+  } catch (err) {
     res.status(400).json({ success: false, message: err.message });
   }
 });
