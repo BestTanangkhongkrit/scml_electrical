@@ -797,22 +797,19 @@ export default function EquipmentPage() {
               {/* Action buttons */}
               <div className="flex items-center justify-between gap-2 pt-2 border-t border-gray-100 text-xs">
                 <div className="flex items-center gap-1.5">
-                  {eq.isSuspended ? (
-                    <button
-                      type="button"
-                      disabled
-                      className="text-xs py-1.5 px-3 rounded-xl flex items-center gap-1 font-bold bg-gray-100 text-gray-400 border border-gray-200 cursor-not-allowed"
-                    >
-                      <PauseCircle className="w-3.5 h-3.5" /> งดใช้งานชั่วคราว
-                    </button>
-                  ) : (
-                    <button
-                      onClick={() => navigate(`/inspection/new/${eq._id || eq.id}`)}
-                      className="btn-primary text-xs py-1.5 px-3 rounded-xl flex items-center gap-1 font-bold"
-                    >
-                      <ClipboardCheck className="w-3.5 h-3.5" /> ตรวจเช็คเครื่องนี้
-                    </button>
-                  )}
+                  <button
+                    type="button"
+                    disabled={!!eq.isSuspended}
+                    onClick={() => !eq.isSuspended && navigate(`/inspection/new/${eq._id || eq.id}`)}
+                    title={eq.isSuspended ? 'งดใช้งานชั่วคราว' : 'ตรวจเช็คเครื่องนี้'}
+                    className={`text-xs py-1.5 px-3 rounded-xl flex items-center gap-1 font-bold whitespace-nowrap ${
+                      eq.isSuspended
+                        ? 'bg-gray-100 text-gray-400 border border-gray-200 cursor-not-allowed'
+                        : 'btn-primary'
+                    }`}
+                  >
+                    <ClipboardCheck className="w-3.5 h-3.5" /> ตรวจเช็คเครื่องนี้
+                  </button>
                   <button
                     onClick={() => setHistoryEq(eq)}
                     className="p-1.5 text-gray-500 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-colors flex items-center gap-1"
@@ -826,21 +823,18 @@ export default function EquipmentPage() {
                   <div className="flex items-center gap-1">
                     <button
                       onClick={() => handleToggleStatus(eq)}
-                      className={`px-2 py-1 rounded-lg border text-[11px] font-semibold flex items-center gap-1 transition-colors ${
+                      className={`p-1.5 rounded-lg border transition-colors ${
                         eq.isSuspended
                           ? 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border-emerald-200'
                           : 'bg-amber-50 text-amber-700 hover:bg-amber-100 border-amber-200'
                       }`}
                       title={eq.isSuspended ? 'เปิดใช้งานอุปกรณ์' : 'ปิด / งดใช้งานชั่วคราว'}
+                      aria-label={eq.isSuspended ? 'เปิดใช้งานอุปกรณ์' : 'ปิด / งดใช้งานชั่วคราว'}
                     >
                       {eq.isSuspended ? (
-                        <>
-                          <PlayCircle className="w-3.5 h-3.5" /> เปิดใช้งาน
-                        </>
+                        <PlayCircle className="w-4 h-4" />
                       ) : (
-                        <>
-                          <PauseCircle className="w-3.5 h-3.5" /> งดใช้ชั่วคราว
-                        </>
+                        <PauseCircle className="w-4 h-4" />
                       )}
                     </button>
                     <button
