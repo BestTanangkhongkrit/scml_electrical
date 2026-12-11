@@ -581,6 +581,18 @@ export default function EquipmentPage() {
     }
   }
 
+  const itemTypeSet = new Set(items.map(e => e.type).filter(Boolean))
+  const availableTypes = [
+    ...EQUIPMENT_TYPES.filter(t => itemTypeSet.has(t)),
+    ...[...itemTypeSet].filter(t => !EQUIPMENT_TYPES.includes(t))
+  ]
+
+  useEffect(() => {
+    if (!loading && typeFilter && !items.some(e => e.type === typeFilter)) {
+      setTypeFilter('')
+    }
+  }, [items, loading, typeFilter])
+
   const filtered = items.filter(eq => {
     const q = search.toLowerCase()
     const matchesSearch = !q ||
@@ -705,8 +717,8 @@ export default function EquipmentPage() {
           value={typeFilter}
           onChange={e => setTypeFilter(e.target.value)}
         >
-          <option value="">ทุกประเภท ({EQUIPMENT_TYPES.length} ประเภท)</option>
-          {EQUIPMENT_TYPES.map(t => (
+          <option value="">ทุกประเภท ({availableTypes.length} ประเภท)</option>
+          {availableTypes.map(t => (
             <option key={t} value={t}>{t}</option>
           ))}
         </select>
