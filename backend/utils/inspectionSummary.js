@@ -1,32 +1,53 @@
 /**
- * Helpers for PD sub-unit hierarchy (PD1 / PD2 + Mixing / Packing)
+ * Helpers for PD sub-unit hierarchy (PD1 / PD2 + Mixing / Packing),
+ * QAQC sub-unit hierarchy (QA [no split] / QC -> QC1 / QC2),
  * and daily-to-monthly inspection rollup (specifically Cranes & Hoists).
  */
 
 const VALID_PD_SUB_DEPARTMENTS = ['PD1', 'PD2'];
 const VALID_WORK_ZONES = ['Mixing', 'Packing'];
+const VALID_QAQC_SUB_DEPARTMENTS = ['QA', 'QC'];
+const VALID_QC_WORK_ZONES = ['QC1', 'QC2'];
 const DAILY_EQUIPMENT_TYPES = ['เครนและรอก'];
 
 function normalizeSubDepartment(value, department) {
-  if (String(department || '').trim().toUpperCase() !== 'PD') return '';
+  const dept = String(department || '').trim().toUpperCase();
   const norm = String(value || '').trim().toUpperCase();
-  return VALID_PD_SUB_DEPARTMENTS.includes(norm) ? norm : '';
+  if (dept === 'PD') {
+    return VALID_PD_SUB_DEPARTMENTS.includes(norm) ? norm : '';
+  }
+  if (dept === 'QAQC') {
+    return VALID_QAQC_SUB_DEPARTMENTS.includes(norm) ? norm : '';
+  }
+  return '';
 }
 
-function normalizeWorkZone(value, department, type) {
-  if (String(department || '').trim().toUpperCase() !== 'PD') return '';
-  // Cranes & Hoists in PD belong to Mixing zone per factory layout
-  if (isDailyInspectionEquipment({ type })) return 'Mixing';
-  const raw = String(value || '').trim().toLowerCase();
-  if (raw === 'mixing') return 'Mixing';
-  if (raw === 'packing') return 'Packing';
+function normalizeWorkZone(value, department, type, subDepartment) {
+  const dept = String(department || '').trim().toUpperCase();
+  if (dept === 'PD') {
+    // Cranes & Hoists in PD belong to Mixing zone per factory layout
+    if (isDailyInspectionEquipment({ type })) return 'Mixing';
+    const raw = String(value || '').trim().toLowerCase();
+    if (raw === 'mixing') return 'Mixing';
+    if (raw === 'packing') return 'Packing';
+    return '';
+  }
+  if (dept === 'QAQC') {
+    // QA has no sub-split; only QC splits into QC1 / QC2
+    if (subDepartment !== undefined && normalizeSubDepartment(subDepartment, 'QAQC') !== 'QC') {
+      return '';
+    }
+    const norm = String(value || '').trim().toUpperCase();
+    return VALID_QC_WORK_ZONES.includes(norm) ? norm : '';
+  }
   return '';
 }
 
 function normalizePdFields({ department, type, subDepartment, workZone } = {}) {
+  const sub = normalizeSubDepartment(subDepartment, department);
   return {
-    subDepartment: normalizeSubDepartment(subDepartment, department),
-    workZone: normalizeWorkZone(workZone, department, type)
+    subDepartment: sub,
+    workZone: normalizeWorkZone(workZone, department, type, sub)
   };
 }
 
@@ -285,6 +306,39 @@ function buildPdBreakdown(pdEquipments = [], pdMonthInspections = []) {
 }
 
 /**
+ * Build QA / QC (QC1 / QC2) breakdown for Dashboard.
+ * QA has no sub-split, whereas QC is split into QC1 and QC2.
+ */
+function buildQaqcBreakdown(qaqcEquipments = [], qaqcMonthInspections = []) {
+  const activeEqs = qaqcEquipments.filter(e => e && e.isActive !== false);
+  const qaEqs = activeEqs.filter(e => normalizeSubDepartment(e.subDepartment, 'QAQC') === 'QA');
+  const qcEqs = activeEqs.filter(e => normalizeSubDepartment(e.subDepartment, 'QAQC') === 'QC');
+  const qc1Eqs = qcEqs.filter(e => normalizeWorkZone(e.workZone, 'QAQC', e.type, 'QC') === 'QC1');
+  const qc2Eqs = qcEqs.filter(e => normalizeWorkZone(e.workZone, 'QAQC', e.type, 'QC') === 'QC2');
+  const qcUnassignedEqs = qcEqs.filter(e => !normalizeWorkZone(e.workZone, 'QAQC', e.type, 'QC'));
+  const unassignedEqs = activeEqs.filter(e => !normalizeSubDepartment(e.subDepartment, 'QAQC'));
+
+  return {
+    QA: {
+      subDepartment: 'QA',
+      label: 'ฝ่ายประกันคุณภาพ (QA)',
+      ...summarizeSlice(qaEqs, qaqcMonthInspections)
+    },
+    QC: {
+      subDepartment: 'QC',
+      label: 'ฝ่ายควบคุมคุณภาพ (QC)',
+      ...summarizeSlice(qcEqs, qaqcMonthInspections),
+      groups: {
+        QC1: { label: 'QC1', frequency: 'monthly', ...summarizeSlice(qc1Eqs, qaqcMonthInspections) },
+        QC2: { label: 'QC2', frequency: 'monthly', ...summarizeSlice(qc2Eqs, qaqcMonthInspections) },
+        unassignedZone: { label: 'QC ยังไม่ระบุกลุ่ม (QC1 / QC2)', frequency: 'monthly', ...summarizeSlice(qcUnassignedEqs, qaqcMonthInspections) }
+      }
+    },
+    unassigned: summarizeSlice(unassignedEqs, qaqcMonthInspections)
+  };
+}
+
+/**
  * Build daily-to-monthly calendar summary rows for daily-inspected equipment (Cranes & Hoists).
  */
 function buildDailyMonthlyMatrix(equipments = [], monthInspections = [], month) {
@@ -373,6 +427,8 @@ function buildDailyMonthlyMatrix(equipments = [], monthInspections = [], month) 
 module.exports = {
   VALID_PD_SUB_DEPARTMENTS,
   VALID_WORK_ZONES,
+  VALID_QAQC_SUB_DEPARTMENTS,
+  VALID_QC_WORK_ZONES,
   DAILY_EQUIPMENT_TYPES,
   normalizeSubDepartment,
   normalizeWorkZone,
@@ -384,6 +440,7 @@ module.exports = {
   getDaysInMonth,
   summarizeEquipmentsForMonth,
   buildPdBreakdown,
+  buildQaqcBreakdown,
   buildDailyMonthlyMatrix,
   isStickerRecordActive
 };

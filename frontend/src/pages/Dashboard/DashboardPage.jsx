@@ -455,7 +455,7 @@ export default function DashboardPage() {
     )
   }
 
-  const { overall, departments, pdBreakdown } = data
+  const { overall, departments, pdBreakdown, qaqcBreakdown } = data
   const pendingDefectCount = overall.pendingDefects ?? defects.filter(d => d.repairStatus !== 'repaired').length
 
   const chartData = departments.map(d => ({
@@ -817,6 +817,136 @@ export default function DashboardPage() {
           {pdBreakdown.unassigned?.totalEquipment > 0 && (
             <div className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3.5 py-2 flex items-center justify-between gap-2">
               <span>⚠️ มีอุปกรณ์ในแผนก PD ที่ยังไม่ได้ระบุสายการผลิต (PD1 / PD2) จำนวน {pdBreakdown.unassigned.totalEquipment} เครื่อง</span>
+              <button
+                type="button"
+                onClick={() => navigate('/equipment')}
+                className="font-bold text-amber-900 underline whitespace-nowrap"
+              >
+                จัดกลุ่มที่ทะเบียนอุปกรณ์
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* QAQC SUB-DEPARTMENT BREAKDOWN (QA [no split] / QC -> QC1, QC2) */}
+      {qaqcBreakdown && (
+        <div className="bg-white rounded-3xl border border-pink-200/80 shadow-sm p-5 sm:p-6 space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <h2 className="text-base font-bold text-gray-900 flex items-center gap-2">
+                <Layers className="w-5 h-5 text-pink-600" />
+                โครงสร้างแผนก QAQC (QA · QC1 / QC2)
+              </h2>
+              <p className="text-xs text-gray-500 mt-0.5">
+                แยกติดตามผลประจำเดือน {formatMonth(month)} — ส่วน QA (ไม่มีกลุ่มย่อย) และส่วน QC แยกเป็น QC1 และ QC2
+              </p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            {qaqcBreakdown.QA && (
+              <div className="p-4 rounded-2xl border border-pink-100 bg-pink-50/30 space-y-3">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <span className="font-extrabold text-sm text-pink-950">{qaqcBreakdown.QA.label}</span>
+                    <span className="ml-2 text-xs font-bold text-pink-700 bg-pink-100 px-2 py-0.5 rounded-full">
+                      รวม {qaqcBreakdown.QA.totalEquipment} เครื่อง
+                    </span>
+                  </div>
+                  <span className="text-xs font-extrabold text-pink-700">
+                    ตรวจแล้ว {qaqcBreakdown.QA.inspected}/{qaqcBreakdown.QA.totalEquipment} ({qaqcBreakdown.QA.completionRate}%)
+                  </span>
+                </div>
+
+                <div className="p-3 rounded-xl border border-gray-200/80 bg-white space-y-1.5">
+                  <div className="flex items-center justify-between gap-2 text-xs">
+                    <div className="font-bold text-gray-900 flex items-center gap-1.5">
+                      <span>🔬</span>
+                      <span>QA (ไม่มีกลุ่มย่อย)</span>
+                    </div>
+                    <span className={`font-bold ${qaqcBreakdown.QA.completionRate === 100 && qaqcBreakdown.QA.totalEquipment > 0 ? 'text-green-600' : 'text-pink-700'}`}>
+                      {qaqcBreakdown.QA.inspected}/{qaqcBreakdown.QA.totalEquipment} ({qaqcBreakdown.QA.completionRate}%)
+                    </span>
+                  </div>
+                  <div className="w-full bg-gray-100 h-1.5 rounded-full overflow-hidden">
+                    <div
+                      className={`h-full rounded-full ${qaqcBreakdown.QA.completionRate === 100 && qaqcBreakdown.QA.totalEquipment > 0 ? 'bg-green-500' : 'bg-pink-600'}`}
+                      style={{ width: `${qaqcBreakdown.QA.completionRate}%` }}
+                    />
+                  </div>
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-gray-500">
+                    <span>ตรวจเช็คประจำเดือน</span>
+                    <div className="flex items-center gap-2">
+                      <span className="text-green-600 font-semibold">ผ่าน: {qaqcBreakdown.QA.passed}</span>
+                      <span className={qaqcBreakdown.QA.failed > 0 ? 'text-red-600 font-bold' : ''}>ไม่ผ่าน: {qaqcBreakdown.QA.failed}</span>
+                      <span>รอตรวจ: {qaqcBreakdown.QA.pending}</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {qaqcBreakdown.QC && (
+              <div className="p-4 rounded-2xl border border-pink-100 bg-pink-50/30 space-y-3">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <span className="font-extrabold text-sm text-pink-950">{qaqcBreakdown.QC.label}</span>
+                    <span className="ml-2 text-xs font-bold text-pink-700 bg-pink-100 px-2 py-0.5 rounded-full">
+                      รวม {qaqcBreakdown.QC.totalEquipment} เครื่อง
+                    </span>
+                  </div>
+                  <span className="text-xs font-extrabold text-pink-700">
+                    ตรวจแล้ว {qaqcBreakdown.QC.inspected}/{qaqcBreakdown.QC.totalEquipment} ({qaqcBreakdown.QC.completionRate}%)
+                  </span>
+                </div>
+
+                <div className="space-y-2">
+                  {[
+                    { key: 'QC1', data: qaqcBreakdown.QC.groups.QC1, icon: '🧪', sub: 'ตรวจเช็คประจำเดือน' },
+                    { key: 'QC2', data: qaqcBreakdown.QC.groups.QC2, icon: '⚗️', sub: 'ตรวจเช็คประจำเดือน' }
+                  ].map(({ key, data: g, icon, sub }) => (
+                    <div key={key} className="p-3 rounded-xl border border-gray-200/80 bg-white">
+                      <div className="flex items-center justify-between gap-2 text-xs">
+                        <div className="font-bold text-gray-900 flex items-center gap-1.5">
+                          <span>{icon}</span>
+                          <span>QC · {g.label}</span>
+                        </div>
+                        <span className={`font-bold ${g.completionRate === 100 && g.totalEquipment > 0 ? 'text-green-600' : 'text-pink-700'}`}>
+                          {g.inspected}/{g.totalEquipment} ({g.completionRate}%)
+                        </span>
+                      </div>
+                      <div className="w-full bg-gray-100 h-1.5 rounded-full overflow-hidden my-1.5">
+                        <div
+                          className={`h-full rounded-full ${g.completionRate === 100 && g.totalEquipment > 0 ? 'bg-green-500' : 'bg-pink-600'}`}
+                          style={{ width: `${g.completionRate}%` }}
+                        />
+                      </div>
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-gray-500">
+                        <span>{sub}</span>
+                        <div className="flex items-center gap-2">
+                          <span className="text-green-600 font-semibold">ผ่าน: {g.passed}</span>
+                          <span className={g.failed > 0 ? 'text-red-600 font-bold' : ''}>ไม่ผ่าน: {g.failed}</span>
+                          <span>รอตรวจ: {g.pending}</span>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+
+                  {qaqcBreakdown.QC.groups.unassignedZone?.totalEquipment > 0 && (
+                    <div className="text-[11px] text-amber-700 bg-amber-50 border border-amber-200 rounded-xl px-3 py-1.5 flex justify-between">
+                      <span>⚠️ เครื่องใน QC ที่ยังไม่ระบุกลุ่มย่อย (QC1 / QC2)</span>
+                      <strong>{qaqcBreakdown.QC.groups.unassignedZone.totalEquipment} เครื่อง</strong>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+
+          {qaqcBreakdown.unassigned?.totalEquipment > 0 && (
+            <div className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3.5 py-2 flex items-center justify-between gap-2">
+              <span>⚠️ มีอุปกรณ์ในแผนก QAQC ที่ยังไม่ได้ระบุหน่วยงานย่อย (QA / QC) จำนวน {qaqcBreakdown.unassigned.totalEquipment} เครื่อง</span>
               <button
                 type="button"
                 onClick={() => navigate('/equipment')}

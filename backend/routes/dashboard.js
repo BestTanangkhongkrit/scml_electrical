@@ -6,6 +6,7 @@ const { protect } = require('../middleware/auth');
 const {
   summarizeEquipmentsForMonth,
   buildPdBreakdown,
+  buildQaqcBreakdown,
   getBangkokDateString,
   isStickerRecordActive
 } = require('../utils/inspectionSummary');
@@ -39,6 +40,7 @@ router.get('/summary', protect, async (req, res) => {
   try {
     const month = resolveQueryMonth(req.query.month);
     let pdBreakdown = null;
+    let qaqcBreakdown = null;
 
     // Fetch active equipment, month inspections, and sticker records in 3 batched queries
     const [allActiveEquipments, allMonthInspections, allStickerRecords] = await Promise.all([
@@ -82,6 +84,8 @@ router.get('/summary', protect, async (req, res) => {
       const rollup = summarizeEquipmentsForMonth(deptEquipments, deptInspections);
       if (dept === 'PD') {
         pdBreakdown = buildPdBreakdown(deptEquipments, deptInspections);
+      } else if (dept === 'QAQC') {
+        qaqcBreakdown = buildQaqcBreakdown(deptEquipments, deptInspections);
       }
 
       const stickerActive = isStickerRecordActive(stickerRecord, deptEquipments, deptInspections);
@@ -99,7 +103,8 @@ router.get('/summary', protect, async (req, res) => {
         pendingDefects: rollup.pendingDefects,
         completionRate: rollup.completionRate,
         stickerStatus: stickerActive ? stickerRecord.status : 'not_requested',
-        ...(dept === 'PD' ? { pdBreakdown } : {})
+        ...(dept === 'PD' ? { pdBreakdown } : {}),
+        ...(dept === 'QAQC' ? { qaqcBreakdown } : {})
       };
     });
 
@@ -122,7 +127,8 @@ router.get('/summary', protect, async (req, res) => {
       userDepartment: req.user.department,
       overall,
       departments: summary,
-      pdBreakdown
+      pdBreakdown,
+      qaqcBreakdown
     });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });

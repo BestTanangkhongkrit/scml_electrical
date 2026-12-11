@@ -8,15 +8,20 @@ import {
   PD_SUB_DEPARTMENTS,
   PD_WORK_ZONES,
   PD_GROUP_PRESETS,
+  QAQC_SUB_DEPARTMENTS,
+  QC_WORK_ZONES,
+  QAQC_GROUP_PRESETS,
   isDailyEquipment,
-  matchesPdGroupPreset
+  matchesPdGroupPreset,
+  matchesQaqcGroupPreset,
+  formatSubUnitLabel
 } from '../../utils/pdGroups'
 import toast from 'react-hot-toast'
 import { Plus, Search, Pencil, Trash2, ClipboardCheck, Zap, Building, Filter, CheckCircle2, AlertCircle, RefreshCw, History, ArrowRightLeft, PauseCircle, PlayCircle, Layers, Calendar } from 'lucide-react'
 
 const EQUIPMENT_TYPES = ALL_32_EQUIPMENT_TYPES
 
-function EquipmentModal({ eq, defaultDepartment, defaultPdGroup, onClose, onSaved }) {
+function EquipmentModal({ eq, defaultDepartment, defaultPdGroup, defaultQaqcGroup, onClose, onSaved }) {
   const { user } = useAuth()
   const isEdit = !!(eq?._id || eq?.id)
   const initialDept = eq?.department
@@ -25,9 +30,16 @@ function EquipmentModal({ eq, defaultDepartment, defaultPdGroup, onClose, onSave
   const presetDefault = initialDept === 'PD' && defaultPdGroup
     ? PD_GROUP_PRESETS.find(p => p.key === defaultPdGroup)
     : null
+  const qaqcPresetDefault = initialDept === 'QAQC' && defaultQaqcGroup
+    ? QAQC_GROUP_PRESETS.find(p => p.key === defaultQaqcGroup)
+    : null
   const defaultSubDept = eq?.subDepartment
-    || (initialDept === 'PD' && (defaultPdGroup === 'PD1' || defaultPdGroup === 'PD2') ? defaultPdGroup : (presetDefault?.subDepartment || ''))
-  const defaultZone = eq?.workZone || presetDefault?.workZone || ''
+    || (initialDept === 'PD' && (defaultPdGroup === 'PD1' || defaultPdGroup === 'PD2')
+      ? defaultPdGroup
+      : (initialDept === 'QAQC' && (defaultQaqcGroup === 'QA' || defaultQaqcGroup === 'QC')
+        ? defaultQaqcGroup
+        : (presetDefault?.subDepartment || qaqcPresetDefault?.subDepartment || '')))
+  const defaultZone = eq?.workZone || presetDefault?.workZone || qaqcPresetDefault?.workZone || ''
   const defaultType = presetDefault?.isCrane ? 'เครนและรอก' : EQUIPMENT_TYPES[0]
 
   const [form, setForm] = useState(
@@ -195,12 +207,33 @@ function EquipmentModal({ eq, defaultDepartment, defaultPdGroup, onClose, onSave
                 value={form.department}
                 onChange={e => {
                   const nextDept = e.target.value
-                  setForm(p => ({
-                    ...p,
-                    department: nextDept,
-                    subDepartment: nextDept === 'PD' ? p.subDepartment : '',
-                    workZone: nextDept === 'PD' ? (p.type === 'เครนและรอก' ? 'Mixing' : p.workZone) : ''
-                  }))
+                  setForm(p => {
+                    if (nextDept === 'PD') {
+                      return {
+                        ...p,
+                        department: nextDept,
+                        subDepartment: PD_SUB_DEPARTMENTS.includes(p.subDepartment) ? p.subDepartment : '',
+                        workZone: p.type === 'เครนและรอก'
+                          ? 'Mixing'
+                          : (PD_WORK_ZONES.includes(p.workZone) ? p.workZone : '')
+                      }
+                    }
+                    if (nextDept === 'QAQC') {
+                      const nextSub = QAQC_SUB_DEPARTMENTS.includes(p.subDepartment) ? p.subDepartment : ''
+                      return {
+                        ...p,
+                        department: nextDept,
+                        subDepartment: nextSub,
+                        workZone: nextSub === 'QC' && QC_WORK_ZONES.includes(p.workZone) ? p.workZone : ''
+                      }
+                    }
+                    return {
+                      ...p,
+                      department: nextDept,
+                      subDepartment: '',
+                      workZone: ''
+                    }
+                  })
                 }}
                 disabled={user.role === 'representative'}
               >
@@ -274,6 +307,59 @@ function EquipmentModal({ eq, defaultDepartment, defaultPdGroup, onClose, onSave
                     <span>เครนและรอกอยู่ฝั่ง Mixing โดยอัตโนมัติ และตรวจเช็คเป็นรายวันแล้วสรุปผลเป็นรายเดือน</span>
                   </div>
                 )}
+              </div>
+            )}
+
+            {form.department === 'QAQC' && (
+              <div className="sm:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 rounded-2xl bg-pink-50/70 border border-pink-200">
+                <div>
+                  <label className="block text-xs font-semibold text-pink-950 mb-1">
+                    หน่วยงานย่อยในแผนก QAQC (QA / QC)
+                  </label>
+                  <select
+                    className="input text-sm bg-white"
+                    value={form.subDepartment || ''}
+                    onChange={e => {
+                      const nextSub = e.target.value
+                      setForm(p => ({
+                        ...p,
+                        subDepartment: nextSub,
+                        workZone: nextSub === 'QC' ? (QC_WORK_ZONES.includes(p.workZone) ? p.workZone : '') : ''
+                      }))
+                    }}
+                  >
+                    <option value="">-- เลือกหน่วยงานย่อย --</option>
+                    <option value="QA">QA — ประกันคุณภาพ (ไม่มีกลุ่มย่อย)</option>
+                    <option value="QC">QC — ควบคุมคุณภาพ (แยก QC1 / QC2)</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-pink-950 mb-1">
+                    กลุ่มย่อยใน QC (QC1 / QC2)
+                  </label>
+                  <select
+                    className="input text-sm bg-white disabled:bg-gray-100 disabled:text-gray-500"
+                    value={form.subDepartment === 'QC' ? (form.workZone || '') : ''}
+                    onChange={e => setForm(p => ({ ...p, workZone: e.target.value }))}
+                    disabled={form.subDepartment !== 'QC'}
+                  >
+                    <option value="">
+                      {form.subDepartment === 'QA'
+                        ? '-- QA ไม่มีกลุ่มย่อยเพิ่มเติม --'
+                        : form.subDepartment === 'QC'
+                        ? '-- เลือก QC1 หรือ QC2 --'
+                        : '-- เลือก QC ก่อน --'}
+                    </option>
+                    {QC_WORK_ZONES.map(zone => (
+                      <option key={zone} value={zone}>{zone}</option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="sm:col-span-2 text-[11px] font-medium text-pink-900">
+                  ส่วน <strong>QA</strong> ไม่มีกลุ่มย่อยเพิ่มเติม · ส่วน <strong>QC</strong> แยกเป็น <strong>QC1</strong> และ <strong>QC2</strong>
+                </div>
               </div>
             )}
 
@@ -557,9 +643,7 @@ function EquipmentHistoryModal({ eq, onClose }) {
             </h3>
             <p className="text-xs text-gray-500 mt-0.5">
               {eq.name} · แผนก {eq.department}
-              {eq.department === 'PD' && (eq.subDepartment || eq.workZone)
-                ? ` (${[eq.subDepartment, eq.workZone ? `ฝั่ง ${eq.workZone}` : ''].filter(Boolean).join(' · ')})`
-                : ''}
+              {formatSubUnitLabel(eq) ? ` (${formatSubUnitLabel(eq)})` : ''}
             </p>
             {eq.notes && (
               <p className="text-[11px] text-gray-500 mt-0.5">รายละเอียดเพิ่มเติม: {eq.notes}</p>
@@ -628,6 +712,7 @@ export default function EquipmentPage() {
   const [search, setSearch] = useState('')
   const [deptFilter, setDeptFilter] = useState('')
   const [pdGroupFilter, setPdGroupFilter] = useState('')
+  const [qaqcGroupFilter, setQaqcGroupFilter] = useState('')
   const [typeFilter, setTypeFilter] = useState('')
   const [statusFilter, setStatusFilter] = useState('')
   const [modal, setModal] = useState(null) // null | 'add' | eq object
@@ -675,17 +760,30 @@ export default function EquipmentPage() {
   }
 
   const showPdGroups = deptFilter === 'PD' || user.department === 'PD'
+  const showQaqcGroups = deptFilter === 'QAQC' || user.department === 'QAQC'
   const activePdPreset = showPdGroups && pdGroupFilter
     ? PD_GROUP_PRESETS.find(p => p.key === pdGroupFilter)
     : null
+  const activeQaqcPreset = showQaqcGroups && qaqcGroupFilter
+    ? QAQC_GROUP_PRESETS.find(p => p.key === qaqcGroupFilter)
+    : null
 
   const pdScopedItems = items.filter(eq => {
-    if (!showPdGroups || !pdGroupFilter) return true
-    if (eq.department !== 'PD') return false
-    if (pdGroupFilter === 'PD1' || pdGroupFilter === 'PD2') {
-      return eq.subDepartment === pdGroupFilter
+    if (showPdGroups && pdGroupFilter) {
+      if (eq.department !== 'PD') return false
+      if (pdGroupFilter === 'PD1' || pdGroupFilter === 'PD2') {
+        return eq.subDepartment === pdGroupFilter
+      }
+      return activePdPreset ? matchesPdGroupPreset(eq, activePdPreset) : true
     }
-    return activePdPreset ? matchesPdGroupPreset(eq, activePdPreset) : true
+    if (showQaqcGroups && qaqcGroupFilter) {
+      if (eq.department !== 'QAQC') return false
+      if (qaqcGroupFilter === 'QA' || qaqcGroupFilter === 'QC') {
+        return eq.subDepartment === qaqcGroupFilter
+      }
+      return activeQaqcPreset ? matchesQaqcGroupPreset(eq, activeQaqcPreset) : true
+    }
+    return true
   })
 
   const itemTypeSet = new Set(pdScopedItems.map(e => e.type).filter(Boolean))
@@ -698,7 +796,7 @@ export default function EquipmentPage() {
     if (!loading && typeFilter && !pdScopedItems.some(e => e.type === typeFilter)) {
       setTypeFilter('')
     }
-  }, [items, loading, pdGroupFilter, typeFilter])
+  }, [items, loading, pdGroupFilter, qaqcGroupFilter, typeFilter])
 
   const filtered = pdScopedItems.filter(eq => {
     const q = search.toLowerCase()
@@ -772,7 +870,7 @@ export default function EquipmentPage() {
           </span>
           {deptFilter && (
             <button
-              onClick={() => { setDeptFilter(''); setPdGroupFilter(''); }}
+              onClick={() => { setDeptFilter(''); setPdGroupFilter(''); setQaqcGroupFilter(''); }}
               className="text-xs text-blue-600 hover:underline font-semibold"
             >
               แสดงทุกแผนก ({items.length})
@@ -791,6 +889,7 @@ export default function EquipmentPage() {
                   const next = isSelected ? '' : d
                   setDeptFilter(next)
                   if (next !== 'PD') setPdGroupFilter('')
+                  if (next !== 'QAQC') setQaqcGroupFilter('')
                 }}
                 className={`p-2.5 rounded-xl border text-left transition-all ${
                   isSelected
@@ -897,6 +996,88 @@ export default function EquipmentPage() {
             </div>
           </div>
         )}
+
+        {showQaqcGroups && (
+          <div className="pt-3 border-t border-gray-100 space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs font-bold text-pink-950 flex items-center gap-1.5">
+                <Layers className="w-3.5 h-3.5 text-pink-600" /> แยกกลุ่มภายในแผนก QAQC (QA · QC1 / QC2):
+              </span>
+              {qaqcGroupFilter && (
+                <button
+                  type="button"
+                  onClick={() => setQaqcGroupFilter('')}
+                  className="text-xs text-pink-700 hover:underline font-semibold"
+                >
+                  แสดงทั้งหมดใน QAQC ({items.filter(e => e.department === 'QAQC').length})
+                </button>
+              )}
+            </div>
+
+            <div className="flex flex-wrap gap-2 text-xs">
+              <button
+                type="button"
+                onClick={() => setQaqcGroupFilter('')}
+                className={`px-3 py-1.5 rounded-xl border font-semibold transition-all ${
+                  !qaqcGroupFilter
+                    ? 'bg-pink-600 text-white border-pink-600 shadow-sm'
+                    : 'bg-pink-50/60 text-pink-950 border-pink-200 hover:bg-pink-100'
+                }`}
+              >
+                ทั้งหมดใน QAQC ({items.filter(e => e.department === 'QAQC').length})
+              </button>
+              {QAQC_SUB_DEPARTMENTS.map(sub => {
+                const subCount = items.filter(e => e.department === 'QAQC' && e.subDepartment === sub).length
+                const isActive = qaqcGroupFilter === sub
+                return (
+                  <button
+                    key={sub}
+                    type="button"
+                    onClick={() => setQaqcGroupFilter(isActive ? '' : sub)}
+                    className={`px-3 py-1.5 rounded-xl border font-semibold transition-all ${
+                      isActive
+                        ? 'bg-pink-600 text-white border-pink-600 shadow-sm'
+                        : 'bg-pink-50/60 text-pink-950 border-pink-200 hover:bg-pink-100'
+                    }`}
+                  >
+                    {sub === 'QA' ? `QA · ประกันคุณภาพ (${subCount})` : `QC · ควบคุมคุณภาพ (${subCount})`}
+                  </button>
+                )
+              })}
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
+              {QAQC_GROUP_PRESETS.map(preset => {
+                const count = items.filter(e => matchesQaqcGroupPreset(e, preset)).length
+                const isSelected = qaqcGroupFilter === preset.key
+                return (
+                  <button
+                    key={preset.key}
+                    type="button"
+                    onClick={() => setQaqcGroupFilter(isSelected ? '' : preset.key)}
+                    className={`p-2.5 rounded-xl border text-left flex items-center justify-between gap-2 transition-all ${
+                      isSelected
+                        ? 'bg-pink-600 text-white border-pink-600 shadow-sm'
+                        : 'bg-gray-50 hover:bg-gray-100 text-gray-800 border-gray-200'
+                    }`}
+                  >
+                    <div className="min-w-0">
+                      <div className="font-bold truncate">{preset.label}</div>
+                      <div className={`text-[10px] mt-0.5 ${isSelected ? 'text-white/85' : 'text-gray-500'}`}>
+                        {preset.badge}
+                      </div>
+                    </div>
+                    <span className={`text-xs font-extrabold px-2 py-0.5 rounded-full flex-shrink-0 ${
+                      isSelected ? 'bg-white/20 text-white' : 'bg-white border border-gray-200 text-gray-800'
+                    }`}>
+                      {count}
+                    </span>
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Search & Type Filter */}
@@ -979,9 +1160,13 @@ export default function EquipmentPage() {
                     <span className="text-[11px] font-bold px-2 py-0.5 bg-gray-100 text-gray-700 rounded-md whitespace-nowrap">
                       {eq.department} · {DEPT_SHORT_NAMES[eq.department]}
                     </span>
-                    {eq.department === 'PD' && (eq.subDepartment || eq.workZone) && (
-                      <span className="text-[10px] font-bold px-2 py-0.5 bg-indigo-50 text-indigo-700 border border-indigo-200 rounded-md whitespace-nowrap">
-                        {[eq.subDepartment, eq.workZone ? `ฝั่ง ${eq.workZone}` : ''].filter(Boolean).join(' · ')}
+                    {formatSubUnitLabel(eq) && (
+                      <span className={`text-[10px] font-bold px-2 py-0.5 border rounded-md whitespace-nowrap ${
+                        eq.department === 'QAQC'
+                          ? 'bg-pink-50 text-pink-700 border-pink-200'
+                          : 'bg-indigo-50 text-indigo-700 border-indigo-200'
+                      }`}>
+                        {formatSubUnitLabel(eq)}
                       </span>
                     )}
                   </div>
@@ -1088,6 +1273,7 @@ export default function EquipmentPage() {
           eq={modal === 'add' ? null : modal}
           defaultDepartment={deptFilter}
           defaultPdGroup={pdGroupFilter}
+          defaultQaqcGroup={qaqcGroupFilter}
           onClose={() => setModal(null)}
           onSaved={() => { setModal(null); load(); }}
         />

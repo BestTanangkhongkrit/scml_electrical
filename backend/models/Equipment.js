@@ -27,12 +27,12 @@ const equipmentSchema = new mongoose.Schema({
   },
   subDepartment: {
     type: String,
-    enum: ['', 'PD1', 'PD2'],
+    enum: ['', 'PD1', 'PD2', 'QA', 'QC'],
     default: ''
   },
   workZone: {
     type: String,
-    enum: ['', 'Mixing', 'Packing'],
+    enum: ['', 'Mixing', 'Packing', 'QC1', 'QC2'],
     default: ''
   },
   location: {

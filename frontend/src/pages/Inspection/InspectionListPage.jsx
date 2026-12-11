@@ -6,6 +6,8 @@ import { DEPARTMENTS, DEPT_NAMES, formatDate, getCurrentMonth, formatMonth } fro
 import {
   PD_SUB_DEPARTMENTS,
   PD_WORK_ZONES,
+  QAQC_SUB_DEPARTMENTS,
+  QC_WORK_ZONES,
   isDailyEquipment,
   getBangkokTodayDate,
   formatPdLocationLabel
@@ -337,10 +339,8 @@ export default function InspectionListPage() {
             onChange={e => {
               const next = e.target.value
               setDeptFilter(next)
-              if (next !== 'PD') {
-                setPdSubFilter('')
-                setPdZoneFilter('')
-              }
+              setPdSubFilter('')
+              setPdZoneFilter('')
             }}
           >
             <option value="">ทุกแผนก (7 แผนก)</option>
@@ -372,6 +372,40 @@ export default function InspectionListPage() {
                 <option value="">ทุกฝั่ง (Mixing / Packing)</option>
                 {PD_WORK_ZONES.map(z => (
                   <option key={z} value={z}>ฝั่ง {z}</option>
+                ))}
+              </select>
+            )}
+          </>
+        )}
+
+        {(deptFilter === 'QAQC' || user?.department === 'QAQC') && (
+          <>
+            <select
+              className="input w-auto text-xs sm:text-sm py-2 bg-pink-50/60 border-pink-200"
+              value={pdSubFilter}
+              onChange={e => {
+                const nextSub = e.target.value
+                setPdSubFilter(nextSub)
+                if (nextSub !== 'QC') setPdZoneFilter('')
+              }}
+            >
+              <option value="">QA & QC (ทั้งหมด)</option>
+              {QAQC_SUB_DEPARTMENTS.map(sub => (
+                <option key={sub} value={sub}>
+                  {sub === 'QA' ? 'QA — ประกันคุณภาพ (ไม่แยก)' : 'QC — ควบคุมคุณภาพ'}
+                </option>
+              ))}
+            </select>
+
+            {activeTab === 'list' && pdSubFilter !== 'QA' && (
+              <select
+                className="input w-auto text-xs sm:text-sm py-2 bg-pink-50/60 border-pink-200"
+                value={pdZoneFilter}
+                onChange={e => setPdZoneFilter(e.target.value)}
+              >
+                <option value="">ทุกกลุ่ม QC (QC1 / QC2)</option>
+                {QC_WORK_ZONES.map(z => (
+                  <option key={z} value={z}>{z}</option>
                 ))}
               </select>
             )}

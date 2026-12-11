@@ -1,11 +1,41 @@
 /**
- * Shared frontend helpers for PD sub-unit structure (PD1 / PD2 + Mixing / Packing)
+ * Shared frontend helpers for PD sub-unit structure (PD1 / PD2 + Mixing / Packing),
+ * QAQC sub-unit structure (QA [no split] / QC -> QC1 / QC2),
  * and daily-to-monthly inspection indicators (Cranes & Hoists).
  */
 
 export const PD_SUB_DEPARTMENTS = ['PD1', 'PD2']
 export const PD_WORK_ZONES = ['Mixing', 'Packing']
+export const QAQC_SUB_DEPARTMENTS = ['QA', 'QC']
+export const QC_WORK_ZONES = ['QC1', 'QC2']
 export const DAILY_EQUIPMENT_TYPES = ['เครนและรอก']
+
+export const QAQC_GROUP_PRESETS = [
+  {
+    key: 'QA',
+    subDepartment: 'QA',
+    workZone: '',
+    shortLabel: 'QA',
+    label: 'QA · ประกันคุณภาพ',
+    badge: 'ไม่มีกลุ่มย่อย · ตรวจรายเดือน'
+  },
+  {
+    key: 'QC_QC1',
+    subDepartment: 'QC',
+    workZone: 'QC1',
+    shortLabel: 'QC1',
+    label: 'QC · QC1',
+    badge: 'ควบคุมคุณภาพ 1 · ตรวจรายเดือน'
+  },
+  {
+    key: 'QC_QC2',
+    subDepartment: 'QC',
+    workZone: 'QC2',
+    shortLabel: 'QC2',
+    label: 'QC · QC2',
+    badge: 'ควบคุมคุณภาพ 2 · ตรวจรายเดือน'
+  }
+]
 
 export const PD_GROUP_PRESETS = [
   {
@@ -81,7 +111,23 @@ export function matchesPdGroupPreset(eq, preset) {
   return !isDailyEquipment(eq) && eq.workZone === preset.workZone
 }
 
-export function formatPdLocationLabel(eq) {
-  if (!eq || eq.department !== 'PD') return ''
-  return [eq.subDepartment, eq.workZone].filter(Boolean).join(' · ')
+export function matchesQaqcGroupPreset(eq, preset) {
+  if (!eq || !preset || eq.department !== 'QAQC') return false
+  if (eq.subDepartment !== preset.subDepartment) return false
+  if (preset.subDepartment === 'QA') return true
+  return eq.workZone === preset.workZone
 }
+
+export function formatPdLocationLabel(eq) {
+  if (!eq) return ''
+  if (eq.department === 'PD') {
+    return [eq.subDepartment, eq.workZone ? `ฝั่ง ${eq.workZone}` : ''].filter(Boolean).join(' · ')
+  }
+  if (eq.department === 'QAQC') {
+    if (eq.subDepartment === 'QA') return 'QA'
+    return [eq.subDepartment, eq.workZone].filter(Boolean).join(' · ')
+  }
+  return ''
+}
+
+export const formatSubUnitLabel = formatPdLocationLabel
