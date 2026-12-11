@@ -10,7 +10,7 @@ import {
 import {
   AlertTriangle, CheckCircle, Clock, Zap, Tag, TrendingUp,
   ClipboardCheck, UserCheck, Cloud, Database, ArrowRight, Plus,
-  ChevronLeft, ChevronRight, PieChart as PieChartIcon, ShieldCheck
+  ChevronLeft, ChevronRight, PieChart as PieChartIcon, ShieldCheck, Layers, Calendar
 } from 'lucide-react'
 
 const StatCard = ({ icon: Icon, label, value, color, sub, textColor = 'text-gray-900' }) => (
@@ -382,7 +382,7 @@ export default function DashboardPage() {
 
   if (!data) return null
 
-  const { overall, departments } = data
+  const { overall, departments, pdBreakdown } = data
 
   const chartData = departments.map(d => ({
     name: d.department,
@@ -612,6 +612,114 @@ export default function DashboardPage() {
           })}
         </div>
       </div>
+
+      {/* PD SUB-DEPARTMENT & CRANE DAILY->MONTHLY BREAKDOWN */}
+      {pdBreakdown && (
+        <div className="bg-white rounded-3xl border border-indigo-200/80 shadow-sm p-5 sm:p-6 space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <h2 className="text-base font-bold text-gray-900 flex items-center gap-2">
+                <Layers className="w-5 h-5 text-indigo-600" />
+                โครงสร้างแผนก PD (PD1 / PD2 · Mixing / Packing / เครนและรอกรายวัน)
+              </h2>
+              <p className="text-xs text-gray-500 mt-0.5">
+                แยกติดตามผลประจำเดือน {formatMonth(month)} โดย "เครนและรอก (Mixing)" ตรวจรายวันแล้วสรุปผลรายเดือนอัตโนมัติ
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => navigate('/inspection?tab=daily')}
+              className="btn-secondary text-xs py-2 px-3 rounded-xl flex items-center gap-1.5 self-start sm:self-auto"
+            >
+              <Calendar className="w-4 h-4 text-sky-600" />
+              ตารางตรวจรายวัน → รายเดือน (เครนและรอก)
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            {['PD1', 'PD2'].map(lineKey => {
+              const line = pdBreakdown[lineKey]
+              if (!line) return null
+              const groupList = [
+                { key: 'mixing', data: line.groups.mixing, icon: '🥣', sub: 'ตรวจเช็คประจำเดือน' },
+                { key: 'packing', data: line.groups.packing, icon: '📦', sub: 'ตรวจเช็คประจำเดือน' },
+                { key: 'crane', data: line.groups.crane, icon: '🏗️', sub: `ตรวจรายวัน → สรุปรายเดือน (${line.groups.crane.daysInspectedTotal || 0} วันสะสม)` }
+              ]
+
+              return (
+                <div key={lineKey} className="p-4 rounded-2xl border border-indigo-100 bg-indigo-50/30 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <span className="font-extrabold text-sm text-indigo-950">{line.label}</span>
+                      <span className="ml-2 text-xs font-bold text-indigo-700 bg-indigo-100 px-2 py-0.5 rounded-full">
+                        รวม {line.totalEquipment} เครื่อง
+                      </span>
+                    </div>
+                    <span className="text-xs font-extrabold text-blue-700">
+                      ตรวจแล้ว {line.inspected}/{line.totalEquipment} ({line.completionRate}%)
+                    </span>
+                  </div>
+
+                  <div className="space-y-2">
+                    {groupList.map(({ key, data: g, icon, sub }) => (
+                      <div
+                        key={key}
+                        className={`p-3 rounded-xl border bg-white ${
+                          key === 'crane' ? 'border-sky-200 bg-sky-50/40' : 'border-gray-200/80'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2 text-xs">
+                          <div className="font-bold text-gray-900 flex items-center gap-1.5">
+                            <span>{icon}</span>
+                            <span>{g.label}</span>
+                          </div>
+                          <span className={`font-bold ${g.completionRate === 100 && g.totalEquipment > 0 ? 'text-green-600' : 'text-blue-700'}`}>
+                            {g.inspected}/{g.totalEquipment} ({g.completionRate}%)
+                          </span>
+                        </div>
+                        <div className="w-full bg-gray-100 h-1.5 rounded-full overflow-hidden my-1.5">
+                          <div
+                            className={`h-full rounded-full ${g.completionRate === 100 && g.totalEquipment > 0 ? 'bg-green-500' : key === 'crane' ? 'bg-sky-500' : 'bg-blue-600'}`}
+                            style={{ width: `${g.completionRate}%` }}
+                          />
+                        </div>
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-gray-500">
+                          <span>{sub}</span>
+                          <div className="flex items-center gap-2">
+                            <span className="text-green-600 font-semibold">ผ่าน: {g.passed}</span>
+                            <span className={g.failed > 0 ? 'text-red-600 font-bold' : ''}>ไม่ผ่าน: {g.failed}</span>
+                            <span>รอตรวจ: {g.pending}</span>
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+
+                    {line.groups.unassignedZone?.totalEquipment > 0 && (
+                      <div className="text-[11px] text-amber-700 bg-amber-50 border border-amber-200 rounded-xl px-3 py-1.5 flex justify-between">
+                        <span>⚠️ เครื่องใน {lineKey} ที่ยังไม่ระบุฝั่ง (Mixing/Packing)</span>
+                        <strong>{line.groups.unassignedZone.totalEquipment} เครื่อง</strong>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+
+          {pdBreakdown.unassigned?.totalEquipment > 0 && (
+            <div className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3.5 py-2 flex items-center justify-between gap-2">
+              <span>⚠️ มีอุปกรณ์ในแผนก PD ที่ยังไม่ได้ระบุสายการผลิต (PD1 / PD2) จำนวน {pdBreakdown.unassigned.totalEquipment} เครื่อง</span>
+              <button
+                type="button"
+                onClick={() => navigate('/equipment')}
+                className="font-bold text-amber-900 underline whitespace-nowrap"
+              >
+                จัดกลุ่มที่ทะเบียนอุปกรณ์
+              </button>
+            </div>
+          )}
+        </div>
+      )}
 
       {/* DEFECT ALERTS LIST (If Any) */}
       {defects.length > 0 && (

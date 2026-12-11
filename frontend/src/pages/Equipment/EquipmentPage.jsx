@@ -4,24 +4,40 @@ import api from '../../utils/api'
 import { useAuth } from '../../contexts/AuthContext'
 import { DEPARTMENTS, DEPT_NAMES, DEPT_SHORT_NAMES, formatDate } from '../../utils/constants'
 import { ALL_32_EQUIPMENT_TYPES } from '../../utils/checklists'
+import {
+  PD_SUB_DEPARTMENTS,
+  PD_WORK_ZONES,
+  PD_GROUP_PRESETS,
+  isDailyEquipment,
+  matchesPdGroupPreset
+} from '../../utils/pdGroups'
 import toast from 'react-hot-toast'
-import { Plus, Search, Pencil, Trash2, ClipboardCheck, Zap, Building, Filter, CheckCircle2, AlertCircle, RefreshCw, History, ArrowRightLeft, PauseCircle, PlayCircle } from 'lucide-react'
+import { Plus, Search, Pencil, Trash2, ClipboardCheck, Zap, Building, Filter, CheckCircle2, AlertCircle, RefreshCw, History, ArrowRightLeft, PauseCircle, PlayCircle, Layers, Calendar } from 'lucide-react'
 
 const EQUIPMENT_TYPES = ALL_32_EQUIPMENT_TYPES
 
-function EquipmentModal({ eq, defaultDepartment, onClose, onSaved }) {
+function EquipmentModal({ eq, defaultDepartment, defaultPdGroup, onClose, onSaved }) {
   const { user } = useAuth()
   const isEdit = !!(eq?._id || eq?.id)
   const initialDept = eq?.department
     || (DEPARTMENTS.includes(defaultDepartment) ? defaultDepartment : null)
     || (DEPARTMENTS.includes(user.department) ? user.department : 'PD')
+  const presetDefault = initialDept === 'PD' && defaultPdGroup
+    ? PD_GROUP_PRESETS.find(p => p.key === defaultPdGroup)
+    : null
+  const defaultSubDept = eq?.subDepartment
+    || (initialDept === 'PD' && (defaultPdGroup === 'PD1' || defaultPdGroup === 'PD2') ? defaultPdGroup : (presetDefault?.subDepartment || ''))
+  const defaultZone = eq?.workZone || presetDefault?.workZone || ''
+  const defaultType = presetDefault?.isCrane ? 'เครนและรอก' : EQUIPMENT_TYPES[0]
 
   const [form, setForm] = useState(
     eq || {
       assetId: '',
       name: '',
-      type: EQUIPMENT_TYPES[0],
+      type: defaultType,
       department: initialDept,
+      subDepartment: defaultSubDept,
+      workZone: defaultZone,
       location: '',
       responsibleArea: '',
       responsiblePerson: '',
@@ -177,7 +193,15 @@ function EquipmentModal({ eq, defaultDepartment, onClose, onSaved }) {
               <select
                 className="input text-sm"
                 value={form.department}
-                onChange={e => setForm(p => ({ ...p, department: e.target.value }))}
+                onChange={e => {
+                  const nextDept = e.target.value
+                  setForm(p => ({
+                    ...p,
+                    department: nextDept,
+                    subDepartment: nextDept === 'PD' ? p.subDepartment : '',
+                    workZone: nextDept === 'PD' ? (p.type === 'เครนและรอก' ? 'Mixing' : p.workZone) : ''
+                  }))
+                }}
                 disabled={user.role === 'representative'}
               >
                 {DEPARTMENTS.map(d => (
@@ -193,7 +217,14 @@ function EquipmentModal({ eq, defaultDepartment, onClose, onSaved }) {
               <select
                 className="input text-sm"
                 value={form.type}
-                onChange={e => setForm(p => ({ ...p, type: e.target.value }))}
+                onChange={e => {
+                  const nextType = e.target.value
+                  setForm(p => ({
+                    ...p,
+                    type: nextType,
+                    workZone: p.department === 'PD' && nextType === 'เครนและรอก' ? 'Mixing' : p.workZone
+                  }))
+                }}
                 required
               >
                 {EQUIPMENT_TYPES.map(t => (
@@ -201,6 +232,57 @@ function EquipmentModal({ eq, defaultDepartment, onClose, onSaved }) {
                 ))}
               </select>
             </div>
+
+            {form.department === 'PD' && (
+              <div className="sm:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 rounded-2xl bg-indigo-50/70 border border-indigo-200">
+                <div>
+                  <label className="block text-xs font-semibold text-indigo-950 mb-1">
+                    หน่วยงานย่อยในแผนก PD (PD1 / PD2)
+                  </label>
+                  <select
+                    className="input text-sm bg-white"
+                    value={form.subDepartment || ''}
+                    onChange={e => setForm(p => ({ ...p, subDepartment: e.target.value }))}
+                  >
+                    <option value="">-- เลือกสายการผลิต --</option>
+                    {PD_SUB_DEPARTMENTS.map(sub => (
+                      <option key={sub} value={sub}>{sub} — ฝ่ายผลิต {sub.replace('PD', '')}</option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-indigo-950 mb-1">
+                    ฝั่งงาน (Mixing / Packing)
+                  </label>
+                  <select
+                    className="input text-sm bg-white"
+                    value={form.type === 'เครนและรอก' ? 'Mixing' : (form.workZone || '')}
+                    onChange={e => setForm(p => ({ ...p, workZone: e.target.value }))}
+                    disabled={form.type === 'เครนและรอก'}
+                  >
+                    <option value="">-- เลือกฝั่งงาน --</option>
+                    {PD_WORK_ZONES.map(zone => (
+                      <option key={zone} value={zone}>ฝั่ง {zone}</option>
+                    ))}
+                  </select>
+                </div>
+
+                {form.type === 'เครนและรอก' && (
+                  <div className="sm:col-span-2 text-[11px] font-medium text-indigo-800 flex items-center gap-1.5">
+                    <Calendar className="w-3.5 h-3.5 text-indigo-600 flex-shrink-0" />
+                    <span>เครนและรอกอยู่ฝั่ง Mixing โดยอัตโนมัติ และตรวจเช็คเป็นรายวันแล้วสรุปผลเป็นรายเดือน</span>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {form.department !== 'PD' && isDailyEquipment(form) && (
+              <div className="sm:col-span-2 px-3 py-2 rounded-xl bg-sky-50 border border-sky-200 text-xs text-sky-900 flex items-center gap-1.5">
+                <Calendar className="w-4 h-4 text-sky-600 flex-shrink-0" />
+                <span>อุปกรณ์ประเภท "เครนและรอก" ใช้การตรวจเช็คเป็นรายวัน แล้วสรุปผลเป็นรายเดือนโดยอัตโนมัติ</span>
+              </div>
+            )}
 
             {isMovingDepartment && (
               <div className="sm:col-span-2 p-3 rounded-xl bg-blue-50 border border-blue-200 text-xs text-blue-900 flex items-start gap-2">
@@ -473,7 +555,12 @@ function EquipmentHistoryModal({ eq, onClose }) {
               <History className="w-5 h-5 text-blue-600" />
               ประวัติการตรวจเช็คอุปกรณ์ ({eq.assetId})
             </h3>
-            <p className="text-xs text-gray-500 mt-0.5">{eq.name} · แผนก {eq.department}</p>
+            <p className="text-xs text-gray-500 mt-0.5">
+              {eq.name} · แผนก {eq.department}
+              {eq.department === 'PD' && (eq.subDepartment || eq.workZone)
+                ? ` (${[eq.subDepartment, eq.workZone ? `ฝั่ง ${eq.workZone}` : ''].filter(Boolean).join(' · ')})`
+                : ''}
+            </p>
             {eq.notes && (
               <p className="text-[11px] text-gray-500 mt-0.5">รายละเอียดเพิ่มเติม: {eq.notes}</p>
             )}
@@ -494,6 +581,11 @@ function EquipmentHistoryModal({ eq, onClose }) {
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-1.5">
                       <span className="font-bold text-gray-900">รอบเดือน {item.inspectionMonth}</span>
+                      {(item.inspectionFrequency === 'daily' || isDailyEquipment(eq)) && (
+                        <span className="px-2 py-0.5 rounded-full bg-sky-100 text-sky-800 font-semibold text-[10px]">
+                          ตรวจรายวัน{item.inspectionDate ? ` (${item.inspectionDate})` : ''}
+                        </span>
+                      )}
                       {wasMoved && (
                         <span className="px-2 py-0.5 rounded-md bg-amber-100 text-amber-800 font-semibold text-[11px]">
                           รหัสขณะตรวจ: {item.equipmentAssetId} ({item.department})
@@ -535,6 +627,7 @@ export default function EquipmentPage() {
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
   const [deptFilter, setDeptFilter] = useState('')
+  const [pdGroupFilter, setPdGroupFilter] = useState('')
   const [typeFilter, setTypeFilter] = useState('')
   const [statusFilter, setStatusFilter] = useState('')
   const [modal, setModal] = useState(null) // null | 'add' | eq object
@@ -581,23 +674,39 @@ export default function EquipmentPage() {
     }
   }
 
-  const itemTypeSet = new Set(items.map(e => e.type).filter(Boolean))
+  const showPdGroups = deptFilter === 'PD' || user.department === 'PD'
+  const activePdPreset = showPdGroups && pdGroupFilter
+    ? PD_GROUP_PRESETS.find(p => p.key === pdGroupFilter)
+    : null
+
+  const pdScopedItems = items.filter(eq => {
+    if (!showPdGroups || !pdGroupFilter) return true
+    if (eq.department !== 'PD') return false
+    if (pdGroupFilter === 'PD1' || pdGroupFilter === 'PD2') {
+      return eq.subDepartment === pdGroupFilter
+    }
+    return activePdPreset ? matchesPdGroupPreset(eq, activePdPreset) : true
+  })
+
+  const itemTypeSet = new Set(pdScopedItems.map(e => e.type).filter(Boolean))
   const availableTypes = [
     ...EQUIPMENT_TYPES.filter(t => itemTypeSet.has(t)),
     ...[...itemTypeSet].filter(t => !EQUIPMENT_TYPES.includes(t))
   ]
 
   useEffect(() => {
-    if (!loading && typeFilter && !items.some(e => e.type === typeFilter)) {
+    if (!loading && typeFilter && !pdScopedItems.some(e => e.type === typeFilter)) {
       setTypeFilter('')
     }
-  }, [items, loading, typeFilter])
+  }, [items, loading, pdGroupFilter, typeFilter])
 
-  const filtered = items.filter(eq => {
+  const filtered = pdScopedItems.filter(eq => {
     const q = search.toLowerCase()
     const matchesSearch = !q ||
       eq.assetId?.toLowerCase().includes(q) ||
       eq.name?.toLowerCase().includes(q) ||
+      eq.subDepartment?.toLowerCase().includes(q) ||
+      eq.workZone?.toLowerCase().includes(q) ||
       eq.location?.toLowerCase().includes(q) ||
       eq.responsibleArea?.toLowerCase().includes(q) ||
       eq.type?.toLowerCase().includes(q) ||
@@ -663,7 +772,7 @@ export default function EquipmentPage() {
           </span>
           {deptFilter && (
             <button
-              onClick={() => setDeptFilter('')}
+              onClick={() => { setDeptFilter(''); setPdGroupFilter(''); }}
               className="text-xs text-blue-600 hover:underline font-semibold"
             >
               แสดงทุกแผนก ({items.length})
@@ -678,7 +787,11 @@ export default function EquipmentPage() {
               <button
                 key={d}
                 type="button"
-                onClick={() => setDeptFilter(isSelected ? '' : d)}
+                onClick={() => {
+                  const next = isSelected ? '' : d
+                  setDeptFilter(next)
+                  if (next !== 'PD') setPdGroupFilter('')
+                }}
                 className={`p-2.5 rounded-xl border text-left transition-all ${
                   isSelected
                     ? 'bg-blue-600 text-white font-bold border-blue-600 shadow-md shadow-blue-500/20'
@@ -698,6 +811,92 @@ export default function EquipmentPage() {
             )
           })}
         </div>
+
+        {showPdGroups && (
+          <div className="pt-3 border-t border-gray-100 space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs font-bold text-indigo-900 flex items-center gap-1.5">
+                <Layers className="w-3.5 h-3.5 text-indigo-600" /> แยกกลุ่มภายในแผนก PD (PD1 / PD2 · Mixing / Packing / เครนและรอก):
+              </span>
+              {pdGroupFilter && (
+                <button
+                  type="button"
+                  onClick={() => setPdGroupFilter('')}
+                  className="text-xs text-indigo-600 hover:underline font-semibold"
+                >
+                  แสดงทั้งหมดใน PD ({items.filter(e => e.department === 'PD').length})
+                </button>
+              )}
+            </div>
+
+            <div className="flex flex-wrap gap-2 text-xs">
+              <button
+                type="button"
+                onClick={() => setPdGroupFilter('')}
+                className={`px-3 py-1.5 rounded-xl border font-semibold transition-all ${
+                  !pdGroupFilter
+                    ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm'
+                    : 'bg-indigo-50/60 text-indigo-900 border-indigo-200 hover:bg-indigo-100'
+                }`}
+              >
+                ทั้งหมดใน PD ({items.filter(e => e.department === 'PD').length})
+              </button>
+              {PD_SUB_DEPARTMENTS.map(sub => {
+                const subCount = items.filter(e => e.department === 'PD' && e.subDepartment === sub).length
+                const isActive = pdGroupFilter === sub
+                return (
+                  <button
+                    key={sub}
+                    type="button"
+                    onClick={() => setPdGroupFilter(isActive ? '' : sub)}
+                    className={`px-3 py-1.5 rounded-xl border font-semibold transition-all ${
+                      isActive
+                        ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm'
+                        : 'bg-indigo-50/60 text-indigo-900 border-indigo-200 hover:bg-indigo-100'
+                    }`}
+                  >
+                    {sub} · ฝ่ายผลิต {sub.replace('PD', '')} ({subCount})
+                  </button>
+                )
+              })}
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 text-xs">
+              {PD_GROUP_PRESETS.map(preset => {
+                const count = items.filter(e => matchesPdGroupPreset(e, preset)).length
+                const isSelected = pdGroupFilter === preset.key
+                return (
+                  <button
+                    key={preset.key}
+                    type="button"
+                    onClick={() => setPdGroupFilter(isSelected ? '' : preset.key)}
+                    className={`p-2.5 rounded-xl border text-left flex items-center justify-between gap-2 transition-all ${
+                      isSelected
+                        ? preset.isCrane
+                          ? 'bg-sky-600 text-white border-sky-600 shadow-sm'
+                          : 'bg-blue-600 text-white border-blue-600 shadow-sm'
+                        : preset.isCrane
+                        ? 'bg-sky-50/70 hover:bg-sky-100 text-sky-900 border-sky-200'
+                        : 'bg-gray-50 hover:bg-gray-100 text-gray-800 border-gray-200'
+                    }`}
+                  >
+                    <div className="min-w-0">
+                      <div className="font-bold truncate">{preset.label}</div>
+                      <div className={`text-[10px] mt-0.5 ${isSelected ? 'text-white/85' : preset.isCrane ? 'text-sky-700' : 'text-gray-500'}`}>
+                        {preset.badge}
+                      </div>
+                    </div>
+                    <span className={`text-xs font-extrabold px-2 py-0.5 rounded-full flex-shrink-0 ${
+                      isSelected ? 'bg-white/20 text-white' : 'bg-white border border-gray-200 text-gray-800'
+                    }`}>
+                      {count}
+                    </span>
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Search & Type Filter */}
@@ -770,10 +969,22 @@ export default function EquipmentPage() {
                     }`}>
                       {eq.isSuspended ? '⏸ งดใช้งานชั่วคราว' : '● ใช้งานปกติ'}
                     </span>
+                    {isDailyEquipment(eq) && (
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full border bg-sky-50 text-sky-700 border-sky-200">
+                        ตรวจรายวัน
+                      </span>
+                    )}
                   </div>
-                  <span className="text-[11px] font-bold px-2 py-0.5 bg-gray-100 text-gray-700 rounded-md whitespace-nowrap">
-                    {eq.department} · {DEPT_SHORT_NAMES[eq.department]}
-                  </span>
+                  <div className="flex flex-col items-end gap-1">
+                    <span className="text-[11px] font-bold px-2 py-0.5 bg-gray-100 text-gray-700 rounded-md whitespace-nowrap">
+                      {eq.department} · {DEPT_SHORT_NAMES[eq.department]}
+                    </span>
+                    {eq.department === 'PD' && (eq.subDepartment || eq.workZone) && (
+                      <span className="text-[10px] font-bold px-2 py-0.5 bg-indigo-50 text-indigo-700 border border-indigo-200 rounded-md whitespace-nowrap">
+                        {[eq.subDepartment, eq.workZone ? `ฝั่ง ${eq.workZone}` : ''].filter(Boolean).join(' · ')}
+                      </span>
+                    )}
+                  </div>
                 </div>
 
                 <h3 className={`font-bold text-sm leading-snug ${eq.isSuspended ? 'text-gray-600' : 'text-gray-900'}`}>{eq.name}</h3>
@@ -876,6 +1087,7 @@ export default function EquipmentPage() {
         <EquipmentModal
           eq={modal === 'add' ? null : modal}
           defaultDepartment={deptFilter}
+          defaultPdGroup={pdGroupFilter}
           onClose={() => setModal(null)}
           onSaved={() => { setModal(null); load(); }}
         />

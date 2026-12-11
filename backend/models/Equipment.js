@@ -25,6 +25,16 @@ const equipmentSchema = new mongoose.Schema({
     enum: ['PD', 'HR', 'MT1', 'UT', 'MT2', 'QAQC', 'SCWH'],
     required: true
   },
+  subDepartment: {
+    type: String,
+    enum: ['', 'PD1', 'PD2'],
+    default: ''
+  },
+  workZone: {
+    type: String,
+    enum: ['', 'Mixing', 'Packing'],
+    default: ''
+  },
   location: {
     type: String,
     trim: true

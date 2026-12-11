@@ -3,6 +3,11 @@ const router = express.Router();
 const DB = require('../database');
 const azureStorage = require('../middleware/azureStorage');
 const { protect } = require('../middleware/auth');
+const {
+  summarizeEquipmentsForMonth,
+  buildPdBreakdown,
+  getBangkokDateString
+} = require('../utils/inspectionSummary');
 
 const DEPARTMENTS = ['PD', 'HR', 'MT1', 'UT', 'MT2', 'QAQC', 'SCWH'];
 const DEPT_NAMES = {
@@ -18,30 +23,35 @@ const DEPT_NAMES = {
 // GET /api/dashboard/summary?month=2024-06 — Always returns all 7 departments
 router.get('/summary', protect, async (req, res) => {
   try {
-    const month = req.query.month || new Date().toISOString().slice(0, 7);
+    const month = req.query.month || getBangkokDateString().slice(0, 7);
+    let pdBreakdown = null;
 
     // Always calculate for all 7 departments so users can see full factory progress
     const summary = await Promise.all(DEPARTMENTS.map(async (dept) => {
-      const totalEquipment = await DB.Equipment.countDocuments({ department: dept, isActive: true, isSuspended: false });
-      const suspendedCount = await DB.Equipment.countDocuments({ department: dept, isActive: true, isSuspended: true });
-      const inspected = await DB.Inspection.countDocuments({ department: dept, inspectionMonth: month });
-      const passed = await DB.Inspection.countDocuments({ department: dept, inspectionMonth: month, overallResult: 'pass' });
-      const failed = await DB.Inspection.countDocuments({ department: dept, inspectionMonth: month, overallResult: 'fail' });
-      const defects = await DB.Inspection.countDocuments({ department: dept, inspectionMonth: month, hasDefect: true });
-      const stickerRecord = await DB.StickerRecord.findOne({ department: dept, month });
+      const [deptEquipments, deptInspections, stickerRecord] = await Promise.all([
+        DB.Equipment.find({ department: dept, isActive: true }),
+        DB.Inspection.find({ department: dept, inspectionMonth: month }),
+        DB.StickerRecord.findOne({ department: dept, month })
+      ]);
+
+      const rollup = summarizeEquipmentsForMonth(deptEquipments, deptInspections);
+      if (dept === 'PD') {
+        pdBreakdown = buildPdBreakdown(deptEquipments, deptInspections);
+      }
 
       return {
         department: dept,
         departmentName: DEPT_NAMES[dept],
-        totalEquipment,
-        suspendedCount,
-        inspected,
-        pending: Math.max(0, totalEquipment - inspected),
-        passed,
-        failed,
-        defects,
-        completionRate: totalEquipment > 0 ? Math.round((inspected / totalEquipment) * 100) : 0,
-        stickerStatus: stickerRecord?.status || 'not_requested'
+        totalEquipment: rollup.totalEquipment,
+        suspendedCount: rollup.suspendedCount,
+        inspected: rollup.inspected,
+        pending: rollup.pending,
+        passed: rollup.passed,
+        failed: rollup.failed,
+        defects: rollup.defects,
+        completionRate: rollup.completionRate,
+        stickerStatus: stickerRecord?.status || 'not_requested',
+        ...(dept === 'PD' ? { pdBreakdown } : {})
       };
     }));
 
@@ -62,7 +72,8 @@ router.get('/summary', protect, async (req, res) => {
       month,
       userDepartment: req.user.department,
       overall,
-      departments: summary
+      departments: summary,
+      pdBreakdown
     });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
@@ -72,14 +83,14 @@ router.get('/summary', protect, async (req, res) => {
 // GET /api/dashboard/defects?month=2024-06
 router.get('/defects', protect, async (req, res) => {
   try {
-    const month = req.query.month || new Date().toISOString().slice(0, 7);
+    const month = req.query.month || getBangkokDateString().slice(0, 7);
     const filter = { inspectionMonth: month, hasDefect: true };
     if (req.query.department) filter.department = req.query.department;
 
     const defects = await DB.Inspection.find(filter)
-      .populate('equipment', 'assetId name type location department')
+      .populate('equipment', 'assetId name type location department subDepartment workZone')
       .populate('inspector', 'name')
-      .select('department defectDescription repairStatus repairedAt submittedAt photosAfter')
+      .select('department defectDescription repairStatus repairedAt submittedAt inspectionDate inspectionFrequency photosAfter')
       .sort({ submittedAt: -1 });
 
     const signedDefects = defects.map(d => azureStorage.signInspectionPhotos(d));
@@ -95,7 +106,7 @@ router.get('/recent', protect, async (req, res) => {
     const filter = {};
     if (req.query.department) filter.department = req.query.department;
     const recent = await DB.Inspection.find(filter)
-      .populate('equipment', 'assetId name department')
+      .populate('equipment', 'assetId name department subDepartment workZone')
       .populate('inspector', 'name')
       .sort({ submittedAt: -1 })
       .limit(20);

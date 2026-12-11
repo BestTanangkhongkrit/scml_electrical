@@ -32,6 +32,8 @@ BEGIN
         name NVARCHAR(200) NOT NULL,
         type NVARCHAR(150) NOT NULL,
         department NVARCHAR(20) NOT NULL,
+        sub_department NVARCHAR(20) NULL CONSTRAINT DF_equipments_sub_dept DEFAULT N'',
+        work_zone NVARCHAR(30) NULL CONSTRAINT DF_equipments_work_zone DEFAULT N'',
         location NVARCHAR(255) NULL CONSTRAINT DF_equipments_location DEFAULT N'',
         responsible_area NVARCHAR(255) NULL CONSTRAINT DF_equipments_resp_area DEFAULT N'',
         responsible_person NVARCHAR(150) NULL CONSTRAINT DF_equipments_resp DEFAULT N'',
@@ -64,6 +66,12 @@ IF COL_LENGTH(N'dbo.equipments', N'is_suspended') IS NULL
 IF COL_LENGTH(N'dbo.equipments', N'suspended_reason') IS NULL
     ALTER TABLE dbo.equipments ADD suspended_reason NVARCHAR(255) NULL CONSTRAINT DF_equipments_susp_reason DEFAULT N'';
 
+IF COL_LENGTH(N'dbo.equipments', N'sub_department') IS NULL
+    ALTER TABLE dbo.equipments ADD sub_department NVARCHAR(20) NULL CONSTRAINT DF_equipments_sub_dept DEFAULT N'';
+
+IF COL_LENGTH(N'dbo.equipments', N'work_zone') IS NULL
+    ALTER TABLE dbo.equipments ADD work_zone NVARCHAR(30) NULL CONSTRAINT DF_equipments_work_zone DEFAULT N'';
+
 -- 3. ตารางประวัติการตรวจเช็คความปลอดภัยประจำเดือน (Monthly Safety Inspections)
 IF OBJECT_ID(N'dbo.inspections', N'U') IS NULL
 BEGIN
@@ -78,6 +86,8 @@ BEGIN
         inspector_id NVARCHAR(50) NOT NULL,
         inspector_name NVARCHAR(150) NOT NULL,
         inspection_month NVARCHAR(10) NOT NULL,
+        inspection_frequency NVARCHAR(20) NOT NULL CONSTRAINT DF_inspections_freq DEFAULT N'monthly',
+        inspection_date NVARCHAR(10) NULL CONSTRAINT DF_inspections_date DEFAULT N'',
         overall_result NVARCHAR(20) NOT NULL,
         checklist_json NVARCHAR(MAX) NOT NULL,
         photos_before NVARCHAR(MAX) NULL CONSTRAINT DF_inspections_pb DEFAULT N'[]',
@@ -100,6 +110,12 @@ BEGIN
         CONSTRAINT FK_inspections_inspector FOREIGN KEY (inspector_id) REFERENCES dbo.users(id)
     );
 END;
+
+IF COL_LENGTH(N'dbo.inspections', N'inspection_frequency') IS NULL
+    ALTER TABLE dbo.inspections ADD inspection_frequency NVARCHAR(20) NOT NULL CONSTRAINT DF_inspections_freq DEFAULT N'monthly';
+
+IF COL_LENGTH(N'dbo.inspections', N'inspection_date') IS NULL
+    ALTER TABLE dbo.inspections ADD inspection_date NVARCHAR(10) NULL CONSTRAINT DF_inspections_date DEFAULT N'';
 
 -- 4. ตารางประวัติการขอเบิกและควบคุมสติกเกอร์ประจำเดือน (Safety Stickers)
 IF OBJECT_ID(N'dbo.stickers', N'U') IS NULL

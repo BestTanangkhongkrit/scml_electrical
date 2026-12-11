@@ -1,23 +1,30 @@
 import { useState, useEffect } from 'react'
-import { useParams, useNavigate } from 'react-router-dom'
+import { useParams, useNavigate, useSearchParams } from 'react-router-dom'
 import api from '../../utils/api'
 import { useAuth } from '../../contexts/AuthContext'
 import toast from 'react-hot-toast'
 import {
   Camera, CheckCircle, XCircle, ArrowLeft, Upload,
-  User, Building, MapPin, Zap, Tag, Cloud, AlertTriangle, Clock
+  User, Building, MapPin, Zap, Tag, Cloud, AlertTriangle, Clock, Calendar
 } from 'lucide-react'
 import { DEPT_NAMES } from '../../utils/constants'
 import { getChecklistForType, getDefaultChecklist } from '../../utils/checklists'
+import { isDailyEquipment, getBangkokTodayDate, formatPdLocationLabel } from '../../utils/pdGroups'
 
 export default function InspectionFormPage() {
   const { equipmentId } = useParams()
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
   const { user } = useAuth()
 
   const [equipment, setEquipment] = useState(null)
   // เริ่มต้นแบบไม่มีการเลือกอัตโนมัติ (status: '') ให้ผู้ตรวจเลือกเองทุกข้อ
   const [checklist, setChecklist] = useState([])
+  const [inspectionDate, setInspectionDate] = useState(() => {
+    const paramDate = searchParams.get('date') || ''
+    return /^\d{4}-\d{2}-\d{2}$/.test(paramDate) ? paramDate : getBangkokTodayDate()
+  })
+  const [monthLogs, setMonthLogs] = useState([])
   const [hasDefect, setHasDefect] = useState(false)
   const [defectDescription, setDefectDescription] = useState('')
   const [notes, setNotes] = useState('')
@@ -47,6 +54,25 @@ export default function InspectionFormPage() {
         navigate('/inspection')
       })
   }, [equipmentId])
+
+  const isDaily = isDailyEquipment(equipment)
+  const selectedMonth = inspectionDate ? inspectionDate.slice(0, 7) : getBangkokTodayDate().slice(0, 7)
+
+  useEffect(() => {
+    if (!equipment || !isDaily) {
+      setMonthLogs([])
+      return
+    }
+    let cancelled = false
+    api.get('/inspections', { params: { equipmentId, month: selectedMonth } })
+      .then(res => {
+        if (!cancelled) setMonthLogs(res.data.data || [])
+      })
+      .catch(() => {
+        if (!cancelled) setMonthLogs([])
+      })
+    return () => { cancelled = true }
+  }, [equipment, equipmentId, isDaily, selectedMonth])
 
   const setCheckItem = (idx, status) => {
     setChecklist(prev => {
@@ -121,6 +147,8 @@ export default function InspectionFormPage() {
       fd.append('defectDescription', defectDescription)
       fd.append('notes', notes)
       fd.append('responsibleArea', responsibleAreaInput)
+      fd.append('inspectionDate', inspectionDate)
+      fd.append('inspectionMonth', selectedMonth)
 
       photosAfter.forEach(f => fd.append('photosAfter', f))
 
@@ -133,7 +161,7 @@ export default function InspectionFormPage() {
           ? '🎉 บันทึกผลตรวจสำเร็จ (ผ่านเกณฑ์ - พร้อมขอเบิกสติกเกอร์)'
           : '⚠️ บันทึกผลตรวจสำเร็จ (พบข้อบกพร่อง - ส่งแจ้งเตือนซ่อมบำรุงแล้ว)'
       )
-      navigate('/inspection')
+      navigate(isDaily ? '/inspection?tab=daily' : '/inspection')
     } catch (err) {
       toast.error(err.response?.data?.message || 'เกิดข้อผิดพลาดในการบันทึก')
     } finally {
@@ -150,6 +178,10 @@ export default function InspectionFormPage() {
     )
   }
 
+  const uniqueLoggedDates = new Set(monthLogs.map(l => l.inspectionDate || String(l.submittedAt || '').slice(0, 10)).filter(Boolean))
+  const hasLogForSelectedDate = uniqueLoggedDates.has(inspectionDate)
+  const pdLabel = formatPdLocationLabel(equipment)
+
   return (
     <div className="max-w-3xl mx-auto space-y-5 pb-16">
       {/* Top Header */}
@@ -163,10 +195,37 @@ export default function InspectionFormPage() {
         <div>
           <h1 className="text-lg sm:text-xl font-bold text-gray-900">บันทึกการตรวจเช็คความปลอดภัย</h1>
           <p className="text-gray-500 text-xs sm:text-sm">
-            แบบตรวจสอบเครื่องใช้ไฟฟ้าประจำเดือนตามมาตรฐาน SCML / JDE Peet's
+            {isDaily
+              ? "แบบตรวจสอบรายวัน (Daily Check Sheet) พร้อมสรุปผลเป็นรายเดือนตามมาตรฐาน SCML / JDE Peet's"
+              : "แบบตรวจสอบเครื่องใช้ไฟฟ้าประจำเดือนตามมาตรฐาน SCML / JDE Peet's"}
           </p>
         </div>
       </div>
+
+      {isDaily && (
+        <div className="p-4 rounded-2xl bg-sky-50 border border-sky-200 text-sky-950 text-xs sm:text-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="space-y-1">
+            <div className="font-bold flex items-center gap-2 text-sky-900">
+              <Calendar className="w-4 h-4 text-sky-600 flex-shrink-0" />
+              โหมดตรวจเช็ครายวัน → สรุปรายเดือนอัตโนมัติ ({equipment.type})
+            </div>
+            <div className="text-xs text-sky-800">
+              เดือน {selectedMonth} มีบันทึกตรวจแล้ว <strong className="font-extrabold">{uniqueLoggedDates.size}</strong> วัน
+              {hasLogForSelectedDate ? ` · วันที่ ${inspectionDate} มีบันทึกแล้ว (สามารถบันทึกเพิ่มเติมได้)` : ` · วันที่ ${inspectionDate} ยังไม่ได้ตรวจ`}
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 flex-shrink-0">
+            <label className="text-xs font-semibold text-sky-900 whitespace-nowrap">วันที่ตรวจ:</label>
+            <input
+              type="date"
+              value={inspectionDate}
+              onChange={e => setInspectionDate(e.target.value || getBangkokTodayDate())}
+              className="input w-auto text-xs font-bold py-1.5 px-2.5 bg-white border-sky-300"
+            />
+          </div>
+        </div>
+      )}
 
       {equipment.isSuspended && (
         <div className="p-4 rounded-2xl bg-amber-50 border-2 border-amber-300 text-amber-900 text-sm flex items-start gap-2.5">
@@ -212,7 +271,9 @@ export default function InspectionFormPage() {
             <div className="flex items-center gap-1.5 text-blue-200 text-xs mb-1">
               <Building className="w-3.5 h-3.5" /> 2. แผนก (Department)
             </div>
-            <div className="font-bold text-white text-sm">{equipment.department}</div>
+            <div className="font-bold text-white text-sm">
+              {equipment.department}{pdLabel ? ` · ${pdLabel}` : ''}
+            </div>
             <div className="text-[11px] text-blue-300/80">{DEPT_NAMES[equipment.department]}</div>
           </div>
 

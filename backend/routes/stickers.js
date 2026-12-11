@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const DB = require('../database');
 const { protect, authorize } = require('../middleware/auth');
+const { summarizeEquipmentsForMonth, getBangkokDateString } = require('../utils/inspectionSummary');
 
 // GET /api/stickers — list all sticker records across all 7 departments
 router.get('/', protect, async (req, res) => {
@@ -25,7 +26,7 @@ router.get('/', protect, async (req, res) => {
 // POST /api/stickers/request — representative requests stickers for dept+month
 router.post('/request', protect, async (req, res) => {
   try {
-    const targetMonth = req.body.month || new Date().toISOString().slice(0, 7);
+    const targetMonth = req.body.month || getBangkokDateString().slice(0, 7);
     const dept = req.user.role === 'representative' ? req.user.department : req.body.department;
     if (!dept) return res.status(400).json({ success: false, message: 'กรุณาระบุแผนก' });
 
@@ -34,15 +35,18 @@ router.post('/request', protect, async (req, res) => {
       return res.status(400).json({ success: false, message: 'มีการเบิกสติกเกอร์ของแผนกและเดือนนี้แล้ว' });
     }
 
-    // Count passed inspections for this dept+month
-    const passedInspections = await DB.Inspection.find({
-      department: dept,
-      inspectionMonth: targetMonth,
-      overallResult: 'pass',
-      stickerIssued: false
-    });
+    // Roll up per unique active equipment (prevents daily cranes from counting multiple times)
+    const [deptEquipments, deptInspections] = await Promise.all([
+      DB.Equipment.find({ department: dept, isActive: true }),
+      DB.Inspection.find({ department: dept, inspectionMonth: targetMonth })
+    ]);
 
-    if (passedInspections.length === 0)
+    const rollup = summarizeEquipmentsForMonth(deptEquipments, deptInspections);
+    const passedMachines = rollup.perEquipment.filter(
+      item => item.monthlyResult === 'pass' && item.unissuedPassIds.length > 0
+    );
+
+    if (passedMachines.length === 0)
       return res.status(400).json({ success: false, message: 'ไม่มีรายการตรวจที่ผ่านและยังไม่ได้เบิกสติกเกอร์' });
 
     const record = await DB.StickerRecord.create({
@@ -50,9 +54,9 @@ router.post('/request', protect, async (req, res) => {
       month: targetMonth,
       requestedBy: req.user._id || req.user.id,
       requestedByName: req.user.name,
-      quantityRequested: passedInspections.length,
+      quantityRequested: passedMachines.length,
       quantityApproved: 0,
-      inspections: passedInspections.map(i => i._id || i.id),
+      inspections: passedMachines.flatMap(item => item.unissuedPassIds),
       status: 'pending'
     });
 

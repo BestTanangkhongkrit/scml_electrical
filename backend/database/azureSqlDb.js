@@ -36,6 +36,8 @@ const TABLE_SPECS = {
       name:                { col: 'name',                  type: 'nvarchar', max: 200 },
       type:                { col: 'type',                  type: 'nvarchar', max: 150 },
       department:          { col: 'department',            type: 'nvarchar', max: 20 },
+      subDepartment:       { col: 'sub_department',        type: 'nvarchar', max: 20 },
+      workZone:            { col: 'work_zone',             type: 'nvarchar', max: 30 },
       location:            { col: 'location',              type: 'nvarchar', max: 255 },
       responsibleArea:     { col: 'responsible_area',      type: 'nvarchar', max: 255 },
       responsiblePerson:   { col: 'responsible_person',    type: 'nvarchar', max: 150 },
@@ -64,10 +66,12 @@ const TABLE_SPECS = {
       equipmentCategory: { col: 'equipment_category', type: 'nvarchar', max: 150 },
       department:        { col: 'department',         type: 'nvarchar', max: 20 },
       responsibleArea:   { col: 'responsible_area',   type: 'nvarchar', max: 255 },
-      inspector:         { col: 'inspector_id',       type: 'nvarchar', max: 50 },
-      inspectorName:     { col: 'inspector_name',     type: 'nvarchar', max: 150 },
-      inspectionMonth:   { col: 'inspection_month',   type: 'nvarchar', max: 10 },
-      overallResult:     { col: 'overall_result',     type: 'nvarchar', max: 20 },
+      inspector:           { col: 'inspector_id',        type: 'nvarchar', max: 50 },
+      inspectorName:       { col: 'inspector_name',      type: 'nvarchar', max: 150 },
+      inspectionMonth:     { col: 'inspection_month',    type: 'nvarchar', max: 10 },
+      inspectionFrequency: { col: 'inspection_frequency', type: 'nvarchar', max: 20 },
+      inspectionDate:      { col: 'inspection_date',     type: 'nvarchar', max: 10 },
+      overallResult:       { col: 'overall_result',      type: 'nvarchar', max: 20 },
       checklist:         { col: 'checklist_json',     type: 'json' },
       photosBefore:      { col: 'photos_before',      type: 'json' },
       photosAfter:       { col: 'photos_after',       type: 'json' },
@@ -452,6 +456,8 @@ class AzureSqlTable {
       if (data.isActive === undefined) data.isActive = true;
       if (data.isSuspended === undefined) data.isSuspended = false;
       if (data.suspendedReason === undefined) data.suspendedReason = '';
+      if (data.subDepartment === undefined) data.subDepartment = '';
+      if (data.workZone === undefined) data.workZone = '';
       if (!data.assetId && data.department) {
         const deptRows = await this.find({ department: data.department });
         data.assetId = computeNextAvailableAssetId(deptRows, data.department).nextAssetId;
@@ -463,6 +469,8 @@ class AzureSqlTable {
       if (data.overallResult) {
         data.stickerEligible = data.overallResult === 'pass';
       }
+      if (!data.inspectionFrequency) data.inspectionFrequency = 'monthly';
+      if (data.inspectionDate === undefined) data.inspectionDate = '';
       if (data.hasDefect === undefined) data.hasDefect = false;
       if (data.stickerIssued === undefined) data.stickerIssued = false;
       if (data.stickerAffixed === undefined) data.stickerAffixed = false;

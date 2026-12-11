@@ -190,6 +190,8 @@ class SqlTable {
       if (newDoc.isActive === undefined) newDoc.isActive = true;
       if (newDoc.isSuspended === undefined) newDoc.isSuspended = false;
       if (newDoc.suspendedReason === undefined) newDoc.suspendedReason = '';
+      if (newDoc.subDepartment === undefined) newDoc.subDepartment = '';
+      if (newDoc.workZone === undefined) newDoc.workZone = '';
       if (!newDoc.assetId && newDoc.department) {
         newDoc.assetId = computeNextAvailableAssetId(items, newDoc.department).nextAssetId;
       }
@@ -218,6 +220,8 @@ class SqlTable {
       if (doc.overallResult) {
         newDoc.stickerEligible = doc.overallResult === 'pass';
       }
+      if (!newDoc.inspectionFrequency) newDoc.inspectionFrequency = 'monthly';
+      if (newDoc.inspectionDate === undefined) newDoc.inspectionDate = '';
       if (newDoc.hasDefect === undefined) newDoc.hasDefect = false;
       if (newDoc.stickerIssued === undefined) newDoc.stickerIssued = false;
       if (newDoc.stickerAffixed === undefined) newDoc.stickerAffixed = false;

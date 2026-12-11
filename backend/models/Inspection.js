@@ -26,6 +26,16 @@ const inspectionSchema = new mongoose.Schema({
     required: true
     // "2024-06" format
   },
+  inspectionFrequency: {
+    type: String,
+    enum: ['daily', 'monthly'],
+    default: 'monthly'
+  },
+  inspectionDate: {
+    type: String,
+    default: ''
+    // "2024-06-15" format for daily inspections
+  },
   inspector: {
     type: mongoose.Schema.Types.ObjectId,
     ref: 'User',
@@ -77,7 +87,7 @@ inspectionSchema.pre('save', function(next) {
   next();
 });
 
-// Compound unique: one inspection per equipment per month
-inspectionSchema.index({ equipment: 1, inspectionMonth: 1 }, { unique: true });
+// Index for fast equipment monthly & daily inspection lookups
+inspectionSchema.index({ equipment: 1, inspectionMonth: 1, inspectionDate: 1 });
 
 module.exports = mongoose.model('Inspection', inspectionSchema);

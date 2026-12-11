@@ -9,6 +9,7 @@ const {
   checkEquipmentAssetId,
   buildArchivedAssetId
 } = require('../utils/assetId');
+const { normalizePdFields } = require('../utils/inspectionSummary');
 
 async function releaseInactiveAssetIdCollision(targetAssetId) {
   const existing = await DB.Equipment.findOne({ assetId: targetAssetId });
@@ -36,6 +37,8 @@ router.get('/', protect, async (req, res) => {
     } else if (req.query.department) {
       filter.department = req.query.department;
     }
+    if (req.query.subDepartment) filter.subDepartment = req.query.subDepartment;
+    if (req.query.workZone) filter.workZone = req.query.workZone;
     const equipment = await DB.Equipment.find(filter).sort({ department: 1, assetId: 1 });
     res.json({ success: true, count: equipment.length, data: equipment });
   } catch (err) {
@@ -103,9 +106,17 @@ router.post('/', protect, authorize('admin', 'she'), async (req, res) => {
       });
     }
 
+    const pdFields = normalizePdFields({
+      department,
+      type: req.body.type,
+      subDepartment: req.body.subDepartment,
+      workZone: req.body.workZone
+    });
+
     const eq = await DB.Equipment.create({
       ...req.body,
       department,
+      ...pdFields,
       assetId: check.assetId
     });
     res.status(201).json({ success: true, data: eq });
@@ -188,6 +199,15 @@ router.put('/:id', protect, authorize('admin', 'she'), async (req, res) => {
     if (updateData.isSuspended === false) {
       updateData.suspendedReason = '';
     }
+
+    const pdFields = normalizePdFields({
+      department: nextDepartment,
+      type: updateData.type !== undefined ? updateData.type : current.type,
+      subDepartment: updateData.subDepartment !== undefined ? updateData.subDepartment : current.subDepartment,
+      workZone: updateData.workZone !== undefined ? updateData.workZone : current.workZone
+    });
+    updateData.subDepartment = pdFields.subDepartment;
+    updateData.workZone = pdFields.workZone;
 
     const eq = await DB.Equipment.findByIdAndUpdate(req.params.id, updateData, {
       new: true, runValidators: true

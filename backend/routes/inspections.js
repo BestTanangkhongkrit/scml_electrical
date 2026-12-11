@@ -10,6 +10,13 @@ const {
   getChecklistForType,
   getDefaultChecklist
 } = require('../data/checklists');
+const {
+  isDailyInspectionEquipment,
+  getBangkokDateString,
+  normalizeInspectionDate,
+  resolveInspectionDate,
+  buildDailyMonthlyMatrix
+} = require('../utils/inspectionSummary');
 
 const DEFAULT_CHECKLIST = getDefaultChecklist();
 
@@ -34,11 +41,26 @@ router.get('/', protect, async (req, res) => {
     if (req.query.result) filter.overallResult = req.query.result;
 
     const inspections = await DB.Inspection.find(filter)
-      .populate('equipment', 'assetId name type location brand model')
+      .populate('equipment', 'assetId name type location brand model department subDepartment workZone')
       .populate('inspector', 'name employeeId department responsibleArea')
       .sort({ submittedAt: -1 });
 
-    const signedInspections = inspections.map(i => azureStorage.signInspectionPhotos(i));
+    const filteredInspections = inspections.filter(i => {
+      const freq = i.inspectionFrequency || (isDailyInspectionEquipment({ type: i.equipmentCategory || i.equipment?.type }) ? 'daily' : 'monthly');
+      if (req.query.frequency && freq !== req.query.frequency) return false;
+      if (req.query.subDepartment && i.equipment?.subDepartment !== req.query.subDepartment) return false;
+      if (req.query.workZone && i.equipment?.workZone !== req.query.workZone) return false;
+      return true;
+    });
+
+    const signedInspections = filteredInspections.map(i => {
+      const signed = azureStorage.signInspectionPhotos(i);
+      return {
+        ...signed,
+        inspectionFrequency: signed.inspectionFrequency || (isDailyInspectionEquipment({ type: signed.equipmentCategory || signed.equipment?.type }) ? 'daily' : 'monthly'),
+        inspectionDate: resolveInspectionDate(signed)
+      };
+    });
 
     res.json({
       success: true,
@@ -46,6 +68,37 @@ router.get('/', protect, async (req, res) => {
       storageStatus: azureStorage.getStatus(),
       data: signedInspections
     });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+// GET /api/inspections/daily-monthly-summary?month=2026-12&department=PD&subDepartment=PD1
+router.get('/daily-monthly-summary', protect, async (req, res) => {
+  try {
+    const month = req.query.month || getBangkokDateString().slice(0, 7);
+    const equipFilter = { isActive: true };
+    const inspFilter = { inspectionMonth: month };
+
+    if (req.user.role === 'representative') {
+      equipFilter.department = req.user.department;
+      inspFilter.department = req.user.department;
+    } else if (req.query.department) {
+      equipFilter.department = req.query.department;
+      inspFilter.department = req.query.department;
+    }
+
+    const [equipments, monthInspections] = await Promise.all([
+      DB.Equipment.find(equipFilter).sort({ department: 1, assetId: 1 }),
+      DB.Inspection.find(inspFilter).sort({ submittedAt: 1 })
+    ]);
+
+    const scopedEquipments = req.query.subDepartment
+      ? equipments.filter(e => e.subDepartment === req.query.subDepartment)
+      : equipments;
+
+    const matrix = buildDailyMonthlyMatrix(scopedEquipments, monthInspections, month);
+    res.json({ success: true, ...matrix });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
   }
@@ -109,7 +162,7 @@ router.post('/', protect, upload.fields([
 ]), async (req, res) => {
   try {
     const { equipmentId, checklist, overallResult, hasDefect,
-            defectDescription, notes, inspectionMonth, responsibleArea } = req.body;
+            defectDescription, notes, inspectionMonth, inspectionDate, responsibleArea } = req.body;
 
     const equipment = await DB.Equipment.findById(equipmentId);
     if (!equipment || equipment.isActive === false) {
@@ -126,7 +179,10 @@ router.post('/', protect, upload.fields([
       return res.status(403).json({ success: false, message: 'ไม่มีสิทธิ์ตรวจเครื่องของแผนกอื่น' });
     }
 
-    const month = inspectionMonth || new Date().toISOString().slice(0, 7);
+    const submittedAt = new Date().toISOString();
+    const frequency = isDailyInspectionEquipment(equipment) ? 'daily' : 'monthly';
+    const resolvedDate = normalizeInspectionDate(inspectionDate, submittedAt);
+    const month = inspectionMonth || (resolvedDate ? resolvedDate.slice(0, 7) : getBangkokDateString().slice(0, 7));
 
     // Process photo uploads through Microsoft Azure Blob Storage Service
     const photosBefore = [];
@@ -177,6 +233,8 @@ router.post('/', protect, upload.fields([
       inspector: req.user._id || req.user.id,
       inspectorName: req.user.name,                            // ชื่อผู้ตรวจ
       inspectionMonth: month,
+      inspectionFrequency: frequency,
+      inspectionDate: resolvedDate,
       checklist: parsedChecklist,
       overallResult,
       photosBefore,                                             // Azure Blob URLs
@@ -185,7 +243,7 @@ router.post('/', protect, upload.fields([
       defectDescription: defectDescription || '',
       repairStatus: isDefective ? 'pending' : 'none',
       notes: notes || '',
-      submittedAt: new Date().toISOString()
+      submittedAt
     });
 
     // Update equipment's last inspected info
