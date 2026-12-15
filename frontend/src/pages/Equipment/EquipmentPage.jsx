@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import api, { resolveAssetUrl } from '../../utils/api'
 import { useAuth } from '../../contexts/AuthContext'
 import EquipmentPhotoViewerModal from '../../components/EquipmentPhotoViewerModal'
-import PhotoAttachmentField, { MAX_UPLOAD_PHOTOS, filterValidImageFiles } from '../../components/PhotoAttachmentField'
+import PhotoAttachmentField, { MAX_UPLOAD_PHOTOS, prepareValidCompressedImages } from '../../components/PhotoAttachmentField'
 import InspectionEditModal, { confirmAndDeleteInspection } from '../../components/InspectionEditModal'
 import InspectionEditHistoryBox from '../../components/InspectionEditHistoryBox'
 import ReinspectConfirmModal from '../../components/ReinspectConfirmModal'
@@ -64,7 +64,7 @@ function buildEquipmentPayload(form, assetId) {
 function buildEquipmentRequestData(form, { assetId, existingPhotos, newPhotoFiles, photosDirty }) {
   const payload = buildEquipmentPayload(form, assetId)
   if (!photosDirty && newPhotoFiles.length === 0) {
-    return { data: payload, headers: undefined }
+    return payload
   }
   const fd = new FormData()
   for (const [key, value] of Object.entries(payload)) {
@@ -73,10 +73,7 @@ function buildEquipmentRequestData(form, { assetId, existingPhotos, newPhotoFile
   fd.append('photosUpdated', 'true')
   fd.append('existingPhotos', JSON.stringify(existingPhotos))
   newPhotoFiles.forEach(file => fd.append('photos', file))
-  return {
-    data: fd,
-    headers: { 'Content-Type': 'multipart/form-data' }
-  }
+  return fd
 }
 
 function EquipmentModal({ eq, defaultDepartment, defaultPdGroup, defaultQaqcGroup, onClose, onSaved }) {
@@ -127,7 +124,9 @@ function EquipmentModal({ eq, defaultDepartment, defaultPdGroup, defaultQaqcGrou
   const [newPhotoFiles, setNewPhotoFiles] = useState([])
   const [newPhotoPreviews, setNewPhotoPreviews] = useState([])
   const [photosDirty, setPhotosDirty] = useState(false)
+  const [compressingPhotos, setCompressingPhotos] = useState(false)
   const previewUrlsRef = useRef([])
+  const newPhotoFilesRef = useRef([])
   const [saving, setSaving] = useState(false)
   const [checkingAssetId, setCheckingAssetId] = useState(false)
   const [assetCheck, setAssetCheck] = useState(null)
@@ -142,17 +141,19 @@ function EquipmentModal({ eq, defaultDepartment, defaultPdGroup, defaultQaqcGrou
   const isMovingDepartment = isEdit && form.department !== eq.department
   const allowAssetIdCheck = !isEdit || isMovingDepartment
 
-  const handlePhotoSelect = (files) => {
-    const accepted = filterValidImageFiles(
+  const handlePhotoSelect = async (files) => {
+    const accepted = await prepareValidCompressedImages(
       files,
-      existingPhotos.length + newPhotoFiles.length,
+      existingPhotos.length + newPhotoFilesRef.current.length,
       MAX_UPLOAD_PHOTOS
     )
     if (accepted.length === 0) return
 
     const urls = accepted.map(file => URL.createObjectURL(file))
     previewUrlsRef.current.push(...urls)
-    setNewPhotoFiles(prev => [...prev, ...accepted])
+    const nextFiles = [...newPhotoFilesRef.current, ...accepted]
+    newPhotoFilesRef.current = nextFiles
+    setNewPhotoFiles(nextFiles)
     setNewPhotoPreviews(prev => [...prev, ...urls])
     setPhotosDirty(true)
   }
@@ -168,7 +169,9 @@ function EquipmentModal({ eq, defaultDepartment, defaultPdGroup, defaultQaqcGrou
       URL.revokeObjectURL(urlToRevoke)
       previewUrlsRef.current = previewUrlsRef.current.filter(u => u !== urlToRevoke)
     }
-    setNewPhotoFiles(prev => prev.filter((_, i) => i !== index))
+    const nextFiles = newPhotoFilesRef.current.filter((_, i) => i !== index)
+    newPhotoFilesRef.current = nextFiles
+    setNewPhotoFiles(nextFiles)
     setNewPhotoPreviews(prev => prev.filter((_, i) => i !== index))
   }
 
@@ -233,8 +236,13 @@ function EquipmentModal({ eq, defaultDepartment, defaultPdGroup, defaultQaqcGrou
 
   const handleSubmit = async (e) => {
     e.preventDefault()
+    if (compressingPhotos) {
+      toast.error('กรุณารอการย่อขนาดรูปภาพสักครู่')
+      return
+    }
     setSaving(true)
     try {
+      const filesToSend = newPhotoFilesRef.current
       const normalizedInput = String(form.assetId || '').trim().toUpperCase()
       if (allowAssetIdCheck) {
         const needsCheck =
@@ -257,41 +265,29 @@ function EquipmentModal({ eq, defaultDepartment, defaultPdGroup, defaultQaqcGrou
         }
 
         const resolvedAssetId = checkResult.assetId || normalizedInput
-        const reqCfg = buildEquipmentRequestData(form, {
+        const reqData = buildEquipmentRequestData(form, {
           assetId: resolvedAssetId,
           existingPhotos,
-          newPhotoFiles,
+          newPhotoFiles: filesToSend,
           photosDirty
         })
 
         if (isEdit) {
-          const res = await api.put(
-            `/equipment/${eq._id || eq.id}`,
-            reqCfg.data,
-            reqCfg.headers ? { headers: reqCfg.headers } : undefined
-          )
+          const res = await api.put(`/equipment/${eq._id || eq.id}`, reqData)
           const newId = res.data?.data?.assetId || resolvedAssetId
           toast.success(`ย้ายแผนกสำเร็จ (${eq.assetId} → ${newId}) ข้อมูลตรวจเช็คเก่ายังคงอยู่`)
         } else {
-          await api.post(
-            '/equipment',
-            reqCfg.data,
-            reqCfg.headers ? { headers: reqCfg.headers } : undefined
-          )
+          await api.post('/equipment', reqData)
           toast.success('ลงทะเบียนเครื่องใช้ไฟฟ้าใหม่สำเร็จ')
         }
       } else {
-        const reqCfg = buildEquipmentRequestData(form, {
+        const reqData = buildEquipmentRequestData(form, {
           assetId: eq.assetId || normalizedInput,
           existingPhotos,
-          newPhotoFiles,
+          newPhotoFiles: filesToSend,
           photosDirty
         })
-        await api.put(
-          `/equipment/${eq._id || eq.id}`,
-          reqCfg.data,
-          reqCfg.headers ? { headers: reqCfg.headers } : undefined
-        )
+        await api.put(`/equipment/${eq._id || eq.id}`, reqData)
         toast.success('แก้ไขข้อมูลอุปกรณ์สำเร็จ')
       }
       onSaved()
@@ -692,10 +688,11 @@ function EquipmentModal({ eq, defaultDepartment, defaultPdGroup, defaultQaqcGrou
                 newPhotoPreviews={newPhotoPreviews}
                 cameraLabel="ถ่ายรูปเครื่องใช้ไฟฟ้า"
                 uploadLabel="เลือกรูปภาพจากเครื่อง"
-                helperText={`รองรับการเปิดกล้องถ่ายภาพหรือเลือกไฟล์รูปภาพ (JPG, PNG, WEBP สูงสุด ${MAX_UPLOAD_PHOTOS} ภาพ)`}
+                helperText={`รองรับการเปิดกล้องถ่ายภาพหรือเลือกไฟล์รูปภาพ ระบบจะย่อขนาดรูปให้อัตโนมัติ (สูงสุด ${MAX_UPLOAD_PHOTOS} ภาพ)`}
                 onSelectFiles={handlePhotoSelect}
                 onRemoveExisting={handleRemoveExistingPhoto}
                 onRemoveNew={handleRemoveNewPhoto}
+                onCompressingChange={setCompressingPhotos}
               />
             </div>
 
@@ -739,8 +736,8 @@ function EquipmentModal({ eq, defaultDepartment, defaultPdGroup, defaultQaqcGrou
             <button type="button" onClick={onClose} className="btn-secondary flex-1">
               ยกเลิก
             </button>
-            <button type="submit" disabled={saving} className="btn-primary flex-1">
-              {saving ? (newPhotoFiles.length > 0 ? 'กำลังอัปโหลดรูปและบันทึก...' : 'กำลังบันทึก...') : 'บันทึกข้อมูล'}
+            <button type="submit" disabled={saving || compressingPhotos} className="btn-primary flex-1 disabled:opacity-50">
+              {compressingPhotos ? 'กำลังย่อขนาดรูปภาพ...' : saving ? (newPhotoFiles.length > 0 ? 'กำลังอัปโหลดรูปและบันทึก...' : 'กำลังบันทึก...') : 'บันทึกข้อมูล'}
             </button>
           </div>
         </form>

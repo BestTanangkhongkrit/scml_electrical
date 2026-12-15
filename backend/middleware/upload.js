@@ -27,7 +27,7 @@ const fileFilter = (req, file, cb) => {
   if (mimeType.includes('svg') || path.extname(name) === '.svg') {
     return cb(new Error('ไม่อนุญาตไฟล์ SVG กรุณาใช้ไฟล์รูปภาพ (jpg, png, webp, heic)'));
   }
-  const allowed = /jpeg|jpg|png|webp|heic/;
+  const allowed = /jpeg|jpg|png|webp|heic|heif|jfif|avif|bmp|gif/;
   const ext = allowed.test(path.extname(name));
   const mime = allowed.test(mimeType) || mimeType.startsWith('image/');
   if (ext || mime) return cb(null, true);

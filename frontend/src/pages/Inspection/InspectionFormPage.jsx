@@ -1,11 +1,12 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { useParams, useNavigate, useSearchParams, useLocation } from 'react-router-dom'
 import api, { resolveAssetUrl } from '../../utils/api'
 import { useAuth } from '../../contexts/AuthContext'
 import EquipmentPhotoViewerModal from '../../components/EquipmentPhotoViewerModal'
+import PhotoAttachmentField, { MAX_UPLOAD_PHOTOS, prepareValidCompressedImages } from '../../components/PhotoAttachmentField'
 import toast from 'react-hot-toast'
 import {
-  Camera, CheckCircle, XCircle, ArrowLeft, Upload, Image as ImageIcon,
+  Camera, CheckCircle, ArrowLeft, Image as ImageIcon,
   User, Building, MapPin, Zap, Tag, Cloud, AlertTriangle, Clock, Calendar, RotateCcw
 } from 'lucide-react'
 import { DEPT_NAMES, formatDate } from '../../utils/constants'
@@ -33,10 +34,19 @@ export default function InspectionFormPage() {
   const [notes, setNotes] = useState('')
   const [responsibleAreaInput, setResponsibleAreaInput] = useState('')
 
-  const [photosAfter, setPhotosAfter] = useState([])
   const [previewAfter, setPreviewAfter] = useState([])
+  const [compressingPhotos, setCompressingPhotos] = useState(false)
+  const previewUrlsRef = useRef([])
+  const photosAfterRef = useRef([])
   const [photoViewerIndex, setPhotoViewerIndex] = useState(null)
   const [submitting, setSubmitting] = useState(false)
+
+  useEffect(() => {
+    return () => {
+      previewUrlsRef.current.forEach(url => URL.revokeObjectURL(url))
+      previewUrlsRef.current = []
+    }
+  }, [])
 
   useEffect(() => {
     api.get(`/equipment/${equipmentId}`)
@@ -102,22 +112,39 @@ export default function InspectionFormPage() {
   const hasAnyFail = checklist.some(c => c.status === 'fail')
   const overallResult = isAllChecked ? (hasAnyFail ? 'fail' : 'pass') : 'pending'
 
-  const handleFileChange = (e) => {
-    const files = Array.from(e.target.files)
-    if (files.length === 0) return
-    const combined = [...photosAfter, ...files].slice(0, 5)
-    setPhotosAfter(combined)
-    setPreviewAfter(combined.map(f => URL.createObjectURL(f)))
+  const handlePhotoSelect = async (files) => {
+    const accepted = await prepareValidCompressedImages(
+      files,
+      photosAfterRef.current.length,
+      MAX_UPLOAD_PHOTOS
+    )
+    if (accepted.length === 0) return
+
+    const urls = accepted.map(f => URL.createObjectURL(f))
+    previewUrlsRef.current.push(...urls)
+    const combined = [...photosAfterRef.current, ...accepted].slice(0, MAX_UPLOAD_PHOTOS)
+    photosAfterRef.current = combined
+    setPreviewAfter(prev => [...prev, ...urls].slice(0, MAX_UPLOAD_PHOTOS))
   }
 
   const removePhoto = (index) => {
-    const updatedFiles = photosAfter.filter((_, i) => i !== index)
-    setPhotosAfter(updatedFiles)
-    setPreviewAfter(updatedFiles.map(f => URL.createObjectURL(f)))
+    const urlToRevoke = previewAfter[index]
+    if (urlToRevoke) {
+      URL.revokeObjectURL(urlToRevoke)
+      previewUrlsRef.current = previewUrlsRef.current.filter(u => u !== urlToRevoke)
+    }
+    const updatedFiles = photosAfterRef.current.filter((_, i) => i !== index)
+    photosAfterRef.current = updatedFiles
+    setPreviewAfter(prev => prev.filter((_, i) => i !== index))
   }
 
   const handleSubmit = async (e) => {
     e.preventDefault()
+
+    if (compressingPhotos) {
+      toast.error('กรุณารอการย่อขนาดรูปภาพสักครู่')
+      return
+    }
 
     if (equipment?.isSuspended) {
       toast.error('อุปกรณ์นี้อยู่ระหว่างงดใช้งานชั่วคราว ไม่สามารถบันทึกผลการตรวจเช็คได้')
@@ -131,7 +158,8 @@ export default function InspectionFormPage() {
     }
 
     // บังคับแนบภาพถ่ายหลังการตรวจอย่างน้อย 1 ภาพ
-    if (photosAfter.length === 0) {
+    const filesToSend = photosAfterRef.current
+    if (filesToSend.length === 0) {
       toast.error('⚠️ กรุณาแนบภาพถ่ายหลังการตรวจอย่างน้อย 1 ภาพเพื่อยืนยันการตรวจจริงหน้างาน')
       return
     }
@@ -166,11 +194,9 @@ export default function InspectionFormPage() {
       fd.append('inspectionDate', inspectionDate)
       fd.append('inspectionMonth', selectedMonth)
 
-      photosAfter.forEach(f => fd.append('photosAfter', f))
+      filesToSend.forEach(f => fd.append('photosAfter', f))
 
-      await api.post('/inspections', fd, {
-        headers: { 'Content-Type': 'multipart/form-data' }
-      })
+      await api.post('/inspections', fd)
 
       toast.success(
         overallResult === 'pass'
@@ -594,45 +620,18 @@ export default function InspectionFormPage() {
           </div>
 
           {/* Photos After (Only) */}
-          <div className="space-y-3">
-            <div className="flex items-center justify-between">
-              <label className="text-xs sm:text-sm font-bold text-gray-800 flex items-center gap-1.5">
-                📷 ภาพหลังการตรวจ <span className="text-red-500">*</span> (แนบภาพถ่ายจริงหลังการตรวจเช็ค)
-              </label>
-              <span className="text-[11px] font-semibold text-gray-400">{photosAfter.length}/5 ภาพ</span>
-            </div>
-
-            <label className="flex flex-col items-center justify-center border-2 border-dashed border-blue-300 bg-blue-50/30 rounded-2xl p-6 cursor-pointer hover:bg-blue-50/60 transition-all text-center">
-              <Camera className="w-8 h-8 text-blue-600 mb-2" />
-              <span className="text-xs sm:text-sm font-bold text-blue-700">แตะเพื่อถ่ายรูปหรือเลือกภาพจากมือถือ (ภาพหลังการตรวจ)</span>
-              <span className="text-[11px] text-gray-400 mt-0.5">รองรับการเปิดกล้องสมาร์ตโฟนถ่ายภาพจริงหน้างานได้ทันที</span>
-              <input
-                type="file"
-                accept="image/*"
-                capture="environment"
-                multiple
-                className="hidden"
-                onChange={handleFileChange}
-              />
-            </label>
-
-            {previewAfter.length > 0 && (
-              <div className="grid grid-cols-3 sm:grid-cols-4 gap-2.5 pt-1">
-                {previewAfter.map((src, i) => (
-                  <div key={i} className="relative group rounded-xl overflow-hidden border border-gray-200 shadow-xs">
-                    <img src={src} alt="ภาพหลังการตรวจ" className="w-full h-24 object-cover" />
-                    <button
-                      type="button"
-                      onClick={() => removePhoto(i)}
-                      className="absolute top-1 right-1 bg-red-600 text-white rounded-full p-1 text-xs opacity-90 hover:opacity-100 shadow transition-opacity"
-                    >
-                      <XCircle className="w-4 h-4" />
-                    </button>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
+          <PhotoAttachmentField
+            label="ภาพหลังการตรวจ (แนบภาพถ่ายจริงหลังการตรวจเช็ค)"
+            required
+            newPhotoPreviews={previewAfter}
+            maxPhotos={MAX_UPLOAD_PHOTOS}
+            cameraLabel="ถ่ายรูปภาพหลังการตรวจ"
+            uploadLabel="เลือกรูปภาพจากเครื่อง"
+            helperText={`รองรับกล้องสมาร์ตโฟนและการเลือกไฟล์ ระบบจะย่อขนาดรูปภาพให้อัตโนมัติ (สูงสุด ${MAX_UPLOAD_PHOTOS} ภาพ)`}
+            onSelectFiles={handlePhotoSelect}
+            onRemoveNew={removePhoto}
+            onCompressingChange={setCompressingPhotos}
+          />
         </div>
 
         {/* NOTES */}
@@ -659,7 +658,7 @@ export default function InspectionFormPage() {
           </button>
           <button
             type="submit"
-            disabled={submitting || equipment.isSuspended}
+            disabled={submitting || equipment.isSuspended || compressingPhotos}
             className={`flex-2 py-3.5 px-6 rounded-2xl text-white font-bold text-sm sm:text-base shadow-lg transition-all flex items-center justify-center gap-2 ${
               !isAllChecked
                 ? 'bg-gray-400 hover:bg-gray-500 cursor-pointer shadow-gray-400/20'
@@ -668,7 +667,9 @@ export default function InspectionFormPage() {
                 : 'bg-gradient-to-r from-red-600 to-rose-600 hover:from-red-700 hover:to-rose-700 shadow-red-600/30'
             } disabled:opacity-50`}
           >
-            {submitting ? (
+            {compressingPhotos ? (
+              'กำลังย่อขนาดรูปภาพ...'
+            ) : submitting ? (
               'กำลังบันทึกข้อมูลและอัปโหลดรูปภาพ...'
             ) : !isAllChecked ? (
               <>

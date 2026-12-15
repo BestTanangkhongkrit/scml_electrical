@@ -3,7 +3,7 @@ import api from '../utils/api'
 import toast from 'react-hot-toast'
 import { isDailyEquipment, formatPdLocationLabel } from '../utils/pdGroups'
 import { DEPT_NAMES, formatDate } from '../utils/constants'
-import PhotoAttachmentField, { MAX_UPLOAD_PHOTOS, filterValidImageFiles } from './PhotoAttachmentField'
+import PhotoAttachmentField, { MAX_UPLOAD_PHOTOS, prepareValidCompressedImages } from './PhotoAttachmentField'
 import InspectionEditHistoryBox from './InspectionEditHistoryBox'
 import { AlertTriangle, Calendar, CheckCircle, Pencil, X } from 'lucide-react'
 
@@ -57,7 +57,9 @@ export default function InspectionEditModal({ item, onClose, onSaved }) {
   const [newPhotoFiles, setNewPhotoFiles] = useState([])
   const [newPhotoPreviews, setNewPhotoPreviews] = useState([])
   const [photosDirty, setPhotosDirty] = useState(false)
+  const [compressingPhotos, setCompressingPhotos] = useState(false)
   const previewUrlsRef = useRef([])
+  const newPhotoFilesRef = useRef([])
   const [saving, setSaving] = useState(false)
 
   useEffect(() => {
@@ -82,16 +84,18 @@ export default function InspectionEditModal({ item, onClose, onSaved }) {
     setChecklist(prev => prev.map((c, i) => (i === idx ? { ...c, note } : c)))
   }
 
-  const handlePhotoSelect = (files) => {
-    const accepted = filterValidImageFiles(
+  const handlePhotoSelect = async (files) => {
+    const accepted = await prepareValidCompressedImages(
       files,
-      existingPhotos.length + newPhotoFiles.length,
+      existingPhotos.length + newPhotoFilesRef.current.length,
       MAX_UPLOAD_PHOTOS
     )
     if (accepted.length === 0) return
     const urls = accepted.map(file => URL.createObjectURL(file))
     previewUrlsRef.current.push(...urls)
-    setNewPhotoFiles(prev => [...prev, ...accepted])
+    const nextFiles = [...newPhotoFilesRef.current, ...accepted]
+    newPhotoFilesRef.current = nextFiles
+    setNewPhotoFiles(nextFiles)
     setNewPhotoPreviews(prev => [...prev, ...urls])
     setPhotosDirty(true)
   }
@@ -107,13 +111,19 @@ export default function InspectionEditModal({ item, onClose, onSaved }) {
       URL.revokeObjectURL(urlToRevoke)
       previewUrlsRef.current = previewUrlsRef.current.filter(u => u !== urlToRevoke)
     }
-    setNewPhotoFiles(prev => prev.filter((_, i) => i !== index))
+    const nextFiles = newPhotoFilesRef.current.filter((_, i) => i !== index)
+    newPhotoFilesRef.current = nextFiles
+    setNewPhotoFiles(nextFiles)
     setNewPhotoPreviews(prev => prev.filter((_, i) => i !== index))
   }
 
   const handleSubmit = async (e) => {
     e.preventDefault()
 
+    if (compressingPhotos) {
+      toast.error('กรุณารอการย่อขนาดรูปภาพสักครู่')
+      return
+    }
     if (hasAnyFail && !defectDescription.trim()) {
       toast.error('กรุณาระบุรายละเอียดข้อบกพร่องที่พบ')
       return
@@ -127,7 +137,8 @@ export default function InspectionEditModal({ item, onClose, onSaved }) {
         : inspectionMonth
 
       let res
-      if (photosDirty || newPhotoFiles.length > 0) {
+      const filesToSend = newPhotoFilesRef.current
+      if (photosDirty || filesToSend.length > 0) {
         const fd = new FormData()
         fd.append('checklist', JSON.stringify(checklist))
         fd.append('responsibleArea', responsibleArea)
@@ -139,11 +150,9 @@ export default function InspectionEditModal({ item, onClose, onSaved }) {
         fd.append('editReason', editReason)
         fd.append('photosUpdated', 'true')
         fd.append('existingPhotosAfter', JSON.stringify(existingPhotos))
-        newPhotoFiles.forEach(file => fd.append('photosAfter', file))
+        filesToSend.forEach(file => fd.append('photosAfter', file))
 
-        res = await api.put(`/inspections/${inspId}`, fd, {
-          headers: { 'Content-Type': 'multipart/form-data' }
-        })
+        res = await api.put(`/inspections/${inspId}`, fd)
       } else {
         res = await api.put(`/inspections/${inspId}`, {
           checklist,
@@ -339,10 +348,11 @@ export default function InspectionEditModal({ item, onClose, onSaved }) {
             newPhotoPreviews={newPhotoPreviews}
             cameraLabel="ถ่ายภาพหลักฐานใหม่"
             uploadLabel="เลือกรูปหลักฐานจากเครื่อง"
-            helperText={`อัปโหลดเพิ่มหรือลบรูปภาพหลักฐานได้ (สูงสุด ${MAX_UPLOAD_PHOTOS} ภาพ)`}
+            helperText={`ระบบจะย่อขนาดรูปภาพให้อัตโนมัติ (สูงสุด ${MAX_UPLOAD_PHOTOS} ภาพ)`}
             onSelectFiles={handlePhotoSelect}
             onRemoveExisting={handleRemoveExistingPhoto}
             onRemoveNew={handleRemoveNewPhoto}
+            onCompressingChange={setCompressingPhotos}
           />
 
           {/* Notes & edit reason */}
@@ -379,9 +389,9 @@ export default function InspectionEditModal({ item, onClose, onSaved }) {
             <button type="button" onClick={onClose} className="btn-secondary flex-1 py-2.5 text-sm">
               ยกเลิก
             </button>
-            <button type="submit" disabled={saving} className="btn-primary flex-1 py-2.5 text-sm flex items-center justify-center gap-1.5">
+            <button type="submit" disabled={saving || compressingPhotos} className="btn-primary flex-1 py-2.5 text-sm flex items-center justify-center gap-1.5 disabled:opacity-50">
               <CheckCircle className="w-4 h-4" />
-              {saving ? (newPhotoFiles.length > 0 ? 'กำลังอัปโหลดรูปและบันทึก...' : 'กำลังบันทึก...') : 'บันทึกการแก้ไข'}
+              {compressingPhotos ? 'กำลังย่อขนาดรูปภาพ...' : saving ? (newPhotoFiles.length > 0 ? 'กำลังอัปโหลดรูปและบันทึก...' : 'กำลังบันทึก...') : 'บันทึกการแก้ไข'}
             </button>
           </div>
         </form>

@@ -1,6 +1,13 @@
+import { useState } from 'react'
 import toast from 'react-hot-toast'
 import { resolveAssetUrl } from '../utils/api'
-import { Camera, Upload, XCircle } from 'lucide-react'
+import {
+  compressImageFile,
+  formatBytes,
+  isCandidateImageFile,
+  MAX_RAW_INPUT_BYTES
+} from '../utils/imageCompression'
+import { Camera, Upload, XCircle, Loader2 } from 'lucide-react'
 
 export const MAX_UPLOAD_PHOTOS = 5
 export const MAX_PHOTO_BYTES = 15 * 1024 * 1024
@@ -17,16 +24,16 @@ export function filterValidImageFiles(fileList, currentTotal, maxPhotos = MAX_UP
 
   const valid = []
   for (const file of selected) {
-    const lowerName = String(file.name || '').toLowerCase()
-    const lowerType = String(file.type || '').toLowerCase()
-    const isSvg = lowerType.includes('svg') || lowerName.endsWith('.svg')
-    const isImage = lowerType.startsWith('image/') || /\.(jpg|jpeg|png|webp|heic)$/i.test(lowerName)
-    if (!isImage || isSvg) {
-      toast.error(`ไฟล์ "${file.name}" ไม่รองรับ กรุณาเลือกไฟล์รูปภาพ (jpg, png, webp, heic)`)
+    if (!file || file.size === 0) {
+      toast.error('ไม่พบข้อมูลรูปภาพที่เลือก กรุณาลองถ่ายหรือเลือกใหม่อีกครั้ง')
       continue
     }
-    if (file.size > MAX_PHOTO_BYTES) {
-      toast.error(`ไฟล์ "${file.name}" มีขนาดเกิน 15MB`)
+    if (!isCandidateImageFile(file)) {
+      toast.error(`ไฟล์ "${file.name || 'ไม่ทราบชื่อ'}" ไม่รองรับ กรุณาเลือกไฟล์รูปภาพ (jpg, png, webp, heic)`)
+      continue
+    }
+    if (file.size > MAX_RAW_INPUT_BYTES) {
+      toast.error(`ไฟล์ "${file.name || 'รูปภาพ'}" มีขนาดใหญ่เกินไป (เกิน 40MB)`)
       continue
     }
     valid.push(file)
@@ -39,8 +46,60 @@ export function filterValidImageFiles(fileList, currentTotal, maxPhotos = MAX_UP
   return valid.slice(0, remaining)
 }
 
+/**
+ * Validate, resize, and JPEG-compress captured/selected photos in memory before adding to form state.
+ * Processing sequentially avoids mobile memory spikes when handling multiple high-res camera shots.
+ */
+export async function prepareValidCompressedImages(fileList, currentTotal, maxPhotos = MAX_UPLOAD_PHOTOS) {
+  const candidates = filterValidImageFiles(fileList, currentTotal, maxPhotos)
+  if (candidates.length === 0) return []
+
+  const accepted = []
+  let totalBefore = 0
+  let totalAfter = 0
+
+  for (const file of candidates) {
+    let processed = file
+    try {
+      processed = await compressImageFile(file)
+    } catch {
+      const lowerName = String(file.name || '').toLowerCase()
+      const lowerType = String(file.type || '').toLowerCase()
+      const explicitImage = lowerType.startsWith('image/') || /\.(jpg|jpeg|png|webp|heic|heif)$/i.test(lowerName)
+      if (!explicitImage) {
+        toast.error(`ไม่สามารถอ่านไฟล์รูปภาพ "${file.name || 'ไม่ทราบชื่อ'}" ได้`)
+        continue
+      }
+    }
+
+    if (!processed || processed.size === 0) {
+      toast.error('ไฟล์รูปภาพว่างเปล่า กรุณาลองใหม่อีกครั้ง')
+      continue
+    }
+    if (processed.size > MAX_PHOTO_BYTES) {
+      toast.error(`ไฟล์ "${file.name || 'รูปภาพ'}" ยังมีขนาดเกิน 15MB หลังย่อขนาด`)
+      continue
+    }
+
+    totalBefore += file.size
+    totalAfter += processed.size
+    accepted.push(processed)
+  }
+
+  if (accepted.length > 0) {
+    if (totalAfter < totalBefore) {
+      toast.success(`แนบและย่อขนาดรูปภาพ ${accepted.length} ภาพ (${formatBytes(totalBefore)} → ${formatBytes(totalAfter)})`)
+    } else {
+      toast.success(`แนบรูปภาพ ${accepted.length} ภาพแล้ว`)
+    }
+  }
+
+  return accepted
+}
+
 export default function PhotoAttachmentField({
   label,
+  required = false,
   existingPhotos = [],
   newPhotoPreviews = [],
   maxPhotos = MAX_UPLOAD_PHOTOS,
@@ -49,14 +108,28 @@ export default function PhotoAttachmentField({
   helperText,
   onSelectFiles,
   onRemoveExisting,
-  onRemoveNew
+  onRemoveNew,
+  onCompressingChange
 }) {
+  const [compressing, setCompressing] = useState(false)
   const totalPhotos = existingPhotos.length + newPhotoPreviews.length
 
-  const handleInputChange = (e) => {
-    const files = e.target.files
-    e.target.value = ''
-    onSelectFiles?.(files)
+  const handleInputChange = async (e) => {
+    const inputEl = e.currentTarget
+    const files = Array.from(inputEl.files || [])
+    if (files.length === 0) return
+
+    setCompressing(true)
+    onCompressingChange?.(true)
+    try {
+      await onSelectFiles?.(files)
+    } finally {
+      // Clear only after files are cloned and read into compressed in-memory Files
+      // so mobile browsers never wipe the live FileList or temp camera handle prematurely.
+      inputEl.value = ''
+      setCompressing(false)
+      onCompressingChange?.(false)
+    }
   }
 
   return (
@@ -64,7 +137,10 @@ export default function PhotoAttachmentField({
       <div className="flex items-center justify-between">
         <label className="text-xs font-semibold text-gray-700 flex items-center gap-1.5">
           <Camera className="w-3.5 h-3.5 text-blue-600" />
-          {label}
+          <span>
+            {label}
+            {required && <span className="text-red-500 ml-1">*</span>}
+          </span>
         </label>
         <span className="text-[11px] font-semibold text-gray-400">
           {totalPhotos}/{maxPhotos} ภาพ
@@ -74,26 +150,43 @@ export default function PhotoAttachmentField({
       {totalPhotos < maxPhotos && (
         <div className="border-2 border-dashed border-blue-200 bg-blue-50/40 rounded-2xl p-3.5 space-y-2">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-            <label className="flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold cursor-pointer transition-colors shadow-xs">
-              <Camera className="w-4 h-4 flex-shrink-0" />
-              <span>{cameraLabel}</span>
+            <label
+              className={`relative flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition-colors shadow-xs ${
+                compressing ? 'opacity-60 cursor-wait' : 'cursor-pointer'
+              }`}
+            >
+              {compressing ? (
+                <Loader2 className="w-4 h-4 animate-spin flex-shrink-0" />
+              ) : (
+                <Camera className="w-4 h-4 flex-shrink-0" />
+              )}
+              <span>{compressing ? 'กำลังย่อขนาดรูปภาพ...' : cameraLabel}</span>
               <input
                 type="file"
                 accept="image/*"
                 capture="environment"
-                multiple
-                className="hidden"
+                disabled={compressing}
+                className="sr-only"
                 onChange={handleInputChange}
               />
             </label>
-            <label className="flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl bg-white hover:bg-gray-50 text-gray-700 border border-gray-300 text-xs font-bold cursor-pointer transition-colors">
-              <Upload className="w-4 h-4 text-blue-600 flex-shrink-0" />
-              <span>{uploadLabel}</span>
+            <label
+              className={`relative flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl bg-white hover:bg-gray-50 text-gray-700 border border-gray-300 text-xs font-bold transition-colors ${
+                compressing ? 'opacity-60 cursor-wait' : 'cursor-pointer'
+              }`}
+            >
+              {compressing ? (
+                <Loader2 className="w-4 h-4 animate-spin text-blue-600 flex-shrink-0" />
+              ) : (
+                <Upload className="w-4 h-4 text-blue-600 flex-shrink-0" />
+              )}
+              <span>{compressing ? 'กำลังประมวลผล...' : uploadLabel}</span>
               <input
                 type="file"
                 accept="image/*"
                 multiple
-                className="hidden"
+                disabled={compressing}
+                className="sr-only"
                 onChange={handleInputChange}
               />
             </label>
