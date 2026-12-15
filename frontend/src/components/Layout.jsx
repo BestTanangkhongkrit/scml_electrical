@@ -2,7 +2,7 @@ import { Outlet, NavLink, useNavigate } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext'
 import {
   LayoutDashboard, Zap, ClipboardCheck, Tag, UserCheck, LogOut,
-  Menu, X, Shield, Database, Cloud, User
+  Menu, X, Shield, User
 } from 'lucide-react'
 import { useState } from 'react'
 
@@ -55,18 +55,6 @@ export default function Layout() {
           <div>
             <div className="font-extrabold text-sm tracking-wide text-white">E-Electrical Safety</div>
             <div className="text-cyan-400 text-xs font-medium">SCML Thailand · JDE Peet's</div>
-          </div>
-        </div>
-
-        {/* Cloud & SQL Infrastructure Status */}
-        <div className="px-4 py-3 border-b border-blue-900/40 bg-blue-950/40 text-[11px] text-blue-200 space-y-1">
-          <div className="flex items-center gap-1.5">
-            <Database className="w-3.5 h-3.5 text-blue-400" />
-            <span>Database: <strong className="text-white">SQL Engine</strong></span>
-          </div>
-          <div className="flex items-center gap-1.5">
-            <Cloud className="w-3.5 h-3.5 text-sky-400" />
-            <span>Storage: <strong className="text-white">Azure Blob Service</strong></span>
           </div>
         </div>
 
