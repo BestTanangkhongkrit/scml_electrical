@@ -5,6 +5,8 @@ import { useAuth } from '../../contexts/AuthContext'
 import toast from 'react-hot-toast'
 import InspectionEditModal, { confirmAndDeleteInspection } from '../../components/InspectionEditModal'
 import InspectionEditHistoryBox from '../../components/InspectionEditHistoryBox'
+import ReinspectConfirmModal from '../../components/ReinspectConfirmModal'
+import { buildMonthlyInspectionMap } from '../../utils/inspectionStatus'
 import { DEPARTMENTS, DEPT_NAMES, formatDate, getCurrentMonth, formatMonth } from '../../utils/constants'
 import {
   PD_SUB_DEPARTMENTS,
@@ -17,7 +19,7 @@ import {
 } from '../../utils/pdGroups'
 import {
   Search, Eye, Image, Plus, CheckCircle, AlertTriangle,
-  User, Building, MapPin, Zap, Tag, Cloud, Filter, Calendar, Layers, Check, XCircle, Pencil, Trash2, History
+  User, Building, MapPin, Zap, Tag, Cloud, Filter, Calendar, Layers, Check, XCircle, Pencil, Trash2, History, RotateCcw
 } from 'lucide-react'
 
 function InspectionDetailModal({ item, isAdmin, onEdit, onDelete, onClose }) {
@@ -227,6 +229,9 @@ export default function InspectionListPage() {
   const [editingItem, setEditingItem] = useState(null)
   const [showEquipPicker, setShowEquipPicker] = useState(false)
   const [equipSearch, setEquipSearch] = useState('')
+  const [pickerStatusFilter, setPickerStatusFilter] = useState('all')
+  const [currentMonthInsps, setCurrentMonthInsps] = useState([])
+  const [reinspectTarget, setReinspectTarget] = useState(null)
 
   const handleTabChange = (tab) => {
     setActiveTab(tab)
@@ -270,8 +275,13 @@ export default function InspectionListPage() {
 
   const loadEquipment = async () => {
     try {
-      const res = await api.get('/equipment')
-      setEquipmentList(res.data.data || [])
+      const currentMonth = getCurrentMonth()
+      const [eqRes, inspRes] = await Promise.all([
+        api.get('/equipment'),
+        api.get('/inspections', { params: { month: currentMonth } })
+      ])
+      setEquipmentList(eqRes.data.data || [])
+      setCurrentMonthInsps(inspRes.data.data || [])
     } catch {}
   }
 
@@ -300,8 +310,18 @@ export default function InspectionListPage() {
     return text.includes(search.toLowerCase())
   })
 
+  const currentMonthMap = buildMonthlyInspectionMap(currentMonthInsps)
+  const pickerTodayDate = getBangkokTodayDate()
+  const isEquipCheckedForCurrentPeriod = (eq) => {
+    const entry = currentMonthMap.get(String(eq._id || eq.id))
+    if (!entry) return false
+    return isDailyEquipment(eq)
+      ? entry.datesSet.has(pickerTodayDate)
+      : Boolean(entry.latest)
+  }
+
   // Equipment available for inspection (filtered by user department if representative)
-  const selectableEquip = equipmentList.filter(eq => {
+  const baseSelectableEquip = equipmentList.filter(eq => {
     if (user?.role === 'representative' && user.department && eq.department !== user.department) {
       return false
     }
@@ -319,6 +339,13 @@ export default function InspectionListPage() {
       eq.responsiblePerson,
       eq.responsiblePosition
     ].some(v => v?.toLowerCase().includes(q))
+  })
+  const pickerInspectedCount = baseSelectableEquip.filter(eq => !eq.isSuspended && isEquipCheckedForCurrentPeriod(eq)).length
+  const pickerPendingCount = baseSelectableEquip.filter(eq => !eq.isSuspended && !isEquipCheckedForCurrentPeriod(eq)).length
+  const selectableEquip = baseSelectableEquip.filter(eq => {
+    if (pickerStatusFilter === 'pending') return !eq.isSuspended && !isEquipCheckedForCurrentPeriod(eq)
+    if (pickerStatusFilter === 'inspected') return isEquipCheckedForCurrentPeriod(eq)
+    return true
   })
 
   return (
@@ -629,7 +656,28 @@ export default function InspectionListPage() {
                                       key={dateKey}
                                       type="button"
                                       disabled={row.isSuspended}
-                                      onClick={() => !row.isSuspended && navigate(`/inspection/new/${row.equipmentId}?date=${dateKey}`)}
+                                      onClick={() => {
+                                        if (row.isSuspended) return
+                                        if (log) {
+                                          setReinspectTarget({
+                                            equipment: {
+                                              _id: row.equipmentId,
+                                              id: row.equipmentId,
+                                              assetId: row.assetId,
+                                              name: row.name
+                                            },
+                                            latestInspection: {
+                                              overallResult: log.status === 'fail' ? 'fail' : 'pass',
+                                              submittedAt: row.latestSubmittedAt || `${dateKey}T00:00:00`,
+                                              inspectorName: log.inspectorName || ''
+                                            },
+                                            dateKey,
+                                            dateLabel: dateKey
+                                          })
+                                          return
+                                        }
+                                        navigate(`/inspection/new/${row.equipmentId}?date=${dateKey}`)
+                                      }}
                                       title={
                                         log
                                           ? `${dateKey}: ${log.status === 'pass' ? 'ผ่าน' : log.status === 'repaired' ? 'ซ่อมแล้ว' : 'ไม่ผ่าน'} (${log.inspectorName || '-'})`
@@ -762,6 +810,7 @@ export default function InspectionListPage() {
                               e.stopPropagation()
                               confirmAndDeleteInspection(item, () => {
                                 load()
+                                loadEquipment()
                                 if (activeTab === 'daily') loadDailySummary()
                               })
                             }}
@@ -890,6 +939,7 @@ export default function InspectionListPage() {
                                   onClick={() =>
                                     confirmAndDeleteInspection(item, () => {
                                       load()
+                                      loadEquipment()
                                       if (activeTab === 'daily') loadDailySummary()
                                     })
                                   }
@@ -933,7 +983,7 @@ export default function InspectionListPage() {
               </button>
             </div>
 
-            <div className="p-4 border-b border-gray-100">
+            <div className="p-4 border-b border-gray-100 space-y-2.5">
               <input
                 type="text"
                 placeholder="ค้นหาตามรหัสเครื่อง (เช่น HR-001), หมายเลขเครื่อง, ชื่อ, พื้นที่, ผู้ดูแล..."
@@ -942,20 +992,64 @@ export default function InspectionListPage() {
                 value={equipSearch}
                 onChange={e => setEquipSearch(e.target.value)}
               />
+              <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                {[
+                  { key: 'all', label: `ทั้งหมด (${baseSelectableEquip.length})` },
+                  { key: 'pending', label: `ยังไม่ตรวจ (${pickerPendingCount})` },
+                  { key: 'inspected', label: `ตรวจแล้ว (${pickerInspectedCount})` }
+                ].map(tab => (
+                  <button
+                    key={tab.key}
+                    type="button"
+                    onClick={() => setPickerStatusFilter(tab.key)}
+                    className={`px-3 py-1 rounded-xl font-bold border transition-all ${
+                      pickerStatusFilter === tab.key
+                        ? tab.key === 'inspected'
+                          ? 'bg-emerald-600 text-white border-emerald-600'
+                          : tab.key === 'pending'
+                          ? 'bg-amber-600 text-white border-amber-600'
+                          : 'bg-blue-600 text-white border-blue-600'
+                        : 'bg-gray-50 text-gray-600 border-gray-200 hover:bg-gray-100'
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
+              </div>
             </div>
 
             <div className="p-4 overflow-y-auto space-y-2 flex-1">
-              {selectableEquip.map(eq => (
+              {selectableEquip.length === 0 ? (
+                <div className="py-12 text-center text-xs text-gray-400">
+                  ไม่พบเครื่องใช้ไฟฟ้าตามตัวกรองที่เลือก
+                </div>
+              ) : selectableEquip.map(eq => {
+                const eqId = String(eq._id || eq.id)
+                const entry = currentMonthMap.get(eqId)
+                const latestInsp = entry?.latest || null
+                const isDaily = isDailyEquipment(eq)
+                const alreadyChecked = isEquipCheckedForCurrentPeriod(eq)
+                const isPassChecked = latestInsp?.overallResult !== 'fail'
+
+                return (
                 <div
-                  key={eq._id || eq.id}
+                  key={eqId}
                   onClick={() => {
                     if (eq.isSuspended) return
+                    if (alreadyChecked) {
+                      setReinspectTarget({ equipment: eq, latestInspection: latestInsp })
+                      return
+                    }
                     setShowEquipPicker(false)
-                    navigate(`/inspection/new/${eq._id || eq.id}`)
+                    navigate(`/inspection/new/${eqId}`)
                   }}
                   className={`p-3.5 rounded-2xl border transition-all flex items-center justify-between gap-2 group ${
                     eq.isSuspended
                       ? 'border-amber-200 bg-amber-50/40 opacity-75 cursor-not-allowed'
+                      : alreadyChecked
+                      ? (isPassChecked
+                        ? 'border-emerald-300 bg-emerald-50/70 hover:border-emerald-500 hover:bg-emerald-50 cursor-pointer'
+                        : 'border-rose-300 bg-rose-50/70 hover:border-rose-500 hover:bg-rose-50 cursor-pointer')
                       : 'border-gray-200 hover:border-blue-500 hover:bg-blue-50/40 cursor-pointer'
                   }`}
                 >
@@ -969,16 +1063,41 @@ export default function InspectionListPage() {
                       />
                     )}
                     <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-mono font-bold text-blue-700 text-xs px-2 py-0.5 bg-blue-100 rounded-md">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className={`font-mono font-bold text-xs px-2 py-0.5 rounded-md ${
+                          alreadyChecked
+                            ? (isPassChecked ? 'text-emerald-800 bg-emerald-100' : 'text-rose-800 bg-rose-100')
+                            : 'text-blue-700 bg-blue-100'
+                        }`}>
                           {eq.assetId}
                         </span>
-                        <span className={`font-bold text-sm ${eq.isSuspended ? 'text-gray-600' : 'text-gray-900 group-hover:text-blue-700 transition-colors'}`}>
+                        <span className={`font-bold text-sm ${
+                          eq.isSuspended
+                            ? 'text-gray-600'
+                            : alreadyChecked
+                            ? (isPassChecked ? 'text-emerald-950' : 'text-rose-950')
+                            : 'text-gray-900 group-hover:text-blue-700 transition-colors'
+                        }`}>
                           {eq.name}
                         </span>
-                        {eq.isSuspended && (
+                        {eq.isSuspended ? (
                           <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-300">
                             ⏸ งดใช้งานชั่วคราว
+                          </span>
+                        ) : alreadyChecked ? (
+                          <span className={`inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full text-white ${
+                            isPassChecked ? 'bg-emerald-600' : 'bg-rose-600'
+                          }`}>
+                            {isPassChecked ? <CheckCircle className="w-3 h-3" /> : <AlertTriangle className="w-3 h-3" />}
+                            {isDaily
+                              ? (isPassChecked ? 'ตรวจแล้ววันนี้ (ผ่าน)' : 'ตรวจแล้ววันนี้ (ไม่ผ่าน)')
+                              : (isPassChecked ? 'ตรวจแล้วเดือนนี้ (ผ่าน)' : 'ตรวจแล้วเดือนนี้ (ไม่ผ่าน)')}
+                          </span>
+                        ) : (
+                          <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200">
+                            {isDaily && entry?.count > 0
+                              ? `ตรวจเดือนนี้ ${entry.count} วัน (วันนี้ยังไม่ตรวจ)`
+                              : 'ยังไม่ตรวจเดือนนี้'}
                           </span>
                         )}
                       </div>
@@ -986,7 +1105,7 @@ export default function InspectionListPage() {
                         <span>ประเภท: {eq.type}</span>
                         <span>·</span>
                         <span>แผนก: {eq.department}{formatPdLocationLabel(eq) ? ` · ${formatPdLocationLabel(eq)}` : ''}</span>
-                        {isDailyEquipment(eq) && (
+                        {isDaily && (
                           <>
                             <span>·</span>
                             <span className="text-sky-700 font-semibold">ตรวจรายวัน</span>
@@ -1010,6 +1129,12 @@ export default function InspectionListPage() {
                           </>
                         )}
                       </div>
+                      {alreadyChecked && latestInsp && (
+                        <div className={`text-[11px] font-medium mt-1 ${isPassChecked ? 'text-emerald-700' : 'text-rose-700'}`}>
+                          ตรวจล่าสุด: {formatDate(latestInsp.submittedAt)} · โดย {latestInsp.inspectorName || '-'}
+                          {entry?.latestEdit ? ` · แก้ไขล่าสุด ${formatDate(entry.latestEdit.editedAt)}` : ''}
+                        </div>
+                      )}
                     </div>
                   </div>
 
@@ -1017,17 +1142,39 @@ export default function InspectionListPage() {
                     <span className="text-xs font-semibold text-amber-700 bg-amber-100 px-3 py-1.5 rounded-xl whitespace-nowrap">
                       งดใช้งานชั่วคราว
                     </span>
+                  ) : alreadyChecked ? (
+                    <span className={`text-xs font-bold px-3 py-1.5 rounded-xl transition-all whitespace-nowrap inline-flex items-center gap-1 border bg-white ${
+                      isPassChecked
+                        ? 'text-emerald-700 border-emerald-300 group-hover:bg-emerald-600 group-hover:text-white'
+                        : 'text-rose-700 border-rose-300 group-hover:bg-rose-600 group-hover:text-white'
+                    }`}>
+                      <RotateCcw className="w-3.5 h-3.5" /> ตรวจซ้ำ
+                    </span>
                   ) : (
                     <span className="text-xs font-bold text-blue-600 bg-blue-50 group-hover:bg-blue-600 group-hover:text-white px-3 py-1.5 rounded-xl transition-all whitespace-nowrap">
                       ตรวจเครื่องนี้ →
                     </span>
                   )}
                 </div>
-              ))}
+                )
+              })}
             </div>
           </div>
         </div>
       )}
+
+      {/* Re-inspection Confirmation Modal */}
+      <ReinspectConfirmModal
+        target={reinspectTarget}
+        onCancel={() => setReinspectTarget(null)}
+        onConfirm={(target) => {
+          const id = target.equipment._id || target.equipment.id
+          const url = target.dateKey ? `/inspection/new/${id}?date=${target.dateKey}` : `/inspection/new/${id}`
+          setReinspectTarget(null)
+          setShowEquipPicker(false)
+          navigate(url, { state: { confirmedReinspect: true } })
+        }}
+      />
 
       {/* Inspection Detail Modal */}
       {selected && (
@@ -1042,6 +1189,7 @@ export default function InspectionListPage() {
             confirmAndDeleteInspection(targetItem, () => {
               setSelected(null)
               load()
+              loadEquipment()
               if (activeTab === 'daily') loadDailySummary()
             })
           }
@@ -1057,6 +1205,7 @@ export default function InspectionListPage() {
           onSaved={() => {
             setEditingItem(null)
             load()
+            loadEquipment()
             if (activeTab === 'daily') loadDailySummary()
           }}
         />

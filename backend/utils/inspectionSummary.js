@@ -83,6 +83,50 @@ function getEquipRefId(insp) {
   return String(insp.equipment);
 }
 
+function parseTimestampMs(value) {
+  if (!value) return 0;
+  const ms = Date.parse(value);
+  return Number.isNaN(ms) ? 0 : ms;
+}
+
+/**
+ * Latest activity timestamp for an inspection:
+ * reflects original submission, latest Admin edit, or latest repair completion.
+ */
+function getInspectionActivityTimestamp(insp) {
+  if (!insp) return 0;
+  let maxMs = Math.max(
+    parseTimestampMs(insp.submittedAt),
+    parseTimestampMs(insp.createdAt),
+    parseTimestampMs(insp.repairedAt)
+  );
+  if (Array.isArray(insp.editHistory)) {
+    for (const entry of insp.editHistory) {
+      const editMs = parseTimestampMs(entry?.editedAt);
+      if (editMs > maxMs) maxMs = editMs;
+    }
+  }
+  return maxMs;
+}
+
+function compareInspectionActivity(a, b) {
+  const actA = getInspectionActivityTimestamp(a);
+  const actB = getInspectionActivityTimestamp(b);
+  if (actA !== actB) return actA < actB ? -1 : 1;
+
+  const dateA = resolveInspectionDate(a);
+  const dateB = resolveInspectionDate(b);
+  if (dateA !== dateB) return dateA < dateB ? -1 : 1;
+
+  const subA = String(a?.submittedAt || a?.createdAt || '');
+  const subB = String(b?.submittedAt || b?.createdAt || '');
+  if (subA !== subB) return subA < subB ? -1 : 1;
+
+  const idA = String(a?._id || a?.id || '');
+  const idB = String(b?._id || b?.id || '');
+  return idA < idB ? -1 : idA > idB ? 1 : 0;
+}
+
 function getDaysInMonth(month) {
   const match = String(month || '').match(/^(\d{4})-(\d{2})$/);
   if (!match) return 31;
@@ -94,7 +138,7 @@ function getDaysInMonth(month) {
 /**
  * Summarize equipment inspection completion & pass/fail rollup for a month.
  * Ensures each active machine (including daily-inspected cranes) counts once
- * toward monthly inspected/passed/failed/pending KPIs and sticker eligibility.
+ * using its latest inspection or latest Admin edit/repair in that month.
  */
 function summarizeEquipmentsForMonth(equipments = [], monthInspections = []) {
   const active = equipments.filter(eq => eq && eq.isActive !== false && !eq.isSuspended);
@@ -116,58 +160,58 @@ function summarizeEquipmentsForMonth(equipments = [], monthInspections = []) {
 
   for (const eq of active) {
     const eqId = String(eq._id || eq.id || '');
-    const logs = (byEquipId.get(eqId) || []).slice().sort((a, b) => {
-      const dateA = resolveInspectionDate(a);
-      const dateB = resolveInspectionDate(b);
-      if (dateA !== dateB) return dateA < dateB ? -1 : 1;
-      const subA = String(a.submittedAt || a.createdAt || '');
-      const subB = String(b.submittedAt || b.createdAt || '');
-      return subA < subB ? -1 : subA > subB ? 1 : 0;
-    });
+    const logs = (byEquipId.get(eqId) || []).slice().sort(compareInspectionActivity);
 
-    const isDaily = isDailyInspectionEquipment(eq);
-    const dailyByDate = {};
+    // Group daily entries by dateKey using chronological + activity order within each day
+    const logsByDate = new Map();
     for (const log of logs) {
       const dateKey = resolveInspectionDate(log);
       if (!dateKey) continue;
-      const isRepaired = log.repairStatus === 'repaired';
-      const dayStatus = isRepaired ? 'repaired' : (log.overallResult === 'fail' ? 'fail' : 'pass');
-      const prev = dailyByDate[dateKey];
+      if (!logsByDate.has(dateKey)) logsByDate.set(dateKey, []);
+      logsByDate.get(dateKey).push(log);
+    }
+
+    const dailyByDate = {};
+    for (const dateKey of [...logsByDate.keys()].sort()) {
+      const dayLogs = logsByDate.get(dateKey).slice().sort(compareInspectionActivity);
+      const latestDayLog = dayLogs[dayLogs.length - 1];
+      const isRepaired = latestDayLog.repairStatus === 'repaired';
+      const dayStatus = isRepaired ? 'repaired' : (latestDayLog.overallResult === 'fail' ? 'fail' : 'pass');
       dailyByDate[dateKey] = {
         date: dateKey,
         status: dayStatus,
-        overallResult: log.overallResult,
-        hasDefect: Boolean(log.hasDefect),
-        repairStatus: log.repairStatus || 'none',
-        count: (prev?.count || 0) + 1,
-        latestInspectionId: log._id || log.id,
-        inspectorName: log.inspectorName || ''
+        overallResult: latestDayLog.overallResult,
+        hasDefect: Boolean(latestDayLog.hasDefect),
+        repairStatus: latestDayLog.repairStatus || 'none',
+        count: dayLogs.length,
+        latestInspectionId: latestDayLog._id || latestDayLog.id,
+        inspectorName: latestDayLog.inspectorName || ''
       };
     }
 
-    const uniqueDates = Object.keys(dailyByDate).sort();
-    const daysInspected = uniqueDates.length;
+    const isDaily = isDailyInspectionEquipment(eq);
+    const daysInspected = Object.keys(dailyByDate).length;
     daysInspectedTotal += daysInspected;
 
-    const unresolvedDefects = logs.filter(
-      l => l.overallResult === 'fail' && l.repairStatus !== 'repaired'
-    ).length;
-
+    const latestDesc = logs.length > 0 ? logs[logs.length - 1] : null;
     let monthlyResult = 'pending';
-    if (logs.length > 0) {
-      monthlyResult = unresolvedDefects > 0 ? 'fail' : 'pass';
+    let unresolvedDefects = 0;
+    if (latestDesc) {
+      monthlyResult = latestDesc.overallResult === 'fail' ? 'fail' : 'pass';
+      if (latestDesc.overallResult === 'fail' && latestDesc.repairStatus !== 'repaired') {
+        unresolvedDefects = 1;
+      }
       inspected++;
       if (monthlyResult === 'pass') passed++;
       else failed++;
     }
 
-    const latestDesc = logs.length > 0 ? logs[logs.length - 1] : null;
-    const passLogs = logs.filter(l => l.overallResult === 'pass');
+    const alreadyStickerIssued = logs.some(l => Boolean(l.stickerIssued));
     const representativePassedInspection =
-      monthlyResult === 'pass' && passLogs.length > 0 ? passLogs[passLogs.length - 1] : null;
+      monthlyResult === 'pass' ? latestDesc : null;
     const unissuedPassIds =
-      monthlyResult === 'pass'
-        ? passLogs.filter(l => !l.stickerIssued).map(l => l._id || l.id)
+      monthlyResult === 'pass' && latestDesc && !alreadyStickerIssued
+        ? [latestDesc._id || latestDesc.id]
         : [];
 
     perEquipment.push({
@@ -187,17 +231,22 @@ function summarizeEquipmentsForMonth(equipments = [], monthInspections = []) {
     });
   }
 
-  const nonDeletedIds = new Set(
-    equipments
-      .filter(eq => eq && eq.isActive !== false)
-      .map(eq => String(eq._id || eq.id || ''))
-      .filter(Boolean)
-  );
-  const activeMonthInspections = monthInspections.filter(i => nonDeletedIds.has(getEquipRefId(i)));
+  // Reflect latest inspection / latest edit per active (non-deleted) equipment for Dashboard defects
+  const latestByNonDeleted = [];
+  const activeIdSet = new Set(active.map(e => String(e._id || e.id || '')));
+  for (const p of perEquipment) {
+    if (p.latestInspection) latestByNonDeleted.push(p.latestInspection);
+  }
+  for (const eq of suspended) {
+    const eqId = String(eq._id || eq.id || '');
+    if (!eqId || activeIdSet.has(eqId)) continue;
+    const eqLogs = (byEquipId.get(eqId) || []).slice().sort(compareInspectionActivity);
+    if (eqLogs.length > 0) latestByNonDeleted.push(eqLogs[eqLogs.length - 1]);
+  }
 
   const totalEquipment = active.length;
-  const defects = activeMonthInspections.filter(i => Boolean(i.hasDefect)).length;
-  const pendingDefects = activeMonthInspections.filter(
+  const defects = latestByNonDeleted.filter(i => Boolean(i.hasDefect)).length;
+  const pendingDefects = latestByNonDeleted.filter(
     i => Boolean(i.hasDefect) && i.repairStatus !== 'repaired'
   ).length;
 
@@ -214,6 +263,22 @@ function summarizeEquipmentsForMonth(equipments = [], monthInspections = []) {
     completionRate: totalEquipment > 0 ? Math.round((inspected / totalEquipment) * 100) : 0,
     perEquipment
   };
+}
+
+/**
+ * Return the latest inspection (or latest edited/repaired inspection) per equipment ID.
+ */
+function pickLatestInspectionsByEquipment(inspections = []) {
+  const byEq = new Map();
+  for (const insp of inspections) {
+    const eqId = getEquipRefId(insp);
+    if (!eqId) continue;
+    const prev = byEq.get(eqId);
+    if (!prev || compareInspectionActivity(prev, insp) < 0) {
+      byEq.set(eqId, insp);
+    }
+  }
+  return [...byEq.values()].sort((a, b) => compareInspectionActivity(b, a));
 }
 
 function summarizeSlice(equipments, monthInspections) {
@@ -438,6 +503,9 @@ module.exports = {
   normalizeInspectionDate,
   resolveInspectionDate,
   getDaysInMonth,
+  getInspectionActivityTimestamp,
+  compareInspectionActivity,
+  pickLatestInspectionsByEquipment,
   summarizeEquipmentsForMonth,
   buildPdBreakdown,
   buildQaqcBreakdown,

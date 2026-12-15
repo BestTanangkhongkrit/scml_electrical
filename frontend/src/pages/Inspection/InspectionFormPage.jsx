@@ -1,20 +1,22 @@
 import { useState, useEffect } from 'react'
-import { useParams, useNavigate, useSearchParams } from 'react-router-dom'
+import { useParams, useNavigate, useSearchParams, useLocation } from 'react-router-dom'
 import api, { resolveAssetUrl } from '../../utils/api'
 import { useAuth } from '../../contexts/AuthContext'
 import EquipmentPhotoViewerModal from '../../components/EquipmentPhotoViewerModal'
 import toast from 'react-hot-toast'
 import {
   Camera, CheckCircle, XCircle, ArrowLeft, Upload, Image as ImageIcon,
-  User, Building, MapPin, Zap, Tag, Cloud, AlertTriangle, Clock, Calendar
+  User, Building, MapPin, Zap, Tag, Cloud, AlertTriangle, Clock, Calendar, RotateCcw
 } from 'lucide-react'
-import { DEPT_NAMES } from '../../utils/constants'
+import { DEPT_NAMES, formatDate } from '../../utils/constants'
 import { getChecklistForType, getDefaultChecklist } from '../../utils/checklists'
 import { isDailyEquipment, getBangkokTodayDate, formatPdLocationLabel } from '../../utils/pdGroups'
+import { buildMonthlyInspectionMap } from '../../utils/inspectionStatus'
 
 export default function InspectionFormPage() {
   const { equipmentId } = useParams()
   const navigate = useNavigate()
+  const location = useLocation()
   const [searchParams] = useSearchParams()
   const { user } = useAuth()
 
@@ -61,7 +63,7 @@ export default function InspectionFormPage() {
   const selectedMonth = inspectionDate ? inspectionDate.slice(0, 7) : getBangkokTodayDate().slice(0, 7)
 
   useEffect(() => {
-    if (!equipment || !isDaily) {
+    if (!equipment) {
       setMonthLogs([])
       return
     }
@@ -74,7 +76,7 @@ export default function InspectionFormPage() {
         if (!cancelled) setMonthLogs([])
       })
     return () => { cancelled = true }
-  }, [equipment, equipmentId, isDaily, selectedMonth])
+  }, [equipment, equipmentId, selectedMonth])
 
   const setCheckItem = (idx, status) => {
     setChecklist(prev => {
@@ -139,6 +141,18 @@ export default function InspectionFormPage() {
       return
     }
 
+    const alreadyCheckedForPeriod = isDaily
+      ? monthLogs.some(l => (l.inspectionDate || String(l.submittedAt || '').slice(0, 10)) === inspectionDate)
+      : monthLogs.length > 0
+
+    if (
+      alreadyCheckedForPeriod &&
+      !location.state?.confirmedReinspect &&
+      !confirm(`เครื่อง ${equipment.assetId} (${equipment.name}) มีผลการตรวจเช็คใน${isDaily ? `วันที่ ${inspectionDate}` : `เดือน ${selectedMonth}`} แล้ว ยืนยันการตรวจซ้ำหรือไม่?`)
+    ) {
+      return
+    }
+
     setSubmitting(true)
     try {
       const fd = new FormData()
@@ -183,6 +197,9 @@ export default function InspectionFormPage() {
   const uniqueLoggedDates = new Set(monthLogs.map(l => l.inspectionDate || String(l.submittedAt || '').slice(0, 10)).filter(Boolean))
   const hasLogForSelectedDate = uniqueLoggedDates.has(inspectionDate)
   const pdLabel = formatPdLocationLabel(equipment)
+  const monthEntry = buildMonthlyInspectionMap(monthLogs).get(String(equipment._id || equipment.id || ''))
+  const latestMonthInsp = monthEntry?.latest || null
+  const isLatestPass = latestMonthInsp?.overallResult === 'pass'
 
   return (
     <div className="max-w-3xl mx-auto space-y-5 pb-16">
@@ -225,6 +242,45 @@ export default function InspectionFormPage() {
               onChange={e => setInspectionDate(e.target.value || getBangkokTodayDate())}
               className="input w-auto text-xs font-bold py-1.5 px-2.5 bg-white border-sky-300"
             />
+          </div>
+        </div>
+      )}
+
+      {!isDaily && latestMonthInsp && (
+        <div
+          className={`p-4 rounded-2xl border text-xs sm:text-sm flex items-start gap-3 ${
+            isLatestPass
+              ? 'bg-emerald-50 border-emerald-200 text-emerald-950'
+              : 'bg-rose-50 border-rose-200 text-rose-950'
+          }`}
+        >
+          <RotateCcw
+            className={`w-5 h-5 flex-shrink-0 mt-0.5 ${
+              isLatestPass ? 'text-emerald-600' : 'text-rose-600'
+            }`}
+          />
+          <div className="space-y-1">
+            <div className="flex flex-wrap items-center gap-2 font-bold">
+              <span>เครื่องนี้ถูกตรวจเช็คในเดือน {selectedMonth} แล้ว — โหมดตรวจเช็คซ้ำ</span>
+              <span
+                className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${
+                  isLatestPass
+                    ? 'bg-emerald-100 text-emerald-800 border border-emerald-200'
+                    : 'bg-rose-100 text-rose-800 border border-rose-200'
+                }`}
+              >
+                {isLatestPass ? 'ผ่านเกณฑ์' : 'ไม่ผ่านเกณฑ์'}
+              </span>
+            </div>
+            <div className={isLatestPass ? 'text-xs text-emerald-800' : 'text-xs text-rose-800'}>
+              ผลตรวจล่าสุด: <strong>{isLatestPass ? 'ผ่านเกณฑ์' : 'ไม่ผ่านเกณฑ์'}</strong>
+              {latestMonthInsp.submittedAt && ` · เมื่อ ${formatDate(latestMonthInsp.submittedAt)}`}
+              {latestMonthInsp.inspectorName && ` · ผู้ตรวจ: ${latestMonthInsp.inspectorName}`}
+              {monthEntry?.count > 1 && ` (ตรวจแล้ว ${monthEntry.count} ครั้งในเดือนนี้)`}
+            </div>
+            <div className={`text-[11px] ${isLatestPass ? 'text-emerald-700' : 'text-rose-700'}`}>
+              เมื่อบันทึกผลการตรวจครั้งนี้ ระบบและหน้า Dashboard จะอัปเดตสถานะตามผลการตรวจล่าสุดหรือการแก้ไขล่าสุดโดยอัตโนมัติ
+            </div>
           </div>
         </div>
       )}

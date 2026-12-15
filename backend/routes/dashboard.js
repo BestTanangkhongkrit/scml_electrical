@@ -8,7 +8,9 @@ const {
   buildPdBreakdown,
   buildQaqcBreakdown,
   getBangkokDateString,
-  isStickerRecordActive
+  isStickerRecordActive,
+  compareInspectionActivity,
+  pickLatestInspectionsByEquipment
 } = require('../utils/inspectionSummary');
 
 const DEPARTMENTS = ['PD', 'HR', 'MT1', 'UT', 'MT2', 'QAQC', 'SCWH'];
@@ -139,17 +141,17 @@ router.get('/summary', protect, async (req, res) => {
 router.get('/defects', protect, async (req, res) => {
   try {
     const month = resolveQueryMonth(req.query.month);
-    const filter = { inspectionMonth: month, hasDefect: true };
 
-    const defects = await DB.Inspection.find(filter)
+    const monthInspections = await DB.Inspection.find({ inspectionMonth: month })
       .populate('equipment', 'assetId name type location department subDepartment workZone isActive isSuspended')
-      .populate('inspector', 'name')
-      .select('equipment inspector department hasDefect defectDescription repairStatus repairedAt submittedAt inspectionDate inspectionFrequency photosAfter')
-      .sort({ submittedAt: -1 });
+      .populate('inspector', 'name');
 
-    // Exclude inspections belonging to soft-deleted equipment and honor current department on moved equipment
-    const activeDefects = defects
-      .filter(d => d.equipment && d.equipment.isActive !== false)
+    // Exclude inspections belonging to soft-deleted equipment and evaluate using each machine's latest inspection/edit
+    const activeMonthInspections = monthInspections
+      .filter(d => d.equipment && d.equipment.isActive !== false);
+
+    const activeDefects = pickLatestInspectionsByEquipment(activeMonthInspections)
+      .filter(d => Boolean(d.hasDefect))
       .filter(d => !req.query.department || (d.equipment.department || d.department) === req.query.department)
       .map(d => {
         const signed = azureStorage.signInspectionPhotos(d);
@@ -170,13 +172,12 @@ router.get('/recent', protect, async (req, res) => {
   try {
     const recent = await DB.Inspection.find({})
       .populate('equipment', 'assetId name department subDepartment workZone isActive')
-      .populate('inspector', 'name')
-      .sort({ submittedAt: -1 })
-      .limit(50);
+      .populate('inspector', 'name');
 
     const activeRecent = recent
       .filter(r => r.equipment && r.equipment.isActive !== false)
       .filter(r => !req.query.department || (r.equipment.department || r.department) === req.query.department)
+      .sort((a, b) => compareInspectionActivity(b, a))
       .slice(0, 20)
       .map(r => {
         const signed = azureStorage.signInspectionPhotos(r);

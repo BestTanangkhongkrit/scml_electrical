@@ -6,7 +6,9 @@ import EquipmentPhotoViewerModal from '../../components/EquipmentPhotoViewerModa
 import PhotoAttachmentField, { MAX_UPLOAD_PHOTOS, filterValidImageFiles } from '../../components/PhotoAttachmentField'
 import InspectionEditModal, { confirmAndDeleteInspection } from '../../components/InspectionEditModal'
 import InspectionEditHistoryBox from '../../components/InspectionEditHistoryBox'
-import { DEPARTMENTS, DEPT_NAMES, DEPT_SHORT_NAMES, formatDate } from '../../utils/constants'
+import ReinspectConfirmModal from '../../components/ReinspectConfirmModal'
+import { buildMonthlyInspectionMap } from '../../utils/inspectionStatus'
+import { DEPARTMENTS, DEPT_NAMES, DEPT_SHORT_NAMES, formatDate, getCurrentMonth } from '../../utils/constants'
 import { ALL_32_EQUIPMENT_TYPES } from '../../utils/checklists'
 import {
   PD_SUB_DEPARTMENTS,
@@ -16,6 +18,7 @@ import {
   QC_WORK_ZONES,
   QAQC_GROUP_PRESETS,
   isDailyEquipment,
+  getBangkokTodayDate,
   matchesPdGroupPreset,
   matchesQaqcGroupPreset,
   formatSubUnitLabel
@@ -24,7 +27,7 @@ import toast from 'react-hot-toast'
 import {
   Plus, Search, Pencil, Trash2, ClipboardCheck, Zap, Building, Filter,
   CheckCircle2, AlertCircle, RefreshCw, History, ArrowRightLeft,
-  PauseCircle, PlayCircle, Layers, Calendar, Image as ImageIcon
+  PauseCircle, PlayCircle, Layers, Calendar, Image as ImageIcon, RotateCcw
 } from 'lucide-react'
 
 const EQUIPMENT_TYPES = ALL_32_EQUIPMENT_TYPES
@@ -918,18 +921,30 @@ export default function EquipmentPage() {
   const [modal, setModal] = useState(null) // null | 'add' | eq object
   const [historyEq, setHistoryEq] = useState(null)
   const [photoViewer, setPhotoViewer] = useState(null) // { equipment, initialIndex }
+  const [currentMonthInsps, setCurrentMonthInsps] = useState([])
+  const [reinspectTarget, setReinspectTarget] = useState(null)
 
   const canEdit = user.role === 'admin' || user.role === 'she'
 
   const load = async () => {
     setLoading(true)
     try {
-      const res = await api.get(`/equipment${deptFilter ? `?department=${deptFilter}` : ''}`)
+      const currentMonth = getCurrentMonth()
+      const inspParams = { month: currentMonth }
+      if (deptFilter) inspParams.department = deptFilter
+      const [res, inspRes] = await Promise.all([
+        api.get(`/equipment${deptFilter ? `?department=${deptFilter}` : ''}`),
+        api.get('/inspections', { params: inspParams }).catch(() => ({ data: { data: [] } }))
+      ])
       setItems(res.data.data || [])
+      setCurrentMonthInsps(inspRes.data?.data || [])
     } finally {
       setLoading(false)
     }
   }
+
+  const currentMonthMap = buildMonthlyInspectionMap(currentMonthInsps)
+  const todayDateStr = getBangkokTodayDate()
 
   useEffect(() => {
     load()
@@ -1329,12 +1344,24 @@ export default function EquipmentPage() {
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
-          {filtered.map(eq => (
+          {filtered.map(eq => {
+            const eqId = String(eq._id || eq.id)
+            const monthEntry = currentMonthMap.get(eqId)
+            const latestInsp = monthEntry?.latest || null
+            const isDaily = isDailyEquipment(eq)
+            const alreadyChecked = isDaily
+              ? Boolean(monthEntry?.datesSet?.has(todayDateStr))
+              : Boolean(latestInsp)
+            const isPassChecked = latestInsp?.overallResult !== 'fail'
+
+            return (
             <div
-              key={eq._id || eq.id}
+              key={eqId}
               className={`p-4 sm:p-5 rounded-2xl border shadow-sm space-y-3 hover:shadow-md transition-shadow flex flex-col justify-between ${
                 eq.isSuspended
                   ? 'bg-amber-50/40 border-amber-300'
+                  : alreadyChecked
+                  ? (isPassChecked ? 'bg-emerald-50/35 border-emerald-300' : 'bg-rose-50/35 border-rose-300')
                   : 'bg-white border-gray-200/80'
               }`}
             >
@@ -1351,7 +1378,16 @@ export default function EquipmentPage() {
                     }`}>
                       {eq.isSuspended ? '⏸ งดใช้งานชั่วคราว' : '● ใช้งานปกติ'}
                     </span>
-                    {isDailyEquipment(eq) && (
+                    {!eq.isSuspended && alreadyChecked && (
+                      <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full text-white ${
+                        isPassChecked ? 'bg-emerald-600' : 'bg-rose-600'
+                      }`}>
+                        {isDaily
+                          ? (isPassChecked ? '✓ ตรวจแล้ววันนี้' : '✗ ไม่ผ่านวันนี้')
+                          : (isPassChecked ? '✓ ตรวจแล้วเดือนนี้' : '✗ ไม่ผ่านเดือนนี้')}
+                      </span>
+                    )}
+                    {isDaily && (
                       <span className="text-[10px] font-bold px-2 py-0.5 rounded-full border bg-sky-50 text-sky-700 border-sky-200">
                         ตรวจรายวัน
                       </span>
@@ -1429,15 +1465,34 @@ export default function EquipmentPage() {
                   <button
                     type="button"
                     disabled={!!eq.isSuspended}
-                    onClick={() => !eq.isSuspended && navigate(`/inspection/new/${eq._id || eq.id}`)}
-                    title={eq.isSuspended ? 'งดใช้งานชั่วคราว' : 'ตรวจเช็คเครื่องนี้'}
+                    onClick={() => {
+                      if (eq.isSuspended) return
+                      if (alreadyChecked) {
+                        setReinspectTarget({ equipment: eq, latestInspection: latestInsp })
+                        return
+                      }
+                      navigate(`/inspection/new/${eqId}`)
+                    }}
+                    title={eq.isSuspended ? 'งดใช้งานชั่วคราว' : alreadyChecked ? 'ตรวจเช็คซ้ำ' : 'ตรวจเช็คเครื่องนี้'}
                     className={`text-xs py-1.5 px-3 rounded-xl flex items-center gap-1 font-bold whitespace-nowrap ${
                       eq.isSuspended
                         ? 'bg-gray-100 text-gray-400 border border-gray-200 cursor-not-allowed'
+                        : alreadyChecked
+                        ? (isPassChecked
+                          ? 'bg-emerald-100 hover:bg-emerald-200 text-emerald-800 border border-emerald-300'
+                          : 'bg-rose-100 hover:bg-rose-200 text-rose-800 border border-rose-300')
                         : 'btn-primary'
                     }`}
                   >
-                    <ClipboardCheck className="w-3.5 h-3.5" /> ตรวจเช็คเครื่องนี้
+                    {alreadyChecked ? (
+                      <>
+                        <RotateCcw className="w-3.5 h-3.5" /> ตรวจซ้ำ
+                      </>
+                    ) : (
+                      <>
+                        <ClipboardCheck className="w-3.5 h-3.5" /> ตรวจเช็คเครื่องนี้
+                      </>
+                    )}
                   </button>
                   <button
                     onClick={() => setHistoryEq(eq)}
@@ -1484,7 +1539,8 @@ export default function EquipmentPage() {
                 )}
               </div>
             </div>
-          ))}
+            )
+          })}
         </div>
       )}
 
@@ -1518,6 +1574,17 @@ export default function EquipmentPage() {
           onClose={() => setPhotoViewer(null)}
         />
       )}
+
+      {/* Re-inspection Confirmation Modal */}
+      <ReinspectConfirmModal
+        target={reinspectTarget}
+        onCancel={() => setReinspectTarget(null)}
+        onConfirm={(target) => {
+          const id = target.equipment._id || target.equipment.id
+          setReinspectTarget(null)
+          navigate(`/inspection/new/${id}`, { state: { confirmedReinspect: true } })
+        }}
+      />
     </div>
   )
 }
