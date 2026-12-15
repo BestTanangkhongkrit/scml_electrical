@@ -857,34 +857,16 @@ function UserEditModal({ modal, departments, createdDeptEvent, onManageDepartmen
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block text-xs font-semibold text-gray-700 mb-1">
-                Username *
+                ตำแหน่งของพนักงาน
               </label>
               <input
                 type="text"
                 className="input text-sm"
-                value={form.username || ''}
-                onChange={e => setForm(p => ({ ...p, username: e.target.value }))}
-                required
-                disabled={!isCreate}
+                placeholder="เช่น หัวหน้าแผนก, ช่างเทคนิค"
+                value={form.position || ''}
+                onChange={e => setForm(p => ({ ...p, position: e.target.value }))}
               />
             </div>
-            <div>
-              <label className="block text-xs font-semibold text-gray-700 mb-1">
-                {isCreate ? 'รหัสผ่าน *' : 'เปลี่ยนรหัสผ่านใหม่ (เว้นว่างได้)'}
-              </label>
-              <input
-                type="password"
-                className="input text-sm"
-                placeholder={isCreate ? 'รหัสผ่านอย่างน้อย 6 ตัว' : 'หากต้องการเปลี่ยนรหัสผ่าน'}
-                value={form.password || ''}
-                onChange={e => setForm(p => ({ ...p, password: e.target.value }))}
-                required={isCreate}
-                minLength={6}
-              />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block text-xs font-semibold text-gray-700 mb-1">
                 สิทธิ์การใช้งาน (Role) *
@@ -903,6 +885,9 @@ function UserEditModal({ modal, departments, createdDeptEvent, onManageDepartmen
                 <option value="admin">ผู้ดูแลระบบ (Admin)</option>
               </select>
             </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <div className="flex items-center justify-between gap-2 mb-1">
                 <label className="block text-xs font-semibold text-gray-700">
@@ -928,21 +913,6 @@ function UserEditModal({ modal, departments, createdDeptEvent, onManageDepartmen
                 ))}
               </select>
             </div>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-semibold text-gray-700 mb-1">
-                ตำแหน่งของพนักงาน
-              </label>
-              <input
-                type="text"
-                className="input text-sm"
-                placeholder="เช่น หัวหน้าแผนก, ช่างเทคนิค"
-                value={form.position || ''}
-                onChange={e => setForm(p => ({ ...p, position: e.target.value }))}
-              />
-            </div>
             <div>
               <label className="block text-xs font-semibold text-gray-700 mb-1">
                 พื้นที่รับผิดชอบ (Location / Zone)
@@ -953,6 +923,36 @@ function UserEditModal({ modal, departments, createdDeptEvent, onManageDepartmen
                 placeholder="เช่น อาคารผลิต 1, ห้อง Lab"
                 value={form.responsibleArea || ''}
                 onChange={e => setForm(p => ({ ...p, responsibleArea: e.target.value }))}
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-semibold text-gray-700 mb-1">
+                Username *
+              </label>
+              <input
+                type="text"
+                className="input text-sm"
+                value={form.username || ''}
+                onChange={e => setForm(p => ({ ...p, username: e.target.value }))}
+                required
+                disabled={!isCreate}
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-gray-700 mb-1">
+                {isCreate ? 'รหัสผ่าน *' : 'เปลี่ยนรหัสผ่านใหม่ (เว้นว่างได้)'}
+              </label>
+              <input
+                type="password"
+                className="input text-sm"
+                placeholder={isCreate ? 'รหัสผ่านอย่างน้อย 6 ตัว' : 'หากต้องการเปลี่ยนรหัสผ่าน'}
+                value={form.password || ''}
+                onChange={e => setForm(p => ({ ...p, password: e.target.value }))}
+                required={isCreate}
+                minLength={6}
               />
             </div>
           </div>
