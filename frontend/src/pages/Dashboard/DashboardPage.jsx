@@ -2,7 +2,8 @@ import { useState, useEffect, useRef, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
 import api from '../../utils/api'
 import { useAuth } from '../../contexts/AuthContext'
-import { formatMonth, getCurrentMonth, DEPT_NAMES, DEPT_SHORT_NAMES, DEPARTMENTS, STICKER_STATUS_LABELS } from '../../utils/constants'
+import { formatMonth, getCurrentMonth, STICKER_STATUS_LABELS } from '../../utils/constants'
+import { useDepartments } from '../../contexts/DepartmentContext'
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell,
   PieChart, Pie
@@ -44,7 +45,7 @@ const stickerBadge = (status) => {
  * Pie Chart Carousel Component
  * Displays multiple pie charts in a single row with smooth carousel scrolling and swipe support
  */
-function PieChartCarousel({ overall, departments, defects }) {
+function PieChartCarousel({ overall, departments, defects, getDeptHexColor }) {
   const scrollRef = useRef(null)
   const [canScrollLeft, setCanScrollLeft] = useState(false)
   const [canScrollRight, setCanScrollRight] = useState(true)
@@ -60,24 +61,15 @@ function PieChartCarousel({ overall, departments, defects }) {
       ].filter(d => d.value > 0)
     : [{ name: 'ยังไม่มีอุปกรณ์ในระบบ', value: 1, color: '#e2e8f0' }]
 
-  // 2. Chart 2: สัดส่วนอุปกรณ์เครื่องใช้ไฟฟ้าตาม 7 แผนก (Equipment by 7 Depts)
-  const deptColorPalette = {
-    PD: '#3b82f6',
-    HR: '#8b5cf6',
-    MT1: '#f97316',
-    UT: '#06b6d4',
-    MT2: '#eab308',
-    QAQC: '#ec4899',
-    SCWH: '#6366f1'
-  }
+  // 2. Chart 2: สัดส่วนอุปกรณ์เครื่องใช้ไฟฟ้าตามแผนก
   const deptPieData = departments.map(d => ({
     name: `${d.department}`,
     fullName: `${d.departmentName}`,
     value: d.totalEquipment,
-    color: deptColorPalette[d.department] || '#64748b'
+    color: getDeptHexColor ? getDeptHexColor(d.department) : '#64748b'
   })).filter(d => d.value > 0)
 
-  // 3. Chart 3: สัดส่วนสถานะการควบคุมสติกเกอร์ประจำ 7 แผนก (Safety Stickers by Dept)
+  // 3. Chart 3: สัดส่วนสถานะการควบคุมสติกเกอร์ประจำแผนก (Safety Stickers by Dept)
   const stickerCounts = {
     affixed: departments.filter(d => d.stickerStatus === 'affixed').length,
     approved: departments.filter(d => d.stickerStatus === 'approved').length,
@@ -101,6 +93,7 @@ function PieChartCarousel({ overall, departments, defects }) {
     { name: 'ปลอดภัย 100% ไม่มีจุดชำรุด', value: 1, color: '#10b981' }
   ]
 
+  const deptCount = departments.length || 0
   const pieCards = [
     {
       id: 'inspection-result',
@@ -118,20 +111,20 @@ function PieChartCarousel({ overall, departments, defects }) {
     },
     {
       id: 'equipment-distribution',
-      title: 'สัดส่วนอุปกรณ์ตาม 7 แผนก',
+      title: `สัดส่วนอุปกรณ์ตาม ${deptCount} แผนก`,
       subtitle: 'การกระจายตัวของอุปกรณ์ในโรงงาน',
       data: deptPieData,
       centerTitle: `${overall.totalEquipment}`,
       centerSubtitle: 'เครื่องทั้งหมด',
-      totalLabel: 'ครอบคลุมครบทั้ง 7 แผนก',
+      totalLabel: `ครอบคลุมครบทั้ง ${deptCount} แผนก`,
       legend: deptPieData.map(d => ({ label: d.name, value: d.value, color: d.color }))
     },
     {
       id: 'sticker-control',
       title: 'สถานะสติกเกอร์รับรองความปลอดภัย',
-      subtitle: 'การควบคุมการเบิกและติดสติกเกอร์ 7 แผนก',
+      subtitle: `การควบคุมการเบิกและติดสติกเกอร์ ${deptCount} แผนก`,
       data: stickerPieData,
-      centerTitle: `${stickerCounts.affixed}/7`,
+      centerTitle: `${stickerCounts.affixed}/${deptCount}`,
       centerSubtitle: 'แผนกติดแล้ว',
       totalLabel: 'วงจรควบคุมสติกเกอร์ 100%',
       legend: [
@@ -209,7 +202,7 @@ function PieChartCarousel({ overall, departments, defects }) {
             </span>
           </div>
           <p className="text-xs text-gray-500 mt-1">
-            เลื่อนแถบด้านล่างเพื่อดูสัดส่วนผลตรวจ, อุปกรณ์ 7 แผนก, สถานะสติกเกอร์ และการแก้ไขจุดชำรุด
+            เลื่อนแถบด้านล่างเพื่อดูสัดส่วนผลตรวจ, อุปกรณ์รายแผนก, สถานะสติกเกอร์ และการแก้ไขจุดชำรุด
           </p>
         </div>
 
@@ -355,6 +348,7 @@ function PieChartCarousel({ overall, departments, defects }) {
 
 export default function DashboardPage() {
   const { user } = useAuth()
+  const { getDeptName, getDeptHexColor } = useDepartments()
   const navigate = useNavigate()
 
   const [month, setMonth] = useState(getCurrentMonth())
@@ -491,7 +485,7 @@ export default function DashboardPage() {
             </span>
           </div>
           <p className="text-xs sm:text-sm text-gray-500 mt-0.5">
-            สรุปสถานะการตรวจเช็คความปลอดภัยเครื่องใช้ไฟฟ้าประจำเดือน {formatMonth(month)} (ครบทั้ง 7 แผนก)
+            สรุปสถานะการตรวจเช็คความปลอดภัยเครื่องใช้ไฟฟ้าประจำเดือน {formatMonth(month)} (ครบทั้ง {departments.length} แผนก)
           </p>
         </div>
 
@@ -584,7 +578,7 @@ export default function DashboardPage() {
           </div>
         </div>
         <div className="text-[11px] text-slate-400">
-          ครอบคลุมครบ 7 แผนก: PD, HR, MT1, UT, MT2, QA&QC, SC&WH
+          ครอบคลุมครบ {departments.length} แผนก: {departments.map(d => d.department).join(', ')}
         </div>
       </div>
 
@@ -595,7 +589,7 @@ export default function DashboardPage() {
           label="เครื่องใช้ไฟฟ้าทั้งหมด"
           value={overall.totalEquipment}
           color="bg-blue-600"
-          sub="ทะเบียนเครื่อง 7 แผนก"
+          sub={`ทะเบียนเครื่อง ${departments.length} แผนก`}
         />
         <StatCard
           icon={CheckCircle}
@@ -632,14 +626,15 @@ export default function DashboardPage() {
         overall={overall}
         departments={departments}
         defects={defects}
+        getDeptHexColor={getDeptHexColor}
       />
 
-      {/* BAR CHART: INSPECTION BY 7 DEPARTMENTS */}
+      {/* BAR CHART: INSPECTION BY DEPARTMENTS */}
       <div className="bg-white p-5 sm:p-6 rounded-3xl border border-gray-200/80 shadow-sm space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div>
             <h2 className="text-base font-bold text-gray-900">
-              ความคืบหน้าการตรวจเช็คแยกตาม 7 แผนก
+              ความคืบหน้าการตรวจเช็คแยกตาม {departments.length} แผนก
             </h2>
             <p className="text-xs text-gray-500">
               เปรียบเทียบจำนวนเครื่องที่ตรวจแล้ว vs คงเหลือในแต่ละส่วนงาน
@@ -684,7 +679,9 @@ export default function DashboardPage() {
                 <div className="flex items-center justify-between mb-2">
                   <div className="flex items-center gap-2">
                     <span className="font-bold text-sm text-gray-900">{d.department}</span>
-                    <span className="text-xs text-gray-500 truncate max-w-[120px]">{d.departmentName}</span>
+                    <span className="text-xs text-gray-500 truncate max-w-[140px]">
+                      {getDeptName(d.department, d.departmentName)}
+                    </span>
                   </div>
                   {stickerBadge(d.stickerStatus)}
                 </div>

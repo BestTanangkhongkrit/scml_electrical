@@ -7,6 +7,7 @@ require('dotenv').config();
 const DB = require('./database');
 const azureStorage = require('./middleware/azureStorage');
 const { protect, getJwtSecret } = require('./middleware/auth');
+const { getValidDepartmentCodes } = require('./utils/departmentCatalog');
 
 const app = express();
 const isProd = process.env.NODE_ENV === 'production';
@@ -64,6 +65,7 @@ app.use('/api/auth',            require('./routes/auth'));
 app.use('/api/users',           require('./routes/users'));
 app.use('/api/equipment',       require('./routes/equipment'));
 app.use('/api/equipment-types', require('./routes/equipmentTypes'));
+app.use('/api/departments',     require('./routes/departments'));
 app.use('/api/inspections',     require('./routes/inspections'));
 app.use('/api/stickers',        require('./routes/stickers'));
 app.use('/api/dashboard',       require('./routes/dashboard'));
@@ -95,11 +97,12 @@ app.get('/api/health', async (req, res) => {
 // Authenticated System Status & Azure / SQL Information
 app.get('/api/system/status', protect, async (req, res) => {
   try {
-    const [userCount, equipCount, inspCount, stickerCount] = await Promise.all([
+    const [userCount, equipCount, inspCount, stickerCount, deptCodes] = await Promise.all([
       DB.User.countDocuments(),
       DB.Equipment.countDocuments(),
       DB.Inspection.countDocuments(),
-      DB.StickerRecord.countDocuments()
+      DB.StickerRecord.countDocuments(),
+      getValidDepartmentCodes().catch(() => ['PD', 'HR', 'MT1', 'UT', 'MT2', 'QAQC', 'SCWH'])
     ]);
 
     const dbStatus = DB.getStatus();
@@ -119,7 +122,7 @@ app.get('/api/system/status', protect, async (req, res) => {
       systemInfo: {
         name: 'E-Electrical Safety Inspection System',
         organization: "SCML (Thailand) Co., Ltd. (JDE Peet's)",
-        departments: ['PD', 'HR', 'MT1', 'UT', 'MT2', 'QAQC', 'SCWH'],
+        departments: deptCodes,
         version: '2.0.0-azure-prod'
       }
     });

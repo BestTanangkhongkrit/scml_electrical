@@ -3,7 +3,8 @@ const mongoose = require('mongoose');
 const stickerRecordSchema = new mongoose.Schema({
   department: {
     type: String,
-    enum: ['PD', 'HR', 'MT1', 'UT', 'MT2', 'QAQC', 'SCWH'],
+    trim: true,
+    uppercase: true,
     required: true
   },
   month: {

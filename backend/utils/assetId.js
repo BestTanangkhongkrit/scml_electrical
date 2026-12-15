@@ -32,15 +32,23 @@ function parseDepartmentAssetNumber(assetId, department) {
   return Number.isFinite(num) && num >= 1 ? num : null;
 }
 
-function validateAssetIdFormat(assetId, department) {
+function resolveValidDepartments(validDepartments) {
+  if (Array.isArray(validDepartments) && validDepartments.length > 0) {
+    return validDepartments.map(normalizeDepartment).filter(Boolean);
+  }
+  return VALID_DEPARTMENTS;
+}
+
+function validateAssetIdFormat(assetId, department, validDepartments = VALID_DEPARTMENTS) {
   const dept = normalizeDepartment(department);
   const normId = normalizeAssetId(assetId);
+  const allowedDepts = resolveValidDepartments(validDepartments);
 
-  if (!VALID_DEPARTMENTS.includes(dept)) {
+  if (!allowedDepts.includes(dept)) {
     return {
       valid: false,
       normalizedAssetId: normId,
-      message: 'แผนกไม่ถูกต้อง กรุณาเลือกแผนกในระบบ (PD, HR, MT1, UT, MT2, QAQC, SCWH)'
+      message: `แผนกไม่ถูกต้อง กรุณาเลือกแผนกในระบบ (${allowedDepts.join(', ')})`
     };
   }
 
@@ -126,9 +134,10 @@ function computeNextAvailableAssetId(equipments = [], department, excludeId = nu
  * Evaluate whether a candidate assetId can be used for a department,
  * returning format check, availability, gap-fill suggestion, and user-facing message.
  */
-function checkEquipmentAssetId(equipments = [], { department, assetId, excludeId = null } = {}) {
+function checkEquipmentAssetId(equipments = [], { department, assetId, excludeId = null, validDepartments = null } = {}) {
   const dept = normalizeDepartment(department);
-  if (!VALID_DEPARTMENTS.includes(dept)) {
+  const allowedDepts = resolveValidDepartments(validDepartments);
+  if (!allowedDepts.includes(dept)) {
     return {
       department: dept,
       assetId: normalizeAssetId(assetId),
@@ -140,7 +149,7 @@ function checkEquipmentAssetId(equipments = [], { department, assetId, excludeId
       hasGap: false,
       hasEarlierGap: false,
       missingAssetIds: [],
-      message: 'แผนกไม่ถูกต้อง กรุณาเลือกแผนกในระบบ (PD, HR, MT1, UT, MT2, QAQC, SCWH)'
+      message: `แผนกไม่ถูกต้อง กรุณาเลือกแผนกในระบบ (${allowedDepts.join(', ')})`
     };
   }
 
@@ -165,7 +174,7 @@ function checkEquipmentAssetId(equipments = [], { department, assetId, excludeId
     };
   }
 
-  const formatCheck = validateAssetIdFormat(rawInput, dept);
+  const formatCheck = validateAssetIdFormat(rawInput, dept, allowedDepts);
   if (!formatCheck.valid) {
     return {
       department: dept,

@@ -17,6 +17,7 @@ const {
   buildArchivedAssetId
 } = require('../utils/assetId');
 const { normalizePdFields, isStickerRecordActive } = require('../utils/inspectionSummary');
+const { getValidDepartmentCodes } = require('../utils/departmentCatalog');
 
 const handleEquipmentUpload = buildUploadArrayMiddleware('photos', 5);
 const EQUIPMENT_TEXT_FIELDS = [
@@ -127,11 +128,15 @@ router.get('/check-asset-id', protect, async (req, res) => {
         ? req.user.department
         : (req.query.department || 'PD')
     );
-    const deptEquips = await DB.Equipment.find({ department });
+    const [deptEquips, validDepartments] = await Promise.all([
+      DB.Equipment.find({ department }),
+      getValidDepartmentCodes()
+    ]);
     const result = checkEquipmentAssetId(deptEquips, {
       department,
       assetId: req.query.assetId,
-      excludeId: req.query.excludeId || null
+      excludeId: req.query.excludeId || null,
+      validDepartments
     });
     res.json({ success: true, data: result });
   } catch (err) {
@@ -164,10 +169,14 @@ router.post('/', protect, requireEquipmentPermission('add'), handleEquipmentUplo
       });
     }
     const department = req.user.role === 'representative' && userDept ? userDept : normalizeDepartment(req.body.department);
-    const deptEquips = await DB.Equipment.find({ department });
+    const [deptEquips, validDepartments] = await Promise.all([
+      DB.Equipment.find({ department }),
+      getValidDepartmentCodes()
+    ]);
     const check = checkEquipmentAssetId(deptEquips, {
       department,
-      assetId: req.body.assetId
+      assetId: req.body.assetId,
+      validDepartments
     });
 
     if (!check.canCreate) {
@@ -264,7 +273,10 @@ router.put('/:id', protect, requireEquipmentPermission('edit'), handleEquipmentU
     const currentAssetIdNorm = normalizeAssetId(current.assetId);
 
     if (isMovingDepartment) {
-      const targetDeptEquips = await DB.Equipment.find({ department: nextDepartment });
+      const [targetDeptEquips, validDepartments] = await Promise.all([
+        DB.Equipment.find({ department: nextDepartment }),
+        getValidDepartmentCodes()
+      ]);
       // If caller didn't send a new target-dept assetId (or sent the old one), auto-assign next/gap-filled ID
       const candidateAssetId =
         !requestedAssetId || requestedAssetId === currentAssetIdNorm ? '' : requestedAssetId;
@@ -272,7 +284,8 @@ router.put('/:id', protect, requireEquipmentPermission('edit'), handleEquipmentU
       const check = checkEquipmentAssetId(targetDeptEquips, {
         department: nextDepartment,
         assetId: candidateAssetId,
-        excludeId: req.params.id
+        excludeId: req.params.id,
+        validDepartments
       });
 
       if (!check.canCreate) {
@@ -298,7 +311,8 @@ router.put('/:id', protect, requireEquipmentPermission('edit'), handleEquipmentU
       updateData.assetId = check.assetId;
     } else if (req.body.assetId !== undefined) {
       if (requestedAssetId && requestedAssetId !== currentAssetIdNorm) {
-        const formatCheck = validateAssetIdFormat(requestedAssetId, nextDepartment);
+        const validDepartments = await getValidDepartmentCodes();
+        const formatCheck = validateAssetIdFormat(requestedAssetId, nextDepartment, validDepartments);
         if (!formatCheck.valid) {
           cleanupTempFiles(req.files);
           return res.status(400).json({ success: false, message: formatCheck.message });

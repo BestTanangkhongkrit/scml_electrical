@@ -1,12 +1,14 @@
 import { useState, useEffect } from 'react'
 import api from '../../utils/api'
 import { useAuth } from '../../contexts/AuthContext'
-import { DEPARTMENTS, DEPT_NAMES, DEPT_SHORT_NAMES, STICKER_STATUS_LABELS, getCurrentMonth, formatMonth, formatDate } from '../../utils/constants'
+import { useDepartments } from '../../contexts/DepartmentContext'
+import { STICKER_STATUS_LABELS, getCurrentMonth, formatMonth, formatDate } from '../../utils/constants'
 import toast from 'react-hot-toast'
 import { Tag, CheckCircle, Stamp, Building, Filter, Clock } from 'lucide-react'
 
 export default function StickerPage() {
   const { user } = useAuth()
+  const { departments, getDeptName, getDeptShortName } = useDepartments()
   const [records, setRecords] = useState([])
   const [loading, setLoading] = useState(true)
   const [month, setMonth] = useState(getCurrentMonth())
@@ -92,7 +94,7 @@ export default function StickerPage() {
               การเบิก-ติดสติกเกอร์ความปลอดภัย (Safety Stickers)
             </h1>
             <span className="bg-blue-100 text-blue-800 text-xs font-bold px-2.5 py-0.5 rounded-full">
-              ครบทั้ง 7 แผนก
+              ครบทั้ง {departments.length} แผนก
             </span>
           </div>
           <p className="text-xs sm:text-sm text-gray-500 mt-0.5">
@@ -121,15 +123,16 @@ export default function StickerPage() {
         </div>
       </div>
 
-      {/* 7 DEPARTMENTS STICKER STATUS STRIP */}
+      {/* DEPARTMENTS STICKER STATUS STRIP */}
       <div className="bg-white p-5 rounded-3xl border border-gray-200/80 shadow-sm space-y-3">
         <h2 className="text-sm font-bold text-gray-800 flex items-center gap-2">
           <Building className="w-4 h-4 text-blue-600" />
-          สถานะสติกเกอร์รับรองความปลอดภัยประจำ 7 แผนก
+          สถานะสติกเกอร์รับรองความปลอดภัยประจำแผนก ({departments.length} แผนก)
         </h2>
 
         <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2.5 text-xs">
-          {DEPARTMENTS.map(dept => {
+          {departments.map(deptObj => {
+            const dept = deptObj.code
             const rec = records.find(r => r.department === dept)
             const st = rec?.status || 'not_requested'
             const isMyDept = user.department === dept
@@ -147,7 +150,7 @@ export default function StickerPage() {
                 }`}
               >
                 <div className="font-extrabold text-sm text-gray-900">{dept}</div>
-                <div className="text-[10px] text-gray-500 truncate mb-1">{DEPT_SHORT_NAMES[dept]}</div>
+                <div className="text-[10px] text-gray-500 truncate mb-1">{getDeptShortName(dept, deptObj.shortName)}</div>
                 <span className={`inline-block text-[10px] font-bold px-2 py-0.5 rounded-full border ${statusColor[st]}`}>
                   {STICKER_STATUS_LABELS[st]}
                 </span>
@@ -222,7 +225,7 @@ export default function StickerPage() {
                     </span>
                     <div>
                       <h3 className="font-bold text-gray-900 text-sm sm:text-base">
-                        {DEPT_NAMES[record.department]}
+                        {getDeptName(record.department)}
                       </h3>
                       <p className="text-xs text-gray-400">ประจำเดือน {formatMonth(record.month)}</p>
                     </div>

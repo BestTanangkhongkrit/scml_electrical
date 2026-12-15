@@ -1,12 +1,13 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { useAuth } from '../../contexts/AuthContext'
+import { useDepartments } from '../../contexts/DepartmentContext'
 import { useNavigate } from 'react-router-dom'
 import toast from 'react-hot-toast'
 import { Shield, Eye, EyeOff, UserPlus, LogIn, Database, Cloud } from 'lucide-react'
-import { DEPARTMENTS, DEPT_NAMES } from '../../utils/constants'
 
 export default function LoginPage() {
   const { login, register } = useAuth()
+  const { departments } = useDepartments()
   const navigate = useNavigate()
   
   const [activeTab, setActiveTab] = useState('login') // 'login' | 'register'
@@ -24,10 +25,17 @@ export default function LoginPage() {
     password: '',
     confirmPassword: '',
     department: 'PD',
+    position: '',
     responsibleArea: '',
     phone: '',
     role: 'representative'
   })
+
+  useEffect(() => {
+    if (departments.length > 0 && !departments.some(d => d.code === regForm.department)) {
+      setRegForm(p => ({ ...p, department: departments[0].code }))
+    }
+  }, [departments, regForm.department])
 
   const handleLoginSubmit = async (e) => {
     e.preventDefault()
@@ -62,6 +70,7 @@ export default function LoginPage() {
         username: regForm.username,
         password: regForm.password,
         department: regForm.department,
+        position: regForm.position,
         responsibleArea: regForm.responsibleArea,
         phone: regForm.phone
       })
@@ -243,7 +252,7 @@ export default function LoginPage() {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label className="block text-xs font-semibold text-gray-700 mb-1">
-                  แผนก <span className="text-red-500">*</span>
+                  แผนกประจำตัว <span className="text-red-500">*</span>
                 </label>
                 <select
                   className="input text-sm py-2"
@@ -251,26 +260,39 @@ export default function LoginPage() {
                   onChange={e => setRegForm(p => ({ ...p, department: e.target.value }))}
                   required
                 >
-                  {DEPARTMENTS.map(d => (
-                    <option key={d} value={d}>
-                      {d} — {DEPT_NAMES[d]}
+                  {departments.map(d => (
+                    <option key={d.code} value={d.code}>
+                      {d.code} — {d.name}
                     </option>
                   ))}
                 </select>
               </div>
               <div>
                 <label className="block text-xs font-semibold text-gray-700 mb-1">
-                  พื้นที่รับผิดชอบ (Location / Zone) <span className="text-red-500">*</span>
+                  ตำแหน่งของพนักงาน
                 </label>
                 <input
                   type="text"
                   className="input text-sm py-2"
-                  placeholder="เช่น อาคารผลิต สาย 1, ห้อง Lab"
-                  value={regForm.responsibleArea}
-                  onChange={e => setRegForm(p => ({ ...p, responsibleArea: e.target.value }))}
-                  required
+                  placeholder="เช่น เจ้าหน้าที่ฝ่ายผลิต, ช่างเทคนิค"
+                  value={regForm.position}
+                  onChange={e => setRegForm(p => ({ ...p, position: e.target.value }))}
                 />
               </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-gray-700 mb-1">
+                พื้นที่รับผิดชอบ (Location / Zone) <span className="text-red-500">*</span>
+              </label>
+              <input
+                type="text"
+                className="input text-sm py-2"
+                placeholder="เช่น อาคารผลิต สาย 1, ห้อง Lab"
+                value={regForm.responsibleArea}
+                onChange={e => setRegForm(p => ({ ...p, responsibleArea: e.target.value }))}
+                required
+              />
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

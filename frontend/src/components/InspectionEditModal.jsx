@@ -2,7 +2,8 @@ import { useState, useEffect, useRef } from 'react'
 import api from '../utils/api'
 import toast from 'react-hot-toast'
 import { isDailyEquipment, formatPdLocationLabel } from '../utils/pdGroups'
-import { DEPT_NAMES, formatDate } from '../utils/constants'
+import { formatDate } from '../utils/constants'
+import { useDepartments } from '../contexts/DepartmentContext'
 import PhotoAttachmentField, { MAX_UPLOAD_PHOTOS, prepareValidCompressedImages } from './PhotoAttachmentField'
 import InspectionEditHistoryBox from './InspectionEditHistoryBox'
 import { AlertTriangle, Calendar, CheckCircle, Pencil, X } from 'lucide-react'
@@ -26,6 +27,7 @@ export async function confirmAndDeleteInspection(item, onDeleted) {
 }
 
 export default function InspectionEditModal({ item, onClose, onSaved }) {
+  const { getDeptName } = useDepartments()
   const equip = item?.equipment || {}
   const assetId = item?.equipmentAssetId || equip.assetId || '-'
   const equipName = item?.equipmentName || equip.name || '-'
@@ -205,7 +207,7 @@ export default function InspectionEditModal({ item, onClose, onSaved }) {
             <div className="bg-blue-50/60 border border-blue-100 rounded-2xl p-3 sm:col-span-2 flex flex-wrap items-center justify-between gap-2">
               <span>ผู้ตรวจเดิม: <strong className="text-gray-900">{item.inspectorName || '-'}</strong></span>
               <span>ตรวจเมื่อ: <strong className="text-gray-900">{formatDate(item.submittedAt)}</strong></span>
-              <span>แผนก: <strong className="text-gray-900">{DEPT_NAMES[item.department] || item.department}</strong></span>
+              <span>แผนก: <strong className="text-gray-900">{getDeptName(item.department)}</strong></span>
             </div>
 
             {isDaily ? (

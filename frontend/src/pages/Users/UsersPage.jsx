@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import api from '../../utils/api'
-import { DEPARTMENTS, DEPT_NAMES } from '../../utils/constants'
+import { useDepartments } from '../../contexts/DepartmentContext'
 import toast from 'react-hot-toast'
 import { Plus, Pencil, UserX, UserCheck, Shield } from 'lucide-react'
 
@@ -8,7 +8,8 @@ const ROLE_LABELS = { admin: 'Admin', she: 'SHE', representative: 'ตัวแ�
 const ROLE_COLORS = { admin: 'bg-purple-100 text-purple-700', she: 'bg-blue-100 text-blue-700', representative: 'bg-green-100 text-green-700' }
 
 function UserModal({ userData, onClose, onSaved }) {
-  const [form, setForm] = useState(userData || { employeeId:'', name:'', username:'', password:'', role:'representative', department:'PD', isActive:true })
+  const { departments } = useDepartments()
+  const [form, setForm] = useState(userData || { employeeId:'', name:'', username:'', password:'', role:'representative', department: departments[0]?.code || 'PD', position:'', isActive:true })
   const [saving, setSaving] = useState(false)
   const isEdit = !!userData?._id
 
@@ -64,7 +65,7 @@ function UserModal({ userData, onClose, onSaved }) {
             <div>
               <label className="block text-sm font-medium mb-1">แผนก *</label>
               <select className="input" value={form.department} onChange={e=>setForm(p=>({...p,department:e.target.value}))}>
-                {DEPARTMENTS.map(d=><option key={d} value={d}>{d} — {DEPT_NAMES[d]}</option>)}
+                {departments.map(d=><option key={d.code} value={d.code}>{d.code} — {d.name}</option>)}
               </select>
             </div>
           )}

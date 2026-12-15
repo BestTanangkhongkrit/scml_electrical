@@ -8,7 +8,8 @@ import InspectionEditHistoryBox from '../../components/InspectionEditHistoryBox'
 import ReinspectConfirmModal from '../../components/ReinspectConfirmModal'
 import EquipmentPhotoViewerModal from '../../components/EquipmentPhotoViewerModal'
 import { buildMonthlyInspectionMap } from '../../utils/inspectionStatus'
-import { DEPARTMENTS, DEPT_NAMES, formatDate, getCurrentMonth, formatMonth } from '../../utils/constants'
+import { formatDate, getCurrentMonth, formatMonth } from '../../utils/constants'
+import { useDepartments } from '../../contexts/DepartmentContext'
 import {
   PD_SUB_DEPARTMENTS,
   PD_WORK_ZONES,
@@ -24,6 +25,7 @@ import {
 } from 'lucide-react'
 
 function InspectionDetailModal({ item, isAdmin, onEdit, onDelete, onClose }) {
+  const { getDeptName } = useDepartments()
   if (!item) return null
 
   const assetId = item.equipmentAssetId || item.equipment?.assetId || '-'
@@ -80,7 +82,7 @@ function InspectionDetailModal({ item, isAdmin, onEdit, onDelete, onClose }) {
               <div>
                 <span className="text-gray-500">2. แผนก:</span>{' '}
                 <span className="font-semibold text-gray-800">
-                  {item.department} ({DEPT_NAMES[item.department]})
+                  {item.department} ({getDeptName(item.department)})
                   {formatPdLocationLabel(item.equipment) ? ` · ${formatPdLocationLabel(item.equipment)}` : ''}
                 </span>
               </div>
@@ -209,6 +211,7 @@ function InspectionDetailModal({ item, isAdmin, onEdit, onDelete, onClose }) {
 
 export default function InspectionListPage() {
   const { user } = useAuth()
+  const { departments } = useDepartments()
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
   const isAdmin = user?.role === 'admin'
@@ -406,9 +409,9 @@ export default function InspectionListPage() {
               setPdZoneFilter('')
             }}
           >
-            <option value="">ทุกแผนก (7 แผนก)</option>
-            {DEPARTMENTS.map(d => (
-              <option key={d} value={d}>{d} — {DEPT_NAMES[d]}</option>
+            <option value="">ทุกแผนก ({departments.length} แผนก)</option>
+            {departments.map(d => (
+              <option key={d.code} value={d.code}>{d.code} — {d.name}</option>
             ))}
           </select>
         )}

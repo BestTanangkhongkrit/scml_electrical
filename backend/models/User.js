@@ -36,8 +36,14 @@ const userSchema = new mongoose.Schema({
   },
   department: {
     type: String,
-    enum: [...DEPARTMENTS, null],
+    trim: true,
+    uppercase: true,
     default: null
+  },
+  position: {
+    type: String,
+    trim: true,
+    default: ''
   },
   isActive: {
     type: Boolean,

@@ -9,7 +9,8 @@ import {
   Camera, CheckCircle, ArrowLeft, Image as ImageIcon,
   User, Building, MapPin, Zap, Tag, Cloud, AlertTriangle, Clock, Calendar, RotateCcw
 } from 'lucide-react'
-import { DEPT_NAMES, formatDate } from '../../utils/constants'
+import { formatDate } from '../../utils/constants'
+import { useDepartments } from '../../contexts/DepartmentContext'
 import { getChecklistForType, getDefaultChecklist } from '../../utils/checklists'
 import { isDailyEquipment, getBangkokTodayDate, formatPdLocationLabel } from '../../utils/pdGroups'
 import { buildMonthlyInspectionMap } from '../../utils/inspectionStatus'
@@ -20,6 +21,7 @@ export default function InspectionFormPage() {
   const location = useLocation()
   const [searchParams] = useSearchParams()
   const { user } = useAuth()
+  const { getDeptName } = useDepartments()
 
   const [equipment, setEquipment] = useState(null)
   const [checklistTemplate, setChecklistTemplate] = useState(null)
@@ -375,7 +377,7 @@ export default function InspectionFormPage() {
             <div className="font-bold text-white text-sm">
               {equipment.department}{pdLabel ? ` · ${pdLabel}` : ''}
             </div>
-            <div className="text-[11px] text-blue-300/80">{DEPT_NAMES[equipment.department]}</div>
+            <div className="text-[11px] text-blue-300/80">{getDeptName(equipment.department)}</div>
           </div>
 
           {/* 3. พื้นที่รับผิดชอบ */}

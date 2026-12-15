@@ -78,6 +78,7 @@ function buildAuthUserPayload(user) {
     username: user.username,
     role,
     department: user.department ?? null,
+    position: user.position || '',
     responsibleArea: user.responsibleArea || '',
     employeeId: user.employeeId || '',
     phone: user.phone || '',

@@ -16,6 +16,7 @@ BEGIN
         role NVARCHAR(30) NOT NULL CONSTRAINT DF_users_role DEFAULT N'representative',
         department NVARCHAR(20) NULL,
         responsible_area NVARCHAR(255) NULL CONSTRAINT DF_users_area DEFAULT N'',
+        position NVARCHAR(150) NULL CONSTRAINT DF_users_position DEFAULT N'',
         phone NVARCHAR(50) NULL CONSTRAINT DF_users_phone DEFAULT N'',
         is_active BIT NOT NULL CONSTRAINT DF_users_active DEFAULT 1,
         can_add_equipment BIT NULL,
@@ -25,6 +26,9 @@ BEGIN
         updated_at DATETIME2 NOT NULL CONSTRAINT DF_users_updated DEFAULT SYSUTCDATETIME()
     );
 END;
+
+IF COL_LENGTH(N'dbo.users', N'position') IS NULL
+    ALTER TABLE dbo.users ADD position NVARCHAR(150) NULL CONSTRAINT DF_users_position DEFAULT N'';
 
 IF COL_LENGTH(N'dbo.users', N'can_add_equipment') IS NULL
     ALTER TABLE dbo.users ADD can_add_equipment BIT NULL;
@@ -209,6 +213,26 @@ IF COL_LENGTH(N'dbo.equipment_types', N'allow_na') IS NULL
 
 IF COL_LENGTH(N'dbo.equipment_types', N'require_photo') IS NULL
     ALTER TABLE dbo.equipment_types ADD require_photo BIT NOT NULL CONSTRAINT DF_eq_types_req_photo DEFAULT 1;
+
+-- 7. ตารางแผนกในโรงงานที่ Admin สามารถเพิ่มและแก้ไขชื่อได้ (Departments)
+IF OBJECT_ID(N'dbo.departments', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.departments (
+        id NVARCHAR(50) NOT NULL PRIMARY KEY,
+        code NVARCHAR(20) NOT NULL UNIQUE,
+        name NVARCHAR(150) NOT NULL,
+        short_name NVARCHAR(100) NULL CONSTRAINT DF_departments_short DEFAULT N'',
+        is_builtin BIT NOT NULL CONSTRAINT DF_departments_builtin DEFAULT 0,
+        sort_order INT NOT NULL CONSTRAINT DF_departments_sort DEFAULT 100,
+        is_active BIT NOT NULL CONSTRAINT DF_departments_active DEFAULT 1,
+        updated_by NVARCHAR(150) NULL CONSTRAINT DF_departments_upd_by DEFAULT N'',
+        created_at DATETIME2 NOT NULL CONSTRAINT DF_departments_created DEFAULT SYSUTCDATETIME(),
+        updated_at DATETIME2 NOT NULL CONSTRAINT DF_departments_updated DEFAULT SYSUTCDATETIME()
+    );
+END;
+
+IF COL_LENGTH(N'dbo.departments', N'short_name') IS NULL
+    ALTER TABLE dbo.departments ADD short_name NVARCHAR(100) NULL CONSTRAINT DF_departments_short DEFAULT N'';
 
 -- Indexes for high-performance dashboard and filtering queries
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'idx_equipments_dept' AND object_id = OBJECT_ID(N'dbo.equipments'))

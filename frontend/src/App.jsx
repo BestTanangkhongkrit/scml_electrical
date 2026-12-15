@@ -1,5 +1,6 @@
 import { Routes, Route, Navigate } from 'react-router-dom'
 import { AuthProvider, useAuth } from './contexts/AuthContext'
+import { DepartmentProvider } from './contexts/DepartmentContext'
 import Layout from './components/Layout'
 import LoginPage from './pages/Login/LoginPage'
 import DashboardPage from './pages/Dashboard/DashboardPage'
@@ -54,7 +55,9 @@ function AppRoutes() {
 export default function App() {
   return (
     <AuthProvider>
-      <AppRoutes />
+      <DepartmentProvider>
+        <AppRoutes />
+      </DepartmentProvider>
     </AuthProvider>
   )
 }

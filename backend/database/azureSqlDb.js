@@ -20,8 +20,9 @@ const TABLE_SPECS = {
       username:        { col: 'username',         type: 'nvarchar', max: 80 },
       password:        { col: 'password_hash',    type: 'nvarchar', max: 255 },
       role:            { col: 'role',             type: 'nvarchar', max: 30 },
-      department:      { col: 'department',       type: 'nvarchar', max: 20 },
-      responsibleArea: { col: 'responsible_area', type: 'nvarchar', max: 255 },
+      department:         { col: 'department',           type: 'nvarchar', max: 20 },
+      responsibleArea:    { col: 'responsible_area',     type: 'nvarchar', max: 255 },
+      position:           { col: 'position',             type: 'nvarchar', max: 150 },
       phone:              { col: 'phone',                type: 'nvarchar', max: 50 },
       isActive:           { col: 'is_active',            type: 'bit' },
       canAddEquipment:    { col: 'can_add_equipment',    type: 'nullableBit' },
@@ -151,6 +152,21 @@ const TABLE_SPECS = {
       updatedBy:    { col: 'updated_by',    type: 'nvarchar', max: 150 },
       createdAt:    { col: 'created_at',    type: 'datetime2' },
       updatedAt:    { col: 'updated_at',    type: 'datetime2' }
+    }
+  },
+  departments: {
+    table: 'dbo.departments',
+    fields: {
+      id:        { col: 'id',         type: 'nvarchar', max: 50 },
+      code:      { col: 'code',       type: 'nvarchar', max: 20 },
+      name:      { col: 'name',       type: 'nvarchar', max: 150 },
+      shortName: { col: 'short_name', type: 'nvarchar', max: 100 },
+      isBuiltin: { col: 'is_builtin', type: 'bit' },
+      sortOrder: { col: 'sort_order', type: 'int' },
+      isActive:  { col: 'is_active',  type: 'bit' },
+      updatedBy: { col: 'updated_by', type: 'nvarchar', max: 150 },
+      createdAt: { col: 'created_at', type: 'datetime2' },
+      updatedAt: { col: 'updated_at', type: 'datetime2' }
     }
   }
 };
@@ -312,7 +328,8 @@ class AzureSqlDatabase {
       inspections: new AzureSqlTable(this, 'inspections'),
       stickers: new AzureSqlTable(this, 'stickers'),
       azure_blob_logs: new AzureSqlTable(this, 'azure_blob_logs'),
-      equipment_types: new AzureSqlTable(this, 'equipment_types')
+      equipment_types: new AzureSqlTable(this, 'equipment_types'),
+      departments: new AzureSqlTable(this, 'departments')
     };
   }
 
@@ -473,6 +490,7 @@ class AzureSqlTable {
     if (this.name === 'users') {
       if (data.isActive === undefined) data.isActive = true;
       if (!data.responsibleArea) data.responsibleArea = '';
+      if (!data.position) data.position = '';
       if (!data.phone) data.phone = '';
       if (!data.role) data.role = 'representative';
     }
@@ -517,6 +535,16 @@ class AzureSqlTable {
       if (data.requirePhoto === undefined) data.requirePhoto = true;
       if (data.description === undefined) data.description = '';
       if (!Array.isArray(data.items)) data.items = [];
+      if (data.sortOrder === undefined) data.sortOrder = 100;
+      if (data.isActive === undefined) data.isActive = true;
+      if (data.updatedBy === undefined) data.updatedBy = '';
+    }
+
+    // Defaults for departments
+    if (this.name === 'departments') {
+      if (data.code) data.code = String(data.code).trim().toUpperCase();
+      if (!data.shortName) data.shortName = data.name || data.code || '';
+      if (data.isBuiltin === undefined) data.isBuiltin = false;
       if (data.sortOrder === undefined) data.sortOrder = 100;
       if (data.isActive === undefined) data.isActive = true;
       if (data.updatedBy === undefined) data.updatedBy = '';
@@ -755,6 +783,7 @@ module.exports = {
     Inspection: azureSqlInstance.tables.inspections,
     StickerRecord: azureSqlInstance.tables.stickers,
     AzureBlobLog: azureSqlInstance.tables.azure_blob_logs,
-    EquipmentType: azureSqlInstance.tables.equipment_types
+    EquipmentType: azureSqlInstance.tables.equipment_types,
+    Department: azureSqlInstance.tables.departments
   }
 };

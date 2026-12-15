@@ -4,6 +4,7 @@ const jwt = require('jsonwebtoken');
 const DB = require('../database');
 const { protect, getJwtSecret } = require('../middleware/auth');
 const { buildAuthUserPayload } = require('../utils/permissions');
+const { getValidDepartmentCodes } = require('../utils/departmentCatalog');
 
 const signToken = (id) =>
   jwt.sign({ id }, getJwtSecret(), {
@@ -13,7 +14,7 @@ const signToken = (id) =>
 // POST /api/auth/register - ลงทะเบียนผู้ใช้งาน/ผู้ตรวจความปลอดภัยใหม่
 router.post('/register', async (req, res) => {
   try {
-    const { name, username, password, department, responsibleArea, employeeId, phone } = req.body;
+    const { name, username, password, department, position, responsibleArea, employeeId, phone } = req.body;
 
     if (!name || !username || !password || !employeeId) {
       return res.status(400).json({
@@ -43,6 +44,11 @@ router.post('/register', async (req, res) => {
     // Security: Public self-registration is strictly restricted to 'representative'.
     // Admin / SHE roles can only be granted by an existing Admin via /api/users.
     const assignedRole = 'representative';
+    const validDepts = await getValidDepartmentCodes();
+    const requestedDept = String(department || 'PD').trim().toUpperCase();
+    if (!validDepts.includes(requestedDept)) {
+      return res.status(400).json({ success: false, message: `ไม่พบแผนก "${requestedDept}" ในระบบ` });
+    }
 
     const newUser = await DB.User.create({
       employeeId,
@@ -50,7 +56,8 @@ router.post('/register', async (req, res) => {
       username: username.toLowerCase(),
       password,
       role: assignedRole,
-      department: department || 'PD',
+      department: requestedDept,
+      position: String(position || '').trim(),
       responsibleArea: responsibleArea || '',
       phone: phone || '',
       isActive: true
@@ -106,10 +113,18 @@ router.get('/me', protect, (req, res) => {
 // PUT /api/auth/profile - แก้ไขข้อมูลบัญชีของตนเอง
 router.put('/profile', protect, async (req, res) => {
   try {
-    const { name, department, responsibleArea, phone } = req.body;
+    const { name, department, position, responsibleArea, phone } = req.body;
     const updateData = {};
     if (name) updateData.name = name;
-    if (department && req.user.role === 'admin') updateData.department = department;
+    if (department && req.user.role === 'admin') {
+      const requestedDept = String(department).trim().toUpperCase();
+      const validDepts = await getValidDepartmentCodes();
+      if (!validDepts.includes(requestedDept)) {
+        return res.status(400).json({ success: false, message: `ไม่พบแผนก "${requestedDept}" ในระบบ` });
+      }
+      updateData.department = requestedDept;
+    }
+    if (position !== undefined) updateData.position = String(position || '').trim();
     if (responsibleArea !== undefined) updateData.responsibleArea = responsibleArea;
     if (phone !== undefined) updateData.phone = phone;
 

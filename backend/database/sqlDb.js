@@ -23,7 +23,8 @@ class SqlDatabase {
       inspections: new SqlTable('inspections'),
       stickers: new SqlTable('stickers'),
       azure_blob_logs: new SqlTable('azure_blob_logs'),
-      equipment_types: new SqlTable('equipment_types')
+      equipment_types: new SqlTable('equipment_types'),
+      departments: new SqlTable('departments')
     };
     this.initSqlDump();
   }
@@ -162,6 +163,7 @@ class SqlTable {
       if (cloned.sortOrder === undefined) cloned.sortOrder = 100;
     }
     if (this.name === 'users') {
+      if (cloned.position === undefined || cloned.position === null) cloned.position = '';
       for (const permKey of ['canAddEquipment', 'canEditEquipment', 'canDeleteEquipment']) {
         if (cloned[permKey] === undefined || cloned[permKey] === null) {
           cloned[permKey] = null;
@@ -172,6 +174,12 @@ class SqlTable {
       cloned.matchPassword = async function (entered) {
         return await bcrypt.compare(entered, this.password);
       };
+    }
+    if (this.name === 'departments') {
+      if (!cloned.shortName) cloned.shortName = cloned.name || cloned.code || '';
+      if (cloned.isBuiltin === undefined) cloned.isBuiltin = false;
+      if (cloned.isActive === undefined) cloned.isActive = true;
+      if (cloned.sortOrder === undefined) cloned.sortOrder = 100;
     }
     return cloned;
   }
@@ -226,6 +234,17 @@ class SqlTable {
     if (this.name === 'users') {
       if (newDoc.isActive === undefined) newDoc.isActive = true;
       if (!newDoc.responsibleArea) newDoc.responsibleArea = '';
+      if (!newDoc.position) newDoc.position = '';
+    }
+
+    // Defaults for departments
+    if (this.name === 'departments') {
+      if (newDoc.code) newDoc.code = String(newDoc.code).trim().toUpperCase();
+      if (!newDoc.shortName) newDoc.shortName = newDoc.name || newDoc.code || '';
+      if (newDoc.isBuiltin === undefined) newDoc.isBuiltin = false;
+      if (newDoc.isActive === undefined) newDoc.isActive = true;
+      if (newDoc.sortOrder === undefined) newDoc.sortOrder = 100;
+      if (newDoc.updatedBy === undefined) newDoc.updatedBy = '';
     }
 
     // Defaults for stickers
@@ -426,6 +445,7 @@ module.exports = {
     Inspection: sqlDbInstance.tables.inspections,
     StickerRecord: sqlDbInstance.tables.stickers,
     AzureBlobLog: sqlDbInstance.tables.azure_blob_logs,
-    EquipmentType: sqlDbInstance.tables.equipment_types
+    EquipmentType: sqlDbInstance.tables.equipment_types,
+    Department: sqlDbInstance.tables.departments
   }
 };

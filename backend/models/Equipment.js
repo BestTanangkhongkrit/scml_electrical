@@ -22,7 +22,8 @@ const equipmentSchema = new mongoose.Schema({
   },
   department: {
     type: String,
-    enum: ['PD', 'HR', 'MT1', 'UT', 'MT2', 'QAQC', 'SCWH'],
+    trim: true,
+    uppercase: true,
     required: true
   },
   subDepartment: {

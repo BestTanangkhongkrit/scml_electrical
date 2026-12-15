@@ -8,6 +8,7 @@ const {
   buildAuthUserPayload,
   extractPermissionOverridesFromBody
 } = require('../utils/permissions');
+const { getValidDepartmentCodes } = require('../utils/departmentCatalog');
 
 // GET /api/users — Admin/SHE only
 router.get('/', protect, authorize('admin', 'she'), async (req, res) => {
@@ -29,6 +30,7 @@ router.post('/', protect, authorize('admin'), async (req, res) => {
       password,
       role,
       department,
+      position,
       responsibleArea,
       phone,
       isActive
@@ -55,13 +57,23 @@ router.post('/', protect, authorize('admin'), async (req, res) => {
     const assignedRole = normalizeUserRole(role || 'representative');
     const permOverrides = extractPermissionOverridesFromBody(req.body, assignedRole);
 
+    let normalizedDept = null;
+    if (department) {
+      normalizedDept = String(department).trim().toUpperCase();
+      const validDepts = await getValidDepartmentCodes();
+      if (!validDepts.includes(normalizedDept)) {
+        return res.status(400).json({ success: false, message: `ไม่พบแผนก "${normalizedDept}" ในระบบ` });
+      }
+    }
+
     const user = await DB.User.create({
       employeeId: String(employeeId).trim(),
       name: String(name).trim(),
       username: normalizedUsername,
       password,
       role: assignedRole,
-      department: department || null,
+      department: normalizedDept,
+      position: String(position || '').trim(),
       responsibleArea: responsibleArea || '',
       phone: phone || '',
       isActive: isActive !== undefined ? Boolean(isActive) : true,
@@ -89,7 +101,19 @@ router.put('/:id', protect, authorize('admin'), async (req, res) => {
     const updateData = {};
     if (req.body.employeeId !== undefined) updateData.employeeId = String(req.body.employeeId).trim();
     if (req.body.name !== undefined) updateData.name = String(req.body.name).trim();
-    if (req.body.department !== undefined) updateData.department = req.body.department || null;
+    if (req.body.department !== undefined) {
+      if (req.body.department) {
+        const requestedDept = String(req.body.department).trim().toUpperCase();
+        const validDepts = await getValidDepartmentCodes();
+        if (!validDepts.includes(requestedDept)) {
+          return res.status(400).json({ success: false, message: `ไม่พบแผนก "${requestedDept}" ในระบบ` });
+        }
+        updateData.department = requestedDept;
+      } else {
+        updateData.department = null;
+      }
+    }
+    if (req.body.position !== undefined) updateData.position = String(req.body.position || '').trim();
     if (req.body.responsibleArea !== undefined) updateData.responsibleArea = String(req.body.responsibleArea || '');
     if (req.body.phone !== undefined) updateData.phone = String(req.body.phone || '');
     if (req.body.isActive !== undefined) updateData.isActive = Boolean(req.body.isActive);

@@ -26,6 +26,9 @@ const DB = {
   get EquipmentType() {
     return getActiveCollections().EquipmentType;
   },
+  get Department() {
+    return getActiveCollections().Department;
+  },
   get mode() {
     return activeMode;
   },

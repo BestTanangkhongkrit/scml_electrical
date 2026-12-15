@@ -8,7 +8,8 @@ import InspectionEditModal, { confirmAndDeleteInspection } from '../../component
 import InspectionEditHistoryBox from '../../components/InspectionEditHistoryBox'
 import ReinspectConfirmModal from '../../components/ReinspectConfirmModal'
 import { buildMonthlyInspectionMap } from '../../utils/inspectionStatus'
-import { DEPARTMENTS, DEPT_NAMES, DEPT_SHORT_NAMES, formatDate, getCurrentMonth } from '../../utils/constants'
+import { formatDate, getCurrentMonth } from '../../utils/constants'
+import { useDepartments } from '../../contexts/DepartmentContext'
 import { getUserEquipmentPermissions } from '../../utils/permissions'
 import { ALL_32_EQUIPMENT_TYPES } from '../../utils/checklists'
 import {
@@ -79,14 +80,15 @@ function buildEquipmentRequestData(form, { assetId, existingPhotos, newPhotoFile
 
 function EquipmentModal({ eq, defaultDepartment, defaultPdGroup, defaultQaqcGroup, typeOptions = EQUIPMENT_TYPES, dailyTypes = null, onClose, onSaved }) {
   const { user } = useAuth()
+  const { departments, deptCodes, getDeptShortName } = useDepartments()
   const isEdit = !!(eq?._id || eq?.id)
   const baseTypeOptions = Array.isArray(typeOptions) && typeOptions.length > 0 ? typeOptions : EQUIPMENT_TYPES
   const modalTypeOptions = eq?.type && !baseTypeOptions.includes(eq.type)
     ? [...baseTypeOptions, eq.type]
     : baseTypeOptions
   const initialDept = eq?.department
-    || (DEPARTMENTS.includes(defaultDepartment) ? defaultDepartment : null)
-    || (DEPARTMENTS.includes(user.department) ? user.department : 'PD')
+    || (deptCodes.includes(defaultDepartment) ? defaultDepartment : null)
+    || (deptCodes.includes(user.department) ? user.department : (deptCodes[0] || 'PD'))
   const presetDefault = initialDept === 'PD' && defaultPdGroup
     ? PD_GROUP_PRESETS.find(p => p.key === defaultPdGroup)
     : null
@@ -360,8 +362,8 @@ function EquipmentModal({ eq, defaultDepartment, defaultPdGroup, defaultQaqcGrou
                 }}
                 disabled={user.role === 'representative'}
               >
-                {DEPARTMENTS.map(d => (
-                  <option key={d} value={d}>{d} — {DEPT_SHORT_NAMES[d]}</option>
+                {departments.map(d => (
+                  <option key={d.code} value={d.code}>{d.code} — {getDeptShortName(d.code, d.shortName)}</option>
                 ))}
               </select>
             </div>
@@ -911,6 +913,7 @@ function EquipmentHistoryModal({ eq, onClose, onPreviewPhoto, onChanged }) {
 
 export default function EquipmentPage() {
   const { user } = useAuth()
+  const { departments, deptCodes, getDeptShortName } = useDepartments()
   const navigate = useNavigate()
   const [items, setItems] = useState([])
   const [loading, setLoading] = useState(true)
@@ -1058,7 +1061,7 @@ export default function EquipmentPage() {
   const suspendedTotal = items.filter(e => e.isSuspended).length
 
   // Count equipments per department
-  const deptCounts = DEPARTMENTS.reduce((acc, d) => {
+  const deptCounts = deptCodes.reduce((acc, d) => {
     acc[d] = items.filter(e => e.department === d).length
     return acc
   }, {})
@@ -1073,7 +1076,7 @@ export default function EquipmentPage() {
               ทะเบียนเครื่องใช้ไฟฟ้าและเครื่องจักร
             </h1>
             <span className="bg-blue-100 text-blue-800 text-xs font-bold px-2.5 py-0.5 rounded-full">
-              รวม {items.length} เครื่อง (7 แผนก)
+              รวม {items.length} เครื่อง ({departments.length} แผนก)
             </span>
             {suspendedTotal > 0 && (
               <span className="bg-amber-100 text-amber-800 text-xs font-bold px-2.5 py-0.5 rounded-full border border-amber-200">
@@ -1109,11 +1112,11 @@ export default function EquipmentPage() {
         )}
       </div>
 
-      {/* 7 DEPARTMENTS FILTER BAR */}
+      {/* DEPARTMENTS FILTER BAR */}
       <div className="bg-white p-4 rounded-2xl border border-gray-200/80 shadow-sm space-y-3">
         <div className="flex items-center justify-between">
           <span className="text-xs font-bold text-gray-700 flex items-center gap-1.5">
-            <Building className="w-3.5 h-3.5 text-blue-600" /> แผนกเป้าหมายทั้ง 7 แผนก:
+            <Building className="w-3.5 h-3.5 text-blue-600" /> แผนกเป้าหมายทั้ง {departments.length} แผนก:
           </span>
           {deptFilter && (
             <button
@@ -1126,7 +1129,8 @@ export default function EquipmentPage() {
         </div>
 
         <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2 text-xs">
-          {DEPARTMENTS.map(d => {
+          {departments.map(deptObj => {
+            const d = deptObj.code
             const isSelected = deptFilter === d
             return (
               <button
@@ -1151,7 +1155,7 @@ export default function EquipmentPage() {
                   </span>
                 </div>
                 <div className={`text-[10px] truncate mt-0.5 ${isSelected ? 'text-blue-100' : 'text-gray-400'}`}>
-                  {DEPT_SHORT_NAMES[d]}
+                  {getDeptShortName(d, deptObj.shortName)}
                 </div>
               </button>
             )
@@ -1426,7 +1430,7 @@ export default function EquipmentPage() {
                   </div>
                   <div className="flex flex-col items-end gap-1">
                     <span className="text-[11px] font-bold px-2 py-0.5 bg-gray-100 text-gray-700 rounded-md whitespace-nowrap">
-                      {eq.department} · {DEPT_SHORT_NAMES[eq.department]}
+                      {eq.department} · {getDeptShortName(eq.department)}
                     </span>
                     {formatSubUnitLabel(eq) && (
                       <span className={`text-[10px] font-bold px-2 py-0.5 border rounded-md whitespace-nowrap ${
