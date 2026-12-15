@@ -108,6 +108,7 @@ BEGIN
         sticker_affixed_at DATETIME2 NULL,
         submitted_at DATETIME2 NOT NULL CONSTRAINT DF_inspections_submitted DEFAULT SYSUTCDATETIME(),
         notes NVARCHAR(MAX) NULL CONSTRAINT DF_inspections_notes DEFAULT N'',
+        edit_history NVARCHAR(MAX) NULL CONSTRAINT DF_inspections_edit_history DEFAULT N'[]',
         created_at DATETIME2 NOT NULL CONSTRAINT DF_inspections_created DEFAULT SYSUTCDATETIME(),
         updated_at DATETIME2 NOT NULL CONSTRAINT DF_inspections_updated DEFAULT SYSUTCDATETIME(),
         CONSTRAINT FK_inspections_equipment FOREIGN KEY (equipment_id) REFERENCES dbo.equipments(id),
@@ -120,6 +121,9 @@ IF COL_LENGTH(N'dbo.inspections', N'inspection_frequency') IS NULL
 
 IF COL_LENGTH(N'dbo.inspections', N'inspection_date') IS NULL
     ALTER TABLE dbo.inspections ADD inspection_date NVARCHAR(10) NULL CONSTRAINT DF_inspections_date DEFAULT N'';
+
+IF COL_LENGTH(N'dbo.inspections', N'edit_history') IS NULL
+    ALTER TABLE dbo.inspections ADD edit_history NVARCHAR(MAX) NULL CONSTRAINT DF_inspections_edit_history DEFAULT N'[]';
 
 -- 4. ตารางประวัติการขอเบิกและควบคุมสติกเกอร์ประจำเดือน (Safety Stickers)
 IF OBJECT_ID(N'dbo.stickers', N'U') IS NULL

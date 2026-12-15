@@ -1,10 +1,13 @@
 const express = require('express');
-const fs = require('fs');
 const router = express.Router();
 const DB = require('../database');
-const upload = require('../middleware/upload');
 const azureStorage = require('../middleware/azureStorage');
 const { protect, authorize } = require('../middleware/auth');
+const {
+  cleanupTempFiles,
+  mergeRetainedAndUploadedPhotos,
+  buildUploadArrayMiddleware
+} = require('../utils/photoHelpers');
 const {
   normalizeDepartment,
   normalizeAssetId,
@@ -14,7 +17,7 @@ const {
 } = require('../utils/assetId');
 const { normalizePdFields, isStickerRecordActive } = require('../utils/inspectionSummary');
 
-const MAX_EQUIPMENT_PHOTOS = 5;
+const handleEquipmentUpload = buildUploadArrayMiddleware('photos', 5);
 const EQUIPMENT_TEXT_FIELDS = [
   'name',
   'type',
@@ -57,55 +60,6 @@ function extractSanitizedEquipmentInput(body = {}) {
     out.isSuspended = suspended;
   }
   return out;
-}
-
-function cleanupTempFiles(files = []) {
-  if (!Array.isArray(files)) return;
-  for (const file of files) {
-    if (file?.path && fs.existsSync(file.path)) {
-      fs.unlink(file.path, () => {});
-    }
-  }
-}
-
-function handleEquipmentUpload(req, res, next) {
-  upload.array('photos', MAX_EQUIPMENT_PHOTOS)(req, res, (err) => {
-    if (!err) return next();
-    const message = err.code === 'LIMIT_FILE_SIZE'
-      ? 'ขนาดไฟล์รูปภาพต้องไม่เกิน 15MB ต่อไฟล์'
-      : (err.code === 'LIMIT_UNEXPECTED_FILE' || err.code === 'LIMIT_FILE_COUNT')
-      ? `แนบรูปภาพได้สูงสุด ${MAX_EQUIPMENT_PHOTOS} ภาพต่อเครื่อง`
-      : (err.message || 'ไม่สามารถอัปโหลดรูปภาพได้');
-    return res.status(400).json({ success: false, message });
-  });
-}
-
-function parseExistingPhotosParam(raw) {
-  if (Array.isArray(raw)) return raw;
-  if (typeof raw === 'string' && raw.trim()) {
-    try {
-      const parsed = JSON.parse(raw);
-      return Array.isArray(parsed) ? parsed : null;
-    } catch {
-      return null;
-    }
-  }
-  return null;
-}
-
-async function uploadEquipmentFiles(files = [], { department, uploader, assetId }) {
-  if (!Array.isArray(files) || files.length === 0) return [];
-  const uploadedUrls = [];
-  for (const file of files) {
-    const uploadResult = await azureStorage.uploadFile(file, {
-      department,
-      month: 'equipment',
-      uploader,
-      entityId: assetId
-    });
-    uploadedUrls.push(uploadResult.url);
-  }
-  return uploadedUrls;
 }
 
 async function cleanupDepartmentOrphanedStickers(department) {
@@ -238,10 +192,13 @@ router.post('/', protect, authorize('admin', 'she'), handleEquipmentUpload, asyn
       workZone: req.body.workZone
     });
 
-    const photos = await uploadEquipmentFiles(req.files, {
+    const photos = await mergeRetainedAndUploadedPhotos({
+      currentPhotos: [],
+      newFiles: req.files,
       department,
+      month: 'equipment',
       uploader: req.user.name,
-      assetId: check.assetId
+      entityId: check.assetId
     });
 
     const eq = await DB.Equipment.create({
@@ -351,41 +308,15 @@ router.put('/:id', protect, authorize('admin', 'she'), handleEquipmentUpload, as
       req.body.existingPhotos !== undefined;
 
     if (hasPhotosUpdate) {
-      const allowedCanonical = new Set(
-        (Array.isArray(current.photos) ? current.photos : [])
-          .map(u => azureStorage.stripBlobSasUrl(u))
-          .filter(Boolean)
-      );
-
-      let keptUrls = [...allowedCanonical];
-      if (req.body.existingPhotos !== undefined) {
-        const requestedExisting = parseExistingPhotosParam(req.body.existingPhotos) || [];
-        const seen = new Set();
-        keptUrls = [];
-        for (const rawUrl of requestedExisting) {
-          const canonical = azureStorage.stripBlobSasUrl(rawUrl);
-          if (canonical && allowedCanonical.has(canonical) && !seen.has(canonical)) {
-            seen.add(canonical);
-            keptUrls.push(canonical);
-          }
-        }
-      }
-
-      const incomingCount = req.files?.length || 0;
-      if (keptUrls.length + incomingCount > MAX_EQUIPMENT_PHOTOS) {
-        cleanupTempFiles(req.files);
-        return res.status(400).json({
-          success: false,
-          message: `แนบรูปภาพได้สูงสุด ${MAX_EQUIPMENT_PHOTOS} ภาพต่อเครื่อง (คงเหลือได้อีก ${Math.max(0, MAX_EQUIPMENT_PHOTOS - keptUrls.length)} ภาพ)`
-        });
-      }
-
-      const uploadedUrls = await uploadEquipmentFiles(req.files, {
+      updateData.photos = await mergeRetainedAndUploadedPhotos({
+        currentPhotos: current.photos,
+        existingParam: req.body.existingPhotos,
+        newFiles: req.files,
         department: nextDepartment,
+        month: 'equipment',
         uploader: req.user.name,
-        assetId: updateData.assetId || current.assetId
+        entityId: updateData.assetId || current.assetId
       });
-      updateData.photos = [...keptUrls, ...uploadedUrls];
     }
 
     const eq = await DB.Equipment.findByIdAndUpdate(req.params.id, updateData, {

@@ -147,6 +147,9 @@ class SqlTable {
     if (this.name === 'equipments' && !Array.isArray(cloned.photos)) {
       cloned.photos = [];
     }
+    if (this.name === 'inspections' && !Array.isArray(cloned.editHistory)) {
+      cloned.editHistory = [];
+    }
     if (this.name === 'users') {
       cloned.matchPassword = async function (entered) {
         return await bcrypt.compare(entered, this.password);
@@ -229,6 +232,7 @@ class SqlTable {
       if (newDoc.hasDefect === undefined) newDoc.hasDefect = false;
       if (newDoc.stickerIssued === undefined) newDoc.stickerIssued = false;
       if (newDoc.stickerAffixed === undefined) newDoc.stickerAffixed = false;
+      if (!Array.isArray(newDoc.editHistory)) newDoc.editHistory = [];
     }
 
     items.push(newDoc);

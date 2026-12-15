@@ -88,6 +88,7 @@ const TABLE_SPECS = {
       stickerAffixedAt:  { col: 'sticker_affixed_at', type: 'datetime2' },
       submittedAt:       { col: 'submitted_at',       type: 'datetime2' },
       notes:             { col: 'notes',              type: 'nvarcharMax' },
+      editHistory:       { col: 'edit_history',       type: 'json' },
       createdAt:         { col: 'created_at',         type: 'datetime2' },
       updatedAt:         { col: 'updated_at',         type: 'datetime2' }
     }
@@ -480,6 +481,7 @@ class AzureSqlTable {
       if (!data.photosBefore) data.photosBefore = [];
       if (!data.photosAfter) data.photosAfter = [];
       if (!data.checklist) data.checklist = [];
+      if (!Array.isArray(data.editHistory)) data.editHistory = [];
     }
 
     const request = pool.request();

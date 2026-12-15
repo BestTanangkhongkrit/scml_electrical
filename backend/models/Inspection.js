@@ -74,7 +74,14 @@ const inspectionSchema = new mongoose.Schema({
   stickerAffixedAt: { type: Date },
 
   submittedAt: { type: Date, default: Date.now },
-  notes: { type: String }
+  notes: { type: String },
+  editHistory: [{
+    editedAt: { type: Date, default: Date.now },
+    editedBy: { type: String, default: '' },
+    editedById: { type: String, default: '' },
+    reason: { type: String, default: '' },
+    changes: [{ type: String }]
+  }]
 
 }, { timestamps: true });
 

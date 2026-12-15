@@ -5,6 +5,11 @@ const upload = require('../middleware/upload');
 const azureStorage = require('../middleware/azureStorage');
 const { protect, authorize } = require('../middleware/auth');
 const {
+  cleanupTempFiles,
+  mergeRetainedAndUploadedPhotos,
+  buildUploadFieldsMiddleware
+} = require('../utils/photoHelpers');
+const {
   EQUIPMENT_CHECKLISTS,
   ALL_32_EQUIPMENT_TYPES,
   getChecklistForType,
@@ -19,6 +24,166 @@ const {
 } = require('../utils/inspectionSummary');
 
 const DEFAULT_CHECKLIST = getDefaultChecklist();
+const handleInspectionEditUpload = buildUploadFieldsMiddleware([{ name: 'photosAfter', maxCount: 5 }], 5);
+
+const CHECKLIST_STATUS_LABELS = { pass: 'ผ่าน', fail: 'ไม่ผ่าน', na: 'N/A' };
+const REPAIR_STATUS_LABELS = { none: 'ไม่มีข้อบกพร่อง', pending: 'รอการซ่อม', repaired: 'ซ่อมแซมแล้ว' };
+const RESULT_LABELS = { pass: 'ผ่านเกณฑ์', fail: 'ไม่ผ่านเกณฑ์' };
+
+function normalizeChecklistInput(rawChecklist) {
+  let parsed = rawChecklist;
+  if (typeof rawChecklist === 'string') {
+    parsed = JSON.parse(rawChecklist);
+  }
+  if (!Array.isArray(parsed) || parsed.length === 0) return null;
+
+  const validStatuses = new Set(['pass', 'fail', 'na']);
+  const normalized = [];
+  for (const entry of parsed) {
+    const itemText = String(entry?.item || '').trim();
+    const status = String(entry?.status || '').trim();
+    if (!itemText || !validStatuses.has(status)) return null;
+    normalized.push({
+      item: itemText,
+      status,
+      note: String(entry?.note ?? '').trim()
+    });
+  }
+  return normalized;
+}
+
+function buildInspectionEditChanges(current, next, nextPhotosCanonical, currentPhotosCanonical, isDaily) {
+  const changes = [];
+  if (current.overallResult !== next.overallResult) {
+    changes.push(
+      `ผลการตรวจรวม: ${RESULT_LABELS[current.overallResult] || current.overallResult} → ${RESULT_LABELS[next.overallResult] || next.overallResult}`
+    );
+  }
+
+  const prevChecklist = Array.isArray(current.checklist) ? current.checklist : [];
+  const nextChecklist = Array.isArray(next.checklist) ? next.checklist : [];
+  const maxLen = Math.max(prevChecklist.length, nextChecklist.length);
+  const itemChanges = [];
+  for (let i = 0; i < maxLen; i++) {
+    const oldItem = prevChecklist[i];
+    const newItem = nextChecklist[i];
+    if (!oldItem && newItem) {
+      itemChanges.push(`เพิ่มข้อ ${i + 1}`);
+      continue;
+    }
+    if (oldItem && !newItem) {
+      itemChanges.push(`ลบข้อ ${i + 1}`);
+      continue;
+    }
+    if (oldItem.status !== newItem.status) {
+      itemChanges.push(
+        `ข้อ ${i + 1} (${CHECKLIST_STATUS_LABELS[oldItem.status] || oldItem.status} → ${CHECKLIST_STATUS_LABELS[newItem.status] || newItem.status})`
+      );
+    } else if (String(oldItem.note || '').trim() !== String(newItem.note || '').trim()) {
+      itemChanges.push(`หมายเหตุข้อ ${i + 1}`);
+    }
+  }
+  if (itemChanges.length > 0) {
+    const shown = itemChanges.slice(0, 4).join(', ');
+    changes.push(
+      `รายการตรวจเช็ค: ${shown}${itemChanges.length > 4 ? ` (+อีก ${itemChanges.length - 4} ข้อ)` : ''}`
+    );
+  }
+
+  if ((current.repairStatus || 'none') !== next.repairStatus) {
+    changes.push(
+      `สถานะการซ่อม: ${REPAIR_STATUS_LABELS[current.repairStatus || 'none']} → ${REPAIR_STATUS_LABELS[next.repairStatus]}`
+    );
+  }
+  if (String(current.defectDescription || '').trim() !== String(next.defectDescription || '').trim()) {
+    changes.push('แก้ไขรายละเอียดข้อบกพร่อง');
+  }
+  if (String(current.responsibleArea || '').trim() !== String(next.responsibleArea || '').trim()) {
+    changes.push(`พื้นที่รับผิดชอบ: "${current.responsibleArea || '-'}" → "${next.responsibleArea || '-'}"`);
+  }
+  if (isDaily && (current.inspectionDate || '') !== (next.inspectionDate || '')) {
+    changes.push(`วันที่ตรวจ: ${current.inspectionDate || '-'} → ${next.inspectionDate || '-'}`);
+  } else if (current.inspectionMonth !== next.inspectionMonth) {
+    changes.push(`รอบเดือน: ${current.inspectionMonth} → ${next.inspectionMonth}`);
+  }
+  if (JSON.stringify(currentPhotosCanonical) !== JSON.stringify(nextPhotosCanonical)) {
+    changes.push(`ภาพหลักฐาน: ${currentPhotosCanonical.length} ภาพ → ${nextPhotosCanonical.length} ภาพ`);
+  }
+  if (String(current.notes || '').trim() !== String(next.notes || '').trim()) {
+    changes.push('แก้ไขหมายเหตุเพิ่มเติม');
+  }
+
+  return changes;
+}
+
+async function reconcileAfterInspectionMutation({
+  equipmentId,
+  department,
+  affectedMonths = []
+}) {
+  const uniqueMonths = [...new Set(affectedMonths.filter(Boolean))];
+  const removedStickerMonths = new Set();
+
+  if (department && uniqueMonths.length > 0) {
+    const activeEquips = await DB.Equipment.find({ department, isActive: true });
+    const activeEquipIds = new Set(activeEquips.map(e => String(e._id || e.id)));
+
+    for (const month of uniqueMonths) {
+      const record = await DB.StickerRecord.findOne({ department, month });
+      if (!record) continue;
+
+      const monthInsps = await DB.Inspection.find({ department, inspectionMonth: month });
+      const passInspMap = new Map();
+      for (const insp of monthInsps) {
+        const inspId = String(insp._id || insp.id || '');
+        const eqRef = String(insp.equipment?._id || insp.equipment?.id || insp.equipment || '');
+        if (inspId && activeEquipIds.has(eqRef) && insp.overallResult === 'pass') {
+          passInspMap.set(inspId, eqRef);
+        }
+      }
+
+      const origRefs = Array.isArray(record.inspections) ? record.inspections.map(id => String(id)) : [];
+      const keptRefs = origRefs.filter(id => passInspMap.has(id));
+
+      if (keptRefs.length === 0) {
+        await DB.StickerRecord.deleteMany({ _id: record._id || record.id });
+        removedStickerMonths.add(month);
+      } else if (keptRefs.length !== origRefs.length) {
+        const uniqueMachines = new Set(keptRefs.map(id => passInspMap.get(id))).size;
+        const srUpdate = { inspections: keptRefs };
+        if (record.status === 'pending') {
+          srUpdate.quantityRequested = uniqueMachines;
+        } else if (record.status === 'approved') {
+          srUpdate.quantityApproved = Math.min(Number(record.quantityApproved || uniqueMachines), uniqueMachines);
+        }
+        await DB.StickerRecord.findByIdAndUpdate(record._id || record.id, srUpdate);
+      }
+    }
+  }
+
+  if (equipmentId) {
+    const eq = await DB.Equipment.findById(equipmentId);
+    if (eq) {
+      const remaining = await DB.Inspection.find({ equipment: equipmentId }).sort({ submittedAt: -1 }).limit(1);
+      const latestInsp = Array.isArray(remaining) ? remaining[0] : remaining;
+      const eqPatch = {
+        lastInspectedAt: latestInsp ? latestInsp.submittedAt : null
+      };
+
+      if (eq.currentStickerMonth && removedStickerMonths.has(eq.currentStickerMonth)) {
+        const affixedRecords = await DB.StickerRecord.find({ department: eq.department, status: 'affixed' });
+        const latestAffixedMonth = affixedRecords
+          .map(r => r.month)
+          .filter(Boolean)
+          .sort()
+          .pop() || null;
+        eqPatch.currentStickerMonth = latestAffixedMonth;
+      }
+
+      await DB.Equipment.findByIdAndUpdate(equipmentId, eqPatch);
+    }
+  }
+}
 
 // GET /api/inspections
 router.get('/', protect, async (req, res) => {
@@ -286,6 +451,218 @@ router.put('/:id/repair', protect, async (req, res) => {
       success: true,
       message: 'บันทึกการซ่อมบำรุงสำเร็จ อุปกรณ์ได้รับสิทธิ์สติกเกอร์แล้ว',
       data: azureStorage.signInspectionPhotos(updated)
+    });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+// PUT /api/inspections/:id — Admin only (edit inspection & record edit history)
+router.put('/:id', protect, authorize('admin'), handleInspectionEditUpload, async (req, res) => {
+  try {
+    const current = await DB.Inspection.findById(req.params.id);
+    if (!current) {
+      cleanupTempFiles(req.files);
+      return res.status(404).json({ success: false, message: 'ไม่พบข้อมูลการตรวจ' });
+    }
+
+    const inspId = String(current._id || current.id);
+    const equipmentId = String(current.equipment?._id || current.equipment?.id || current.equipment || '');
+    const equipment = equipmentId ? await DB.Equipment.findById(equipmentId) : null;
+    const department = equipment?.department || current.department;
+    const isDaily = Boolean(
+      current.inspectionFrequency === 'daily' ||
+      (equipment && isDailyInspectionEquipment(equipment))
+    );
+
+    let nextChecklist = Array.isArray(current.checklist) ? current.checklist : [];
+    if (req.body.checklist !== undefined) {
+      try {
+        nextChecklist = normalizeChecklistInput(req.body.checklist);
+      } catch {
+        nextChecklist = null;
+      }
+      if (!nextChecklist) {
+        cleanupTempFiles(req.files);
+        return res.status(400).json({ success: false, message: 'ข้อมูลรายการตรวจเช็คไม่ถูกต้อง' });
+      }
+    }
+
+    const hasAnyFail = nextChecklist.some(c => c.status === 'fail');
+    const rawRepair = req.body.repairStatus !== undefined
+      ? String(req.body.repairStatus || '').trim()
+      : (current.repairStatus || 'none');
+
+    let nextHasDefect = false;
+    let nextRepairStatus = 'none';
+    let nextOverallResult = 'pass';
+    let nextDefectDescription = '';
+    let nextRepairedAt = null;
+    let nextRepairedBy = null;
+
+    if (hasAnyFail) {
+      nextHasDefect = true;
+      nextRepairStatus = rawRepair === 'repaired' ? 'repaired' : 'pending';
+      nextOverallResult = nextRepairStatus === 'repaired' ? 'pass' : 'fail';
+      nextDefectDescription = req.body.defectDescription !== undefined
+        ? String(req.body.defectDescription ?? '').trim()
+        : String(current.defectDescription || '').trim();
+      if (!nextDefectDescription) {
+        cleanupTempFiles(req.files);
+        return res.status(400).json({ success: false, message: 'กรุณาระบุรายละเอียดข้อบกพร่องที่พบ' });
+      }
+      nextRepairedAt = nextRepairStatus === 'repaired'
+        ? (current.repairedAt || new Date().toISOString())
+        : null;
+      nextRepairedBy = nextRepairStatus === 'repaired'
+        ? (current.repairedBy || req.user.name)
+        : null;
+    }
+
+    const nextResponsibleArea = req.body.responsibleArea !== undefined
+      ? String(req.body.responsibleArea ?? '').trim()
+      : String(current.responsibleArea || '').trim();
+    const nextNotes = req.body.notes !== undefined
+      ? String(req.body.notes ?? '')
+      : String(current.notes || '');
+
+    const nextInspectionDate = req.body.inspectionDate !== undefined
+      ? normalizeInspectionDate(req.body.inspectionDate, current.submittedAt)
+      : (current.inspectionDate || '');
+
+    let nextInspectionMonth = current.inspectionMonth;
+    if (req.body.inspectionMonth !== undefined) {
+      const m = String(req.body.inspectionMonth || '').trim();
+      if (/^\d{4}-\d{2}$/.test(m)) {
+        nextInspectionMonth = m;
+      } else {
+        cleanupTempFiles(req.files);
+        return res.status(400).json({ success: false, message: 'รูปแบบเดือนที่ตรวจเช็คไม่ถูกต้อง (YYYY-MM)' });
+      }
+    } else if (isDaily && /^\d{4}-\d{2}-\d{2}$/.test(nextInspectionDate)) {
+      nextInspectionMonth = nextInspectionDate.slice(0, 7);
+    }
+
+    const uploadedFiles = req.files?.photosAfter || [];
+    const hasPhotosUpdate =
+      uploadedFiles.length > 0 ||
+      req.body.photosUpdated === 'true' ||
+      req.body.photosUpdated === true ||
+      req.body.existingPhotosAfter !== undefined;
+
+    const currentPhotosCanonical = (Array.isArray(current.photosAfter) ? current.photosAfter : [])
+      .map(u => azureStorage.stripBlobSasUrl(u))
+      .filter(Boolean);
+
+    let nextPhotosAfter = [...currentPhotosCanonical];
+    if (hasPhotosUpdate) {
+      nextPhotosAfter = await mergeRetainedAndUploadedPhotos({
+        currentPhotos: current.photosAfter,
+        existingParam: req.body.existingPhotosAfter,
+        newFiles: uploadedFiles,
+        department,
+        month: nextInspectionMonth,
+        uploader: req.user.name,
+        entityId: equipment?.assetId || current.equipmentAssetId
+      });
+    }
+
+    const editReason = String(req.body.editReason ?? '').trim();
+    const nextSnapshot = {
+      checklist: nextChecklist,
+      overallResult: nextOverallResult,
+      hasDefect: nextHasDefect,
+      defectDescription: nextDefectDescription,
+      repairStatus: nextRepairStatus,
+      responsibleArea: nextResponsibleArea,
+      inspectionDate: nextInspectionDate,
+      inspectionMonth: nextInspectionMonth,
+      notes: nextNotes
+    };
+
+    const changes = buildInspectionEditChanges(
+      current,
+      nextSnapshot,
+      nextPhotosAfter,
+      currentPhotosCanonical,
+      isDaily
+    );
+
+    if (changes.length === 0 && !editReason) {
+      cleanupTempFiles(req.files);
+      return res.status(400).json({ success: false, message: 'ยังไม่มีข้อมูลที่เปลี่ยนแปลง' });
+    }
+
+    const historyEntry = {
+      editedAt: new Date().toISOString(),
+      editedBy: req.user.name || 'Admin',
+      editedById: String(req.user._id || req.user.id || ''),
+      reason: editReason,
+      changes: changes.length > 0 ? changes : ['บันทึกหมายเหตุการแก้ไข']
+    };
+    const nextEditHistory = [
+      ...(Array.isArray(current.editHistory) ? current.editHistory : []),
+      historyEntry
+    ];
+
+    const updated = await DB.Inspection.findByIdAndUpdate(inspId, {
+      ...nextSnapshot,
+      repairedAt: nextRepairedAt,
+      repairedBy: nextRepairedBy,
+      stickerEligible: nextOverallResult === 'pass',
+      photosAfter: nextPhotosAfter,
+      editHistory: nextEditHistory
+    }, { new: true });
+
+    await reconcileAfterInspectionMutation({
+      equipmentId,
+      department,
+      affectedMonths: [current.inspectionMonth, nextInspectionMonth]
+    });
+
+    const populated = await DB.Inspection.findById(inspId)
+      .populate('equipment', 'assetId name type location brand model department subDepartment workZone photos')
+      .populate('inspector', 'name employeeId department responsibleArea');
+    const signed = azureStorage.signInspectionPhotos(populated || updated);
+
+    res.json({
+      success: true,
+      message: 'แก้ไขผลการตรวจเช็คสำเร็จ',
+      data: {
+        ...signed,
+        inspectionFrequency: signed.inspectionFrequency || (isDaily ? 'daily' : 'monthly'),
+        inspectionDate: resolveInspectionDate(signed)
+      }
+    });
+  } catch (err) {
+    cleanupTempFiles(req.files);
+    res.status(err.statusCode || 500).json({ success: false, message: err.message });
+  }
+});
+
+// DELETE /api/inspections/:id — Admin only (delete specific inspection record)
+router.delete('/:id', protect, authorize('admin'), async (req, res) => {
+  try {
+    const current = await DB.Inspection.findById(req.params.id);
+    if (!current) {
+      return res.status(404).json({ success: false, message: 'ไม่พบข้อมูลการตรวจ' });
+    }
+
+    const inspId = String(current._id || current.id);
+    const equipmentId = String(current.equipment?._id || current.equipment?.id || current.equipment || '');
+    const equipment = equipmentId ? await DB.Equipment.findById(equipmentId) : null;
+    const department = equipment?.department || current.department;
+
+    await DB.Inspection.deleteMany({ _id: inspId });
+    await reconcileAfterInspectionMutation({
+      equipmentId,
+      department,
+      affectedMonths: [current.inspectionMonth]
+    });
+
+    res.json({
+      success: true,
+      message: 'ลบผลการตรวจเช็คสำเร็จ'
     });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });

@@ -1,0 +1,391 @@
+import { useState, useEffect, useRef } from 'react'
+import api from '../utils/api'
+import toast from 'react-hot-toast'
+import { isDailyEquipment, formatPdLocationLabel } from '../utils/pdGroups'
+import { DEPT_NAMES, formatDate } from '../utils/constants'
+import PhotoAttachmentField, { MAX_UPLOAD_PHOTOS, filterValidImageFiles } from './PhotoAttachmentField'
+import InspectionEditHistoryBox from './InspectionEditHistoryBox'
+import { AlertTriangle, Calendar, CheckCircle, Pencil, X } from 'lucide-react'
+
+export async function confirmAndDeleteInspection(item, onDeleted) {
+  if (!item) return false
+  const assetId = item.equipmentAssetId || item.equipment?.assetId || '-'
+  const when = formatDate(item.submittedAt)
+  if (!confirm(`ยืนยันการลบผลการตรวจเช็ค ${assetId} (ตรวจเมื่อ ${when})?`)) {
+    return false
+  }
+  try {
+    await api.delete(`/inspections/${item._id || item.id}`)
+    toast.success('ลบผลการตรวจเช็คสำเร็จ')
+    await onDeleted?.()
+    return true
+  } catch (err) {
+    toast.error(err.response?.data?.message || 'เกิดข้อผิดพลาดในการลบผลการตรวจ')
+    return false
+  }
+}
+
+export default function InspectionEditModal({ item, onClose, onSaved }) {
+  const equip = item?.equipment || {}
+  const assetId = item?.equipmentAssetId || equip.assetId || '-'
+  const equipName = item?.equipmentName || equip.name || '-'
+  const equipType = item?.equipmentCategory || equip.type || '-'
+  const isDaily = Boolean(
+    item?.inspectionFrequency === 'daily' || isDailyEquipment({ type: equipType })
+  )
+
+  const [checklist, setChecklist] = useState(() =>
+    Array.isArray(item?.checklist)
+      ? item.checklist.map(c => ({ item: c.item || '', status: c.status || 'pass', note: c.note || '' }))
+      : []
+  )
+  const [responsibleArea, setResponsibleArea] = useState(item?.responsibleArea || '')
+  const [inspectionDate, setInspectionDate] = useState(
+    item?.inspectionDate || (item?.submittedAt ? String(item.submittedAt).slice(0, 10) : '')
+  )
+  const [inspectionMonth, setInspectionMonth] = useState(item?.inspectionMonth || '')
+  const [defectDescription, setDefectDescription] = useState(item?.defectDescription || '')
+  const [repairStatus, setRepairStatus] = useState(
+    item?.repairStatus === 'repaired' ? 'repaired' : 'pending'
+  )
+  const [notes, setNotes] = useState(item?.notes || '')
+  const [editReason, setEditReason] = useState('')
+
+  const [existingPhotos, setExistingPhotos] = useState(() =>
+    Array.isArray(item?.photosAfter) ? item.photosAfter.filter(Boolean) : []
+  )
+  const [newPhotoFiles, setNewPhotoFiles] = useState([])
+  const [newPhotoPreviews, setNewPhotoPreviews] = useState([])
+  const [photosDirty, setPhotosDirty] = useState(false)
+  const previewUrlsRef = useRef([])
+  const [saving, setSaving] = useState(false)
+
+  useEffect(() => {
+    return () => {
+      previewUrlsRef.current.forEach(url => URL.revokeObjectURL(url))
+      previewUrlsRef.current = []
+    }
+  }, [])
+
+  if (!item) return null
+
+  const hasAnyFail = checklist.some(c => c.status === 'fail')
+  const computedResult = hasAnyFail
+    ? (repairStatus === 'repaired' ? 'pass' : 'fail')
+    : 'pass'
+
+  const setCheckStatus = (idx, status) => {
+    setChecklist(prev => prev.map((c, i) => (i === idx ? { ...c, status } : c)))
+  }
+
+  const setCheckNote = (idx, note) => {
+    setChecklist(prev => prev.map((c, i) => (i === idx ? { ...c, note } : c)))
+  }
+
+  const handlePhotoSelect = (files) => {
+    const accepted = filterValidImageFiles(
+      files,
+      existingPhotos.length + newPhotoFiles.length,
+      MAX_UPLOAD_PHOTOS
+    )
+    if (accepted.length === 0) return
+    const urls = accepted.map(file => URL.createObjectURL(file))
+    previewUrlsRef.current.push(...urls)
+    setNewPhotoFiles(prev => [...prev, ...accepted])
+    setNewPhotoPreviews(prev => [...prev, ...urls])
+    setPhotosDirty(true)
+  }
+
+  const handleRemoveExistingPhoto = (index) => {
+    setExistingPhotos(prev => prev.filter((_, i) => i !== index))
+    setPhotosDirty(true)
+  }
+
+  const handleRemoveNewPhoto = (index) => {
+    const urlToRevoke = newPhotoPreviews[index]
+    if (urlToRevoke) {
+      URL.revokeObjectURL(urlToRevoke)
+      previewUrlsRef.current = previewUrlsRef.current.filter(u => u !== urlToRevoke)
+    }
+    setNewPhotoFiles(prev => prev.filter((_, i) => i !== index))
+    setNewPhotoPreviews(prev => prev.filter((_, i) => i !== index))
+  }
+
+  const handleSubmit = async (e) => {
+    e.preventDefault()
+
+    if (hasAnyFail && !defectDescription.trim()) {
+      toast.error('กรุณาระบุรายละเอียดข้อบกพร่องที่พบ')
+      return
+    }
+
+    setSaving(true)
+    try {
+      const inspId = item._id || item.id
+      const effectiveMonth = isDaily && /^\d{4}-\d{2}-\d{2}$/.test(inspectionDate)
+        ? inspectionDate.slice(0, 7)
+        : inspectionMonth
+
+      let res
+      if (photosDirty || newPhotoFiles.length > 0) {
+        const fd = new FormData()
+        fd.append('checklist', JSON.stringify(checklist))
+        fd.append('responsibleArea', responsibleArea)
+        fd.append('inspectionMonth', effectiveMonth)
+        if (inspectionDate) fd.append('inspectionDate', inspectionDate)
+        fd.append('defectDescription', hasAnyFail ? defectDescription : '')
+        fd.append('repairStatus', hasAnyFail ? repairStatus : 'none')
+        fd.append('notes', notes)
+        fd.append('editReason', editReason)
+        fd.append('photosUpdated', 'true')
+        fd.append('existingPhotosAfter', JSON.stringify(existingPhotos))
+        newPhotoFiles.forEach(file => fd.append('photosAfter', file))
+
+        res = await api.put(`/inspections/${inspId}`, fd, {
+          headers: { 'Content-Type': 'multipart/form-data' }
+        })
+      } else {
+        res = await api.put(`/inspections/${inspId}`, {
+          checklist,
+          responsibleArea,
+          inspectionMonth: effectiveMonth,
+          ...(inspectionDate ? { inspectionDate } : {}),
+          defectDescription: hasAnyFail ? defectDescription : '',
+          repairStatus: hasAnyFail ? repairStatus : 'none',
+          notes,
+          editReason
+        })
+      }
+
+      toast.success(res.data?.message || 'แก้ไขผลการตรวจเช็คสำเร็จ')
+      onSaved?.(res.data?.data)
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'เกิดข้อผิดพลาดในการแก้ไขผลการตรวจ')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/65 backdrop-blur-sm">
+      <div className="bg-white rounded-3xl shadow-2xl w-full max-w-2xl max-h-[92vh] overflow-y-auto">
+        <div className="p-5 sm:p-6 border-b border-gray-100 flex items-center justify-between gap-3 bg-gray-50/70 rounded-t-3xl sticky top-0 z-10">
+          <div className="min-w-0">
+            <h2 className="text-base sm:text-lg font-bold text-gray-900 flex items-center gap-2">
+              <Pencil className="w-4 h-4 text-blue-600 flex-shrink-0" />
+              แก้ไขผลการตรวจเช็ค (Admin)
+            </h2>
+            <p className="text-xs text-gray-500 mt-0.5 truncate">
+              <span className="font-mono font-bold text-blue-700">{assetId}</span> · {equipName} · แผนก {item.department}
+              {formatPdLocationLabel(equip) ? ` (${formatPdLocationLabel(equip)})` : ''}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="p-1.5 rounded-full text-gray-400 hover:text-gray-700 hover:bg-gray-200/60 transition-colors"
+            aria-label="ปิดหน้าต่าง"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit} className="p-5 sm:p-6 space-y-5">
+          {/* Meta row */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+            <div className="bg-blue-50/60 border border-blue-100 rounded-2xl p-3 sm:col-span-2 flex flex-wrap items-center justify-between gap-2">
+              <span>ผู้ตรวจเดิม: <strong className="text-gray-900">{item.inspectorName || '-'}</strong></span>
+              <span>ตรวจเมื่อ: <strong className="text-gray-900">{formatDate(item.submittedAt)}</strong></span>
+              <span>แผนก: <strong className="text-gray-900">{DEPT_NAMES[item.department] || item.department}</strong></span>
+            </div>
+
+            {isDaily ? (
+              <div>
+                <label className="block text-xs font-semibold text-gray-700 mb-1 flex items-center gap-1">
+                  <Calendar className="w-3.5 h-3.5 text-sky-600" /> วันที่ตรวจเช็ค (รายวัน)
+                </label>
+                <input
+                  type="date"
+                  className="input text-sm"
+                  value={inspectionDate}
+                  onChange={e => setInspectionDate(e.target.value)}
+                  required
+                />
+              </div>
+            ) : (
+              <div>
+                <label className="block text-xs font-semibold text-gray-700 mb-1">
+                  รอบเดือนตรวจเช็ค
+                </label>
+                <input
+                  type="month"
+                  className="input text-sm"
+                  value={inspectionMonth}
+                  onChange={e => setInspectionMonth(e.target.value)}
+                  required
+                />
+              </div>
+            )}
+
+            <div>
+              <label className="block text-xs font-semibold text-gray-700 mb-1">
+                พื้นที่รับผิดชอบ (Area)
+              </label>
+              <input
+                type="text"
+                className="input text-sm"
+                value={responsibleArea}
+                onChange={e => setResponsibleArea(e.target.value)}
+                placeholder="ระบุพื้นที่รับผิดชอบ..."
+              />
+            </div>
+          </div>
+
+          {/* Checklist items */}
+          <div className="space-y-2.5">
+            <div className="flex items-center justify-between">
+              <h3 className="font-bold text-gray-900 text-sm">
+                รายการตรวจเช็ค ({checklist.length} ข้อ)
+              </h3>
+              <span className={`px-2.5 py-0.5 rounded-full text-xs font-bold ${
+                computedResult === 'pass'
+                  ? 'bg-green-100 text-green-700 border border-green-200'
+                  : 'bg-red-100 text-red-700 border border-red-200'
+              }`}>
+                {computedResult === 'pass' ? '✓ ผ่านเกณฑ์' : '✗ ไม่ผ่านเกณฑ์'}
+              </span>
+            </div>
+
+            <div className="space-y-2">
+              {checklist.map((c, idx) => (
+                <div
+                  key={idx}
+                  className={`p-3 rounded-2xl border space-y-2 ${
+                    c.status === 'fail'
+                      ? 'bg-red-50/70 border-red-200'
+                      : c.status === 'na'
+                      ? 'bg-slate-50 border-slate-200'
+                      : 'bg-green-50/40 border-green-200'
+                  }`}
+                >
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-gray-800">{c.item}</span>
+                    <div className="flex gap-1.5 flex-shrink-0">
+                      {[
+                        { val: 'pass', label: '✓ ผ่าน', activeCls: 'bg-green-600 text-white border-green-600' },
+                        { val: 'fail', label: '✗ ไม่ผ่าน', activeCls: 'bg-red-600 text-white border-red-600' },
+                        { val: 'na', label: '— N/A', activeCls: 'bg-slate-600 text-white border-slate-600' }
+                      ].map(opt => (
+                        <button
+                          key={opt.val}
+                          type="button"
+                          onClick={() => setCheckStatus(idx, opt.val)}
+                          className={`px-2.5 py-1 rounded-xl text-[11px] font-bold border transition-all ${
+                            c.status === opt.val
+                              ? opt.activeCls
+                              : 'bg-white text-gray-600 border-gray-200 hover:bg-gray-100'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  {c.status === 'fail' && (
+                    <input
+                      type="text"
+                      className="input text-xs bg-white border-red-200"
+                      placeholder="หมายเหตุจุดชำรุดในข้อนี้..."
+                      value={c.note || ''}
+                      onChange={e => setCheckNote(idx, e.target.value)}
+                    />
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Defect & repair section */}
+          {hasAnyFail && (
+            <div className="bg-red-50/80 p-4 rounded-2xl border border-red-200 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-bold text-red-900 text-xs sm:text-sm flex items-center gap-1.5">
+                  <AlertTriangle className="w-4 h-4 text-red-600" />
+                  รายละเอียดข้อบกพร่องและสถานะการซ่อม
+                </span>
+                <select
+                  className="input w-auto text-xs font-bold bg-white border-red-200 py-1.5"
+                  value={repairStatus}
+                  onChange={e => setRepairStatus(e.target.value)}
+                >
+                  <option value="pending">รอการซ่อม</option>
+                  <option value="repaired">ซ่อมแซมแล้ว (ปรับเป็นผ่านเกณฑ์)</option>
+                </select>
+              </div>
+              <textarea
+                className="input bg-white text-xs sm:text-sm h-20 resize-y border-red-200"
+                placeholder="ระบุรายละเอียดข้อบกพร่องที่พบ..."
+                value={defectDescription}
+                onChange={e => setDefectDescription(e.target.value)}
+                required
+              />
+            </div>
+          )}
+
+          {/* Photos */}
+          <PhotoAttachmentField
+            label="ภาพถ่ายหลักฐานหลังการตรวจ"
+            existingPhotos={existingPhotos}
+            newPhotoPreviews={newPhotoPreviews}
+            cameraLabel="ถ่ายภาพหลักฐานใหม่"
+            uploadLabel="เลือกรูปหลักฐานจากเครื่อง"
+            helperText={`อัปโหลดเพิ่มหรือลบรูปภาพหลักฐานได้ (สูงสุด ${MAX_UPLOAD_PHOTOS} ภาพ)`}
+            onSelectFiles={handlePhotoSelect}
+            onRemoveExisting={handleRemoveExistingPhoto}
+            onRemoveNew={handleRemoveNewPhoto}
+          />
+
+          {/* Notes & edit reason */}
+          <div className="grid grid-cols-1 gap-3">
+            <div>
+              <label className="block text-xs font-semibold text-gray-700 mb-1">
+                หมายเหตุเพิ่มเติมของผลการตรวจ
+              </label>
+              <textarea
+                className="input text-xs sm:text-sm h-16 resize-y"
+                value={notes}
+                onChange={e => setNotes(e.target.value)}
+                placeholder="หมายเหตุหรือข้อเสนอแนะ..."
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-gray-700 mb-1">
+                เหตุผลการแก้ไข (บันทึกในประวัติการแก้ไข)
+              </label>
+              <input
+                type="text"
+                className="input text-xs sm:text-sm"
+                value={editReason}
+                onChange={e => setEditReason(e.target.value)}
+                placeholder="เช่น ผู้ตรวจบันทึกข้อที่ 3 ผิดพลาด, อัปเดตภาพถ่ายหลักฐาน..."
+              />
+            </div>
+          </div>
+
+          {/* Existing Edit History */}
+          <InspectionEditHistoryBox editHistory={item.editHistory} />
+
+          <div className="flex gap-2.5 pt-2">
+            <button type="button" onClick={onClose} className="btn-secondary flex-1 py-2.5 text-sm">
+              ยกเลิก
+            </button>
+            <button type="submit" disabled={saving} className="btn-primary flex-1 py-2.5 text-sm flex items-center justify-center gap-1.5">
+              <CheckCircle className="w-4 h-4" />
+              {saving ? (newPhotoFiles.length > 0 ? 'กำลังอัปโหลดรูปและบันทึก...' : 'กำลังบันทึก...') : 'บันทึกการแก้ไข'}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  )
+}

@@ -3,6 +3,9 @@ import { useNavigate } from 'react-router-dom'
 import api, { resolveAssetUrl } from '../../utils/api'
 import { useAuth } from '../../contexts/AuthContext'
 import EquipmentPhotoViewerModal from '../../components/EquipmentPhotoViewerModal'
+import PhotoAttachmentField, { MAX_UPLOAD_PHOTOS, filterValidImageFiles } from '../../components/PhotoAttachmentField'
+import InspectionEditModal, { confirmAndDeleteInspection } from '../../components/InspectionEditModal'
+import InspectionEditHistoryBox from '../../components/InspectionEditHistoryBox'
 import { DEPARTMENTS, DEPT_NAMES, DEPT_SHORT_NAMES, formatDate } from '../../utils/constants'
 import { ALL_32_EQUIPMENT_TYPES } from '../../utils/checklists'
 import {
@@ -21,12 +24,10 @@ import toast from 'react-hot-toast'
 import {
   Plus, Search, Pencil, Trash2, ClipboardCheck, Zap, Building, Filter,
   CheckCircle2, AlertCircle, RefreshCw, History, ArrowRightLeft,
-  PauseCircle, PlayCircle, Layers, Calendar, Camera, Upload, XCircle, Image as ImageIcon
+  PauseCircle, PlayCircle, Layers, Calendar, Image as ImageIcon
 } from 'lucide-react'
 
 const EQUIPMENT_TYPES = ALL_32_EQUIPMENT_TYPES
-const MAX_EQUIPMENT_PHOTOS = 5
-const MAX_PHOTO_SIZE_BYTES = 15 * 1024 * 1024
 
 const EQUIPMENT_FORM_FIELDS = [
   'name',
@@ -137,41 +138,14 @@ function EquipmentModal({ eq, defaultDepartment, defaultPdGroup, defaultQaqcGrou
 
   const isMovingDepartment = isEdit && form.department !== eq.department
   const allowAssetIdCheck = !isEdit || isMovingDepartment
-  const totalPhotos = existingPhotos.length + newPhotoFiles.length
 
-  const handlePhotoSelect = (e) => {
-    const selected = Array.from(e.target.files || [])
-    e.target.value = ''
-    if (selected.length === 0) return
-
-    const remaining = MAX_EQUIPMENT_PHOTOS - totalPhotos
-    if (remaining <= 0) {
-      toast.error(`แนบรูปภาพได้สูงสุด ${MAX_EQUIPMENT_PHOTOS} ภาพต่อเครื่อง`)
-      return
-    }
-
-    const validFiles = []
-    for (const file of selected) {
-      const lowerName = String(file.name || '').toLowerCase()
-      const lowerType = String(file.type || '').toLowerCase()
-      const isSvg = lowerType.includes('svg') || lowerName.endsWith('.svg')
-      const isImage = lowerType.startsWith('image/') || /\.(jpg|jpeg|png|webp|heic)$/i.test(lowerName)
-      if (!isImage || isSvg) {
-        toast.error(`ไฟล์ "${file.name}" ไม่รองรับ กรุณาเลือกไฟล์รูปภาพ (jpg, png, webp, heic)`)
-        continue
-      }
-      if (file.size > MAX_PHOTO_SIZE_BYTES) {
-        toast.error(`ไฟล์ "${file.name}" มีขนาดเกิน 15MB`)
-        continue
-      }
-      validFiles.push(file)
-    }
-
-    if (validFiles.length === 0) return
-    const accepted = validFiles.slice(0, remaining)
-    if (validFiles.length > remaining) {
-      toast.error(`เลือกรูปเพิ่มเติมได้อีก ${remaining} ภาพ (สูงสุด ${MAX_EQUIPMENT_PHOTOS} ภาพ)`)
-    }
+  const handlePhotoSelect = (files) => {
+    const accepted = filterValidImageFiles(
+      files,
+      existingPhotos.length + newPhotoFiles.length,
+      MAX_UPLOAD_PHOTOS
+    )
+    if (accepted.length === 0) return
 
     const urls = accepted.map(file => URL.createObjectURL(file))
     previewUrlsRef.current.push(...urls)
@@ -708,96 +682,18 @@ function EquipmentModal({ eq, defaultDepartment, defaultPdGroup, defaultQaqcGrou
               />
             </div>
 
-            <div className="sm:col-span-2 space-y-2.5">
-              <div className="flex items-center justify-between">
-                <label className="text-xs font-semibold text-gray-700 flex items-center gap-1.5">
-                  <Camera className="w-3.5 h-3.5 text-blue-600" />
-                  รูปภาพประกอบเครื่องใช้ไฟฟ้า
-                </label>
-                <span className="text-[11px] font-semibold text-gray-400">
-                  {totalPhotos}/{MAX_EQUIPMENT_PHOTOS} ภาพ
-                </span>
-              </div>
-
-              {totalPhotos < MAX_EQUIPMENT_PHOTOS && (
-                <div className="border-2 border-dashed border-blue-200 bg-blue-50/40 rounded-2xl p-3.5 space-y-2">
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                    <label className="flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold cursor-pointer transition-colors shadow-xs">
-                      <Camera className="w-4 h-4 flex-shrink-0" />
-                      <span>ถ่ายรูปเครื่องใช้ไฟฟ้า</span>
-                      <input
-                        type="file"
-                        accept="image/*"
-                        capture="environment"
-                        multiple
-                        className="hidden"
-                        onChange={handlePhotoSelect}
-                      />
-                    </label>
-                    <label className="flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl bg-white hover:bg-gray-50 text-gray-700 border border-gray-300 text-xs font-bold cursor-pointer transition-colors">
-                      <Upload className="w-4 h-4 text-blue-600 flex-shrink-0" />
-                      <span>เลือกรูปภาพจากเครื่อง</span>
-                      <input
-                        type="file"
-                        accept="image/*"
-                        multiple
-                        className="hidden"
-                        onChange={handlePhotoSelect}
-                      />
-                    </label>
-                  </div>
-                  <p className="text-[11px] text-gray-500 text-center">
-                    รองรับการเปิดกล้องถ่ายภาพหรือเลือกไฟล์รูปภาพ (JPG, PNG, WEBP สูงสุด {MAX_EQUIPMENT_PHOTOS} ภาพ)
-                  </p>
-                </div>
-              )}
-
-              {totalPhotos > 0 && (
-                <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
-                  {existingPhotos.map((src, i) => (
-                    <div key={`existing-${i}`} className="relative rounded-xl overflow-hidden border border-gray-200 bg-gray-50 shadow-xs">
-                      <img
-                        src={resolveAssetUrl(src)}
-                        alt={`รูปเครื่องใช้ไฟฟ้า ${i + 1}`}
-                        className="w-full h-20 object-cover"
-                      />
-                      <span className="absolute bottom-1 left-1 px-1.5 py-0.5 rounded bg-black/60 text-white text-[9px] font-semibold">
-                        เดิม
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => handleRemoveExistingPhoto(i)}
-                        className="absolute top-1 right-1 bg-red-600 text-white rounded-full p-0.5 shadow hover:bg-red-700 transition-colors"
-                        title="ลบรูปภาพ"
-                        aria-label="ลบรูปภาพ"
-                      >
-                        <XCircle className="w-4 h-4" />
-                      </button>
-                    </div>
-                  ))}
-                  {newPhotoPreviews.map((src, i) => (
-                    <div key={`new-${i}`} className="relative rounded-xl overflow-hidden border border-blue-200 bg-blue-50 shadow-xs">
-                      <img
-                        src={src}
-                        alt={`รูปใหม่ ${i + 1}`}
-                        className="w-full h-20 object-cover"
-                      />
-                      <span className="absolute bottom-1 left-1 px-1.5 py-0.5 rounded bg-blue-600/90 text-white text-[9px] font-semibold">
-                        ใหม่
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => handleRemoveNewPhoto(i)}
-                        className="absolute top-1 right-1 bg-red-600 text-white rounded-full p-0.5 shadow hover:bg-red-700 transition-colors"
-                        title="ลบรูปภาพ"
-                        aria-label="ลบรูปภาพ"
-                      >
-                        <XCircle className="w-4 h-4" />
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              )}
+            <div className="sm:col-span-2">
+              <PhotoAttachmentField
+                label="รูปภาพประกอบเครื่องใช้ไฟฟ้า"
+                existingPhotos={existingPhotos}
+                newPhotoPreviews={newPhotoPreviews}
+                cameraLabel="ถ่ายรูปเครื่องใช้ไฟฟ้า"
+                uploadLabel="เลือกรูปภาพจากเครื่อง"
+                helperText={`รองรับการเปิดกล้องถ่ายภาพหรือเลือกไฟล์รูปภาพ (JPG, PNG, WEBP สูงสุด ${MAX_UPLOAD_PHOTOS} ภาพ)`}
+                onSelectFiles={handlePhotoSelect}
+                onRemoveExisting={handleRemoveExistingPhoto}
+                onRemoveNew={handleRemoveNewPhoto}
+              />
             </div>
 
             <div>
@@ -850,23 +746,27 @@ function EquipmentModal({ eq, defaultDepartment, defaultPdGroup, defaultQaqcGrou
   )
 }
 
-function EquipmentHistoryModal({ eq, onClose, onPreviewPhoto }) {
+function EquipmentHistoryModal({ eq, onClose, onPreviewPhoto, onChanged }) {
+  const { user } = useAuth()
+  const isAdmin = user?.role === 'admin'
   const [history, setHistory] = useState([])
   const [loading, setLoading] = useState(true)
+  const [editingInsp, setEditingInsp] = useState(null)
+
+  const loadHistory = async () => {
+    setLoading(true)
+    try {
+      const res = await api.get('/inspections', { params: { equipmentId: eq._id || eq.id } })
+      setHistory(res.data.data || [])
+    } catch {
+      toast.error('ไม่สามารถโหลดประวัติการตรวจเช็คได้')
+    } finally {
+      setLoading(false)
+    }
+  }
 
   useEffect(() => {
-    let cancelled = false
-    api.get('/inspections', { params: { equipmentId: eq._id || eq.id } })
-      .then(res => {
-        if (!cancelled) setHistory(res.data.data || [])
-      })
-      .catch(() => {
-        if (!cancelled) toast.error('ไม่สามารถโหลดประวัติการตรวจเช็คได้')
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false)
-      })
-    return () => { cancelled = true }
+    loadHistory()
   }, [eq])
 
   const equipPhotos = Array.isArray(eq.photos) ? eq.photos.filter(Boolean) : []
@@ -934,13 +834,42 @@ function EquipmentHistoryModal({ eq, onClose, onPreviewPhoto }) {
                         </span>
                       )}
                     </div>
-                    <span className={`px-2.5 py-0.5 rounded-full font-bold ${
-                      item.overallResult === 'pass'
-                        ? 'bg-green-100 text-green-700'
-                        : 'bg-red-100 text-red-700'
-                    }`}>
-                      {item.overallResult === 'pass' ? '✓ ผ่าน' : '✗ ไม่ผ่าน'}
-                    </span>
+                    <div className="flex items-center gap-1.5">
+                      <span className={`px-2.5 py-0.5 rounded-full font-bold ${
+                        item.overallResult === 'pass'
+                          ? 'bg-green-100 text-green-700'
+                          : 'bg-red-100 text-red-700'
+                      }`}>
+                        {item.overallResult === 'pass' ? '✓ ผ่าน' : '✗ ไม่ผ่าน'}
+                      </span>
+                      {isAdmin && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => setEditingInsp(item)}
+                            className="p-1 text-amber-600 hover:bg-amber-100 rounded-lg transition-colors"
+                            title="แก้ไขผลการตรวจ"
+                            aria-label="แก้ไขผลการตรวจ"
+                          >
+                            <Pencil className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              confirmAndDeleteInspection(item, () => {
+                                loadHistory()
+                                onChanged?.()
+                              })
+                            }
+                            className="p-1 text-red-600 hover:bg-red-100 rounded-lg transition-colors"
+                            title="ลบผลการตรวจ"
+                            aria-label="ลบผลการตรวจ"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </>
+                      )}
+                    </div>
                   </div>
                   <div className="text-gray-600 flex flex-wrap gap-x-3 gap-y-1">
                     <span>ผู้ตรวจ: <strong className="text-gray-800">{item.inspectorName || '-'}</strong></span>
@@ -952,11 +881,24 @@ function EquipmentHistoryModal({ eq, onClose, onPreviewPhoto }) {
                       ข้อบกพร่อง: {item.defectDescription || '-'} ({item.repairStatus === 'repaired' ? 'ซ่อมแซมแล้ว' : 'รอการซ่อม'})
                     </div>
                   )}
+                  <InspectionEditHistoryBox editHistory={item.editHistory} compact />
                 </div>
               )
             })
           )}
         </div>
+
+        {editingInsp && (
+          <InspectionEditModal
+            item={editingInsp}
+            onClose={() => setEditingInsp(null)}
+            onSaved={() => {
+              setEditingInsp(null)
+              loadHistory()
+              onChanged?.()
+            }}
+          />
+        )}
       </div>
     </div>
   )
@@ -1564,6 +1506,7 @@ export default function EquipmentPage() {
           eq={historyEq}
           onClose={() => setHistoryEq(null)}
           onPreviewPhoto={(targetEq, initialIndex) => setPhotoViewer({ equipment: targetEq, initialIndex })}
+          onChanged={load}
         />
       )}
 

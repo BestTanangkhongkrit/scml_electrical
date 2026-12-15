@@ -2,6 +2,9 @@ import { useState, useEffect } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import api, { resolveAssetUrl } from '../../utils/api'
 import { useAuth } from '../../contexts/AuthContext'
+import toast from 'react-hot-toast'
+import InspectionEditModal, { confirmAndDeleteInspection } from '../../components/InspectionEditModal'
+import InspectionEditHistoryBox from '../../components/InspectionEditHistoryBox'
 import { DEPARTMENTS, DEPT_NAMES, formatDate, getCurrentMonth, formatMonth } from '../../utils/constants'
 import {
   PD_SUB_DEPARTMENTS,
@@ -14,10 +17,10 @@ import {
 } from '../../utils/pdGroups'
 import {
   Search, Eye, Image, Plus, CheckCircle, AlertTriangle,
-  User, Building, MapPin, Zap, Tag, Cloud, Filter, Calendar, Layers, Check, XCircle
+  User, Building, MapPin, Zap, Tag, Cloud, Filter, Calendar, Layers, Check, XCircle, Pencil, Trash2, History
 } from 'lucide-react'
 
-function InspectionDetailModal({ item, onClose }) {
+function InspectionDetailModal({ item, isAdmin, onEdit, onDelete, onClose }) {
   if (!item) return null
 
   const assetId = item.equipmentAssetId || item.equipment?.assetId || '-'
@@ -25,21 +28,42 @@ function InspectionDetailModal({ item, onClose }) {
   const equipType = item.equipmentCategory || item.equipment?.type || '-'
   const area = item.responsibleArea || item.equipment?.location || '-'
   const inspector = item.inspectorName || item.inspector?.name || '-'
+  const editHistory = Array.isArray(item.editHistory) ? item.editHistory : []
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
       <div className="bg-white rounded-3xl shadow-2xl w-full max-w-2xl max-h-[92vh] overflow-y-auto">
-        <div className="p-5 sm:p-6 border-b border-gray-100 flex justify-between items-center bg-gray-50/50 rounded-t-3xl">
+        <div className="p-5 sm:p-6 border-b border-gray-100 flex justify-between items-center gap-3 bg-gray-50/50 rounded-t-3xl">
           <div>
             <h2 className="text-lg font-bold text-gray-900">รายละเอียดผลการตรวจเช็ค</h2>
             <p className="text-xs text-gray-500">รหัสอุปกรณ์: {assetId} · วันที่ {formatDate(item.submittedAt)}</p>
           </div>
-          <button
-            onClick={onClose}
-            className="text-gray-400 hover:text-gray-700 text-2xl font-bold w-8 h-8 rounded-full hover:bg-gray-200/50 flex items-center justify-center transition-colors"
-          >
-            &times;
-          </button>
+          <div className="flex items-center gap-1.5">
+            {isAdmin && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => onEdit?.(item)}
+                  className="px-3 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-bold flex items-center gap-1 transition-colors"
+                >
+                  <Pencil className="w-3.5 h-3.5" /> แก้ไข
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onDelete?.(item)}
+                  className="px-3 py-1.5 rounded-xl bg-red-50 hover:bg-red-100 text-red-700 text-xs font-bold flex items-center gap-1 transition-colors"
+                >
+                  <Trash2 className="w-3.5 h-3.5" /> ลบ
+                </button>
+              </>
+            )}
+            <button
+              onClick={onClose}
+              className="text-gray-400 hover:text-gray-700 text-2xl font-bold w-8 h-8 rounded-full hover:bg-gray-200/50 flex items-center justify-center transition-colors"
+            >
+              &times;
+            </button>
+          </div>
         </div>
 
         <div className="p-5 sm:p-6 space-y-5">
@@ -172,6 +196,8 @@ function InspectionDetailModal({ item, onClose }) {
               </div>
             )}
           </div>
+
+          <InspectionEditHistoryBox editHistory={editHistory} />
         </div>
       </div>
     </div>
@@ -182,6 +208,7 @@ export default function InspectionListPage() {
   const { user } = useAuth()
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
+  const isAdmin = user?.role === 'admin'
 
   const [activeTab, setActiveTab] = useState(() => (searchParams.get('tab') === 'daily' ? 'daily' : 'list'))
   const [items, setItems] = useState([])
@@ -197,6 +224,7 @@ export default function InspectionListPage() {
   const [resultFilter, setResultFilter] = useState('')
   const [search, setSearch] = useState('')
   const [selected, setSelected] = useState(null)
+  const [editingItem, setEditingItem] = useState(null)
   const [showEquipPicker, setShowEquipPicker] = useState(false)
   const [equipSearch, setEquipSearch] = useState('')
 
@@ -661,6 +689,8 @@ export default function InspectionListPage() {
               const type = item.equipmentCategory || item.equipment?.type || '-'
               const area = item.responsibleArea || item.equipment?.location || '-'
               const inspector = item.inspectorName || '-'
+              const editHistory = Array.isArray(item.editHistory) ? item.editHistory : []
+              const latestEdit = editHistory.length > 0 ? editHistory[editHistory.length - 1] : null
 
               return (
                 <div
@@ -701,15 +731,52 @@ export default function InspectionListPage() {
                     <div><span className="text-gray-400">ผู้ตรวจ:</span> <span className="font-medium text-gray-800">{inspector}</span></div>
                   </div>
 
+                  {latestEdit && (
+                    <div className="text-[11px] font-medium text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-2.5 py-1 flex items-center gap-1.5">
+                      <History className="w-3 h-3 text-amber-600 flex-shrink-0" />
+                      <span>แก้ไขล่าสุด: {formatDate(latestEdit.editedAt)} ({editHistory.length} ครั้ง)</span>
+                    </div>
+                  )}
+
                   <div className="flex items-center justify-between text-xs text-gray-400 pt-1">
                     <span>
                       {(item.inspectionFrequency === 'daily' || isDailyEquipment({ type }))
                         ? `รายวัน (${item.inspectionDate || formatDate(item.submittedAt)})`
                         : formatDate(item.submittedAt)}
                     </span>
-                    <span className="text-blue-600 font-semibold flex items-center gap-1">
-                      <Eye className="w-3.5 h-3.5" /> ดูผลตรวจ
-                    </span>
+                    <div className="flex items-center gap-2">
+                      {isAdmin && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={(e) => { e.stopPropagation(); setEditingItem(item) }}
+                            className="p-1.5 text-amber-600 hover:bg-amber-50 rounded-lg transition-colors"
+                            title="แก้ไขผลการตรวจ"
+                            aria-label="แก้ไขผลการตรวจ"
+                          >
+                            <Pencil className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              confirmAndDeleteInspection(item, () => {
+                                load()
+                                if (activeTab === 'daily') loadDailySummary()
+                              })
+                            }}
+                            className="p-1.5 text-red-600 hover:bg-red-50 rounded-lg transition-colors"
+                            title="ลบผลการตรวจ"
+                            aria-label="ลบผลการตรวจ"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </>
+                      )}
+                      <span className="text-blue-600 font-semibold flex items-center gap-1">
+                        <Eye className="w-3.5 h-3.5" /> ดูผลตรวจ
+                      </span>
+                    </div>
                   </div>
                 </div>
               )
@@ -729,7 +796,7 @@ export default function InspectionListPage() {
                     <th className="px-4 py-3.5">ผู้ตรวจ</th>
                     <th className="px-4 py-3.5 text-center">ผลการตรวจ</th>
                     <th className="px-4 py-3.5 text-center">ภาพถ่าย</th>
-                    <th className="px-4 py-3.5 text-right">รายละเอียด</th>
+                    <th className="px-4 py-3.5 text-right">จัดการ / ดูผล</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100">
@@ -739,6 +806,8 @@ export default function InspectionListPage() {
                     const type = item.equipmentCategory || item.equipment?.type || '-'
                     const area = item.responsibleArea || item.equipment?.location || '-'
                     const inspector = item.inspectorName || '-'
+                    const editHistory = Array.isArray(item.editHistory) ? item.editHistory : []
+                    const latestEdit = editHistory.length > 0 ? editHistory[editHistory.length - 1] : null
 
                     return (
                       <tr key={item._id || item.id} className="hover:bg-blue-50/30 transition-colors">
@@ -752,6 +821,15 @@ export default function InspectionListPage() {
                             )}
                           </div>
                           <div className="font-semibold text-gray-900 text-sm">{name}</div>
+                          {latestEdit && (
+                            <div
+                              className="inline-flex items-center gap-1 mt-1 px-2 py-0.5 rounded-md bg-amber-50 border border-amber-200 text-amber-800 text-[10px] font-semibold"
+                              title={`แก้ไขโดย ${latestEdit.editedBy || 'Admin'} (${editHistory.length} ครั้ง)`}
+                            >
+                              <History className="w-2.5 h-2.5 text-amber-600" />
+                              แก้ไขเมื่อ {formatDate(latestEdit.editedAt)}
+                            </div>
+                          )}
                         </td>
                         <td className="px-4 py-3.5 text-xs text-gray-700 font-medium">
                           <div>{type}</div>
@@ -787,14 +865,43 @@ export default function InspectionListPage() {
                             <Image className="w-3 h-3 text-blue-600" /> {(item.photosBefore?.length || 0) + (item.photosAfter?.length || 0)} ภาพ
                           </span>
                         </td>
-                        <td className="px-4 py-3.5 text-right">
-                          <button
-                            onClick={() => setSelected(item)}
-                            className="p-1.5 text-blue-600 hover:bg-blue-100/60 rounded-xl transition-colors"
-                            title="ดูรายละเอียด"
-                          >
-                            <Eye className="w-4 h-4" />
-                          </button>
+                        <td className="px-4 py-3.5 text-right whitespace-nowrap">
+                          <div className="inline-flex items-center gap-1">
+                            <button
+                              onClick={() => setSelected(item)}
+                              className="p-1.5 text-blue-600 hover:bg-blue-100/60 rounded-xl transition-colors"
+                              title="ดูรายละเอียด"
+                            >
+                              <Eye className="w-4 h-4" />
+                            </button>
+                            {isAdmin && (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => setEditingItem(item)}
+                                  className="p-1.5 text-amber-600 hover:bg-amber-50 rounded-xl transition-colors"
+                                  title="แก้ไขผลการตรวจ"
+                                  aria-label="แก้ไขผลการตรวจ"
+                                >
+                                  <Pencil className="w-4 h-4" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    confirmAndDeleteInspection(item, () => {
+                                      load()
+                                      if (activeTab === 'daily') loadDailySummary()
+                                    })
+                                  }
+                                  className="p-1.5 text-red-600 hover:bg-red-50 rounded-xl transition-colors"
+                                  title="ลบผลการตรวจ"
+                                  aria-label="ลบผลการตรวจ"
+                                >
+                                  <Trash2 className="w-4 h-4" />
+                                </button>
+                              </>
+                            )}
+                          </div>
                         </td>
                       </tr>
                     )
@@ -923,7 +1030,37 @@ export default function InspectionListPage() {
       )}
 
       {/* Inspection Detail Modal */}
-      {selected && <InspectionDetailModal item={selected} onClose={() => setSelected(null)} />}
+      {selected && (
+        <InspectionDetailModal
+          item={selected}
+          isAdmin={isAdmin}
+          onEdit={(targetItem) => {
+            setSelected(null)
+            setEditingItem(targetItem)
+          }}
+          onDelete={(targetItem) =>
+            confirmAndDeleteInspection(targetItem, () => {
+              setSelected(null)
+              load()
+              if (activeTab === 'daily') loadDailySummary()
+            })
+          }
+          onClose={() => setSelected(null)}
+        />
+      )}
+
+      {/* Admin Edit Inspection Modal */}
+      {editingItem && (
+        <InspectionEditModal
+          item={editingItem}
+          onClose={() => setEditingItem(null)}
+          onSaved={() => {
+            setEditingItem(null)
+            load()
+            if (activeTab === 'daily') loadDailySummary()
+          }}
+        />
+      )}
     </div>
   )
 }
