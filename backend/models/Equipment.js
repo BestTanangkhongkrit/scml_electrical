@@ -69,7 +69,8 @@ const equipmentSchema = new mongoose.Schema({
     type: Date,
     default: null
   },
-  notes: { type: String }
+  notes: { type: String },
+  photos: { type: [String], default: [] }
 }, { timestamps: true });
 
 // Auto-generate assetId (reusing lowest missing number) if not provided

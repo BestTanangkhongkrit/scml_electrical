@@ -1,10 +1,11 @@
 import { useState, useEffect } from 'react'
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom'
-import api from '../../utils/api'
+import api, { resolveAssetUrl } from '../../utils/api'
 import { useAuth } from '../../contexts/AuthContext'
+import EquipmentPhotoViewerModal from '../../components/EquipmentPhotoViewerModal'
 import toast from 'react-hot-toast'
 import {
-  Camera, CheckCircle, XCircle, ArrowLeft, Upload,
+  Camera, CheckCircle, XCircle, ArrowLeft, Upload, Image as ImageIcon,
   User, Building, MapPin, Zap, Tag, Cloud, AlertTriangle, Clock, Calendar
 } from 'lucide-react'
 import { DEPT_NAMES } from '../../utils/constants'
@@ -32,6 +33,7 @@ export default function InspectionFormPage() {
 
   const [photosAfter, setPhotosAfter] = useState([])
   const [previewAfter, setPreviewAfter] = useState([])
+  const [photoViewerIndex, setPhotoViewerIndex] = useState(null)
   const [submitting, setSubmitting] = useState(false)
 
   useEffect(() => {
@@ -331,6 +333,31 @@ export default function InspectionFormPage() {
               </span>
             </div>
           </div>
+
+          {Array.isArray(equipment.photos) && equipment.photos.length > 0 && (
+            <div className="bg-white/10 p-3 rounded-2xl backdrop-blur-sm border border-white/5 sm:col-span-2 md:col-span-3">
+              <div className="flex items-center gap-1.5 text-blue-200 text-xs mb-2">
+                <ImageIcon className="w-3.5 h-3.5" /> รูปภาพประกอบเครื่องใช้ไฟฟ้า ({equipment.photos.length} ภาพ)
+              </div>
+              <div className="flex items-center gap-2 overflow-x-auto pb-0.5">
+                {equipment.photos.map((src, i) => (
+                  <button
+                    key={i}
+                    type="button"
+                    onClick={() => setPhotoViewerIndex(i)}
+                    className="w-16 h-16 rounded-xl overflow-hidden border border-white/25 hover:border-white flex-shrink-0 transition-all"
+                    title="คลิกเพื่อดูรูปภาพขนาดใหญ่"
+                  >
+                    <img
+                      src={resolveAssetUrl(src)}
+                      alt={`${equipment.name} ${i + 1}`}
+                      className="w-full h-full object-cover"
+                    />
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       </div>
 
@@ -601,6 +628,14 @@ export default function InspectionFormPage() {
           </button>
         </div>
       </form>
+
+      {photoViewerIndex !== null && (
+        <EquipmentPhotoViewerModal
+          equipment={equipment}
+          initialIndex={photoViewerIndex}
+          onClose={() => setPhotoViewerIndex(null)}
+        />
+      )}
     </div>
   )
 }

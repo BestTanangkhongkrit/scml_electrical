@@ -52,6 +52,7 @@ const TABLE_SPECS = {
       currentStickerMonth: { col: 'current_sticker_month', type: 'nvarchar', max: 10 },
       lastInspectedAt:     { col: 'last_inspected_at',     type: 'datetime2' },
       notes:               { col: 'notes',                 type: 'nvarcharMax' },
+      photos:              { col: 'photos',                type: 'json' },
       createdAt:           { col: 'created_at',            type: 'datetime2' },
       updatedAt:           { col: 'updated_at',            type: 'datetime2' }
     }
@@ -458,6 +459,7 @@ class AzureSqlTable {
       if (data.suspendedReason === undefined) data.suspendedReason = '';
       if (data.subDepartment === undefined) data.subDepartment = '';
       if (data.workZone === undefined) data.workZone = '';
+      if (!Array.isArray(data.photos)) data.photos = [];
       if (!data.assetId && data.department) {
         const deptRows = await this.find({ department: data.department });
         data.assetId = computeNextAvailableAssetId(deptRows, data.department).nextAssetId;

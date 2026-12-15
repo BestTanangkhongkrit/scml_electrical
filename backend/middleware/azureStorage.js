@@ -130,16 +130,54 @@ class AzureBlobStorageService {
   }
 
   /**
+   * Remove query string (SAS signature) from an Azure Blob or local upload URL
+   * so only canonical URLs are persisted in the database.
+   */
+  stripBlobSasUrl(url) {
+    if (!url || typeof url !== 'string') return '';
+    const trimmed = url.trim();
+    if (!trimmed) return '';
+    if (this.isLiveConfigured && this.accountName) {
+      const basePrefix = `https://${this.accountName}.blob.${this.endpointSuffix}/${this.containerName}/`;
+      if (trimmed.startsWith(basePrefix)) {
+        return trimmed.split('?')[0];
+      }
+    }
+    if (trimmed.startsWith('/uploads/')) {
+      return trimmed.split('?')[0];
+    }
+    return trimmed;
+  }
+
+  signPhotoUrls(urls) {
+    if (!Array.isArray(urls)) return [];
+    return urls.filter(Boolean).map((u) => this.signBlobUrl(u));
+  }
+
+  /**
+   * Sign photo URLs on equipment records before returning to frontend.
+   */
+  signEquipmentPhotos(record) {
+    if (!record || typeof record !== 'object') return record;
+    const copy = { ...record };
+    copy.photos = this.signPhotoUrls(copy.photos);
+    return copy;
+  }
+
+  /**
    * Sign photo URL arrays on inspection records before returning to frontend.
    */
   signInspectionPhotos(record) {
     if (!record || typeof record !== 'object') return record;
     const copy = { ...record };
     if (Array.isArray(copy.photosBefore)) {
-      copy.photosBefore = copy.photosBefore.map((u) => this.signBlobUrl(u));
+      copy.photosBefore = this.signPhotoUrls(copy.photosBefore);
     }
     if (Array.isArray(copy.photosAfter)) {
-      copy.photosAfter = copy.photosAfter.map((u) => this.signBlobUrl(u));
+      copy.photosAfter = this.signPhotoUrls(copy.photosAfter);
+    }
+    if (copy.equipment && typeof copy.equipment === 'object') {
+      copy.equipment = this.signEquipmentPhotos(copy.equipment);
     }
     return copy;
   }
@@ -218,6 +256,7 @@ class AzureBlobStorageService {
       fs.writeFileSync(destinationPath, file.buffer);
     } else if (file.path && file.path !== destinationPath) {
       fs.copyFileSync(file.path, destinationPath);
+      fs.unlink(file.path, () => {});
     }
 
     const localUrl = `/uploads/${month}/${dept}/${localFileName}`;

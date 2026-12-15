@@ -22,9 +22,14 @@ const storage = azureStorage.isLiveConfigured
     });
 
 const fileFilter = (req, file, cb) => {
+  const name = String(file.originalname || '').toLowerCase();
+  const mimeType = String(file.mimetype || '').toLowerCase();
+  if (mimeType.includes('svg') || path.extname(name) === '.svg') {
+    return cb(new Error('ไม่อนุญาตไฟล์ SVG กรุณาใช้ไฟล์รูปภาพ (jpg, png, webp, heic)'));
+  }
   const allowed = /jpeg|jpg|png|webp|heic/;
-  const ext = allowed.test(path.extname(file.originalname).toLowerCase());
-  const mime = allowed.test(file.mimetype) || file.mimetype.startsWith('image/');
+  const ext = allowed.test(path.extname(name));
+  const mime = allowed.test(mimeType) || mimeType.startsWith('image/');
   if (ext || mime) return cb(null, true);
   cb(new Error('อนุญาตเฉพาะไฟล์รูปภาพ (jpg, png, webp, heic) เท่านั้น'));
 };

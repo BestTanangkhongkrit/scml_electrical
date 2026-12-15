@@ -144,6 +144,9 @@ class SqlTable {
     if (!doc) return null;
     const cloned = { ...doc };
     if (!cloned.id && cloned._id) cloned.id = cloned._id;
+    if (this.name === 'equipments' && !Array.isArray(cloned.photos)) {
+      cloned.photos = [];
+    }
     if (this.name === 'users') {
       cloned.matchPassword = async function (entered) {
         return await bcrypt.compare(entered, this.password);
@@ -192,6 +195,7 @@ class SqlTable {
       if (newDoc.suspendedReason === undefined) newDoc.suspendedReason = '';
       if (newDoc.subDepartment === undefined) newDoc.subDepartment = '';
       if (newDoc.workZone === undefined) newDoc.workZone = '';
+      if (!Array.isArray(newDoc.photos)) newDoc.photos = [];
       if (!newDoc.assetId && newDoc.department) {
         newDoc.assetId = computeNextAvailableAssetId(items, newDoc.department).nextAssetId;
       }

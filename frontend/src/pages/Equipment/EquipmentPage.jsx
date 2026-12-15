@@ -1,7 +1,8 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
-import api from '../../utils/api'
+import api, { resolveAssetUrl } from '../../utils/api'
 import { useAuth } from '../../contexts/AuthContext'
+import EquipmentPhotoViewerModal from '../../components/EquipmentPhotoViewerModal'
 import { DEPARTMENTS, DEPT_NAMES, DEPT_SHORT_NAMES, formatDate } from '../../utils/constants'
 import { ALL_32_EQUIPMENT_TYPES } from '../../utils/checklists'
 import {
@@ -17,9 +18,62 @@ import {
   formatSubUnitLabel
 } from '../../utils/pdGroups'
 import toast from 'react-hot-toast'
-import { Plus, Search, Pencil, Trash2, ClipboardCheck, Zap, Building, Filter, CheckCircle2, AlertCircle, RefreshCw, History, ArrowRightLeft, PauseCircle, PlayCircle, Layers, Calendar } from 'lucide-react'
+import {
+  Plus, Search, Pencil, Trash2, ClipboardCheck, Zap, Building, Filter,
+  CheckCircle2, AlertCircle, RefreshCw, History, ArrowRightLeft,
+  PauseCircle, PlayCircle, Layers, Calendar, Camera, Upload, XCircle, Image as ImageIcon
+} from 'lucide-react'
 
 const EQUIPMENT_TYPES = ALL_32_EQUIPMENT_TYPES
+const MAX_EQUIPMENT_PHOTOS = 5
+const MAX_PHOTO_SIZE_BYTES = 15 * 1024 * 1024
+
+const EQUIPMENT_FORM_FIELDS = [
+  'name',
+  'type',
+  'department',
+  'subDepartment',
+  'workZone',
+  'location',
+  'responsibleArea',
+  'responsiblePerson',
+  'responsiblePosition',
+  'brand',
+  'model',
+  'serialNumber',
+  'purchaseYear',
+  'notes',
+  'isSuspended',
+  'suspendedReason'
+]
+
+function buildEquipmentPayload(form, assetId) {
+  const payload = { assetId }
+  for (const field of EQUIPMENT_FORM_FIELDS) {
+    if (form[field] !== undefined) {
+      payload[field] = form[field]
+    }
+  }
+  return payload
+}
+
+function buildEquipmentRequestData(form, { assetId, existingPhotos, newPhotoFiles, photosDirty }) {
+  const payload = buildEquipmentPayload(form, assetId)
+  if (!photosDirty && newPhotoFiles.length === 0) {
+    return { data: payload, headers: undefined }
+  }
+  const fd = new FormData()
+  for (const [key, value] of Object.entries(payload)) {
+    fd.append(key, value === null || value === undefined ? '' : String(value))
+  }
+  fd.append('photosUpdated', 'true')
+  fd.append('existingPhotos', JSON.stringify(existingPhotos))
+  newPhotoFiles.forEach(file => fd.append('photos', file))
+  return {
+    data: fd,
+    headers: { 'Content-Type': 'multipart/form-data' }
+  }
+}
 
 function EquipmentModal({ eq, defaultDepartment, defaultPdGroup, defaultQaqcGroup, onClose, onSaved }) {
   const { user } = useAuth()
@@ -63,12 +117,83 @@ function EquipmentModal({ eq, defaultDepartment, defaultPdGroup, defaultQaqcGrou
       suspendedReason: ''
     }
   )
+  const [existingPhotos, setExistingPhotos] = useState(() =>
+    Array.isArray(eq?.photos) ? eq.photos.filter(Boolean) : []
+  )
+  const [newPhotoFiles, setNewPhotoFiles] = useState([])
+  const [newPhotoPreviews, setNewPhotoPreviews] = useState([])
+  const [photosDirty, setPhotosDirty] = useState(false)
+  const previewUrlsRef = useRef([])
   const [saving, setSaving] = useState(false)
   const [checkingAssetId, setCheckingAssetId] = useState(false)
   const [assetCheck, setAssetCheck] = useState(null)
 
+  useEffect(() => {
+    return () => {
+      previewUrlsRef.current.forEach(url => URL.revokeObjectURL(url))
+      previewUrlsRef.current = []
+    }
+  }, [])
+
   const isMovingDepartment = isEdit && form.department !== eq.department
   const allowAssetIdCheck = !isEdit || isMovingDepartment
+  const totalPhotos = existingPhotos.length + newPhotoFiles.length
+
+  const handlePhotoSelect = (e) => {
+    const selected = Array.from(e.target.files || [])
+    e.target.value = ''
+    if (selected.length === 0) return
+
+    const remaining = MAX_EQUIPMENT_PHOTOS - totalPhotos
+    if (remaining <= 0) {
+      toast.error(`แนบรูปภาพได้สูงสุด ${MAX_EQUIPMENT_PHOTOS} ภาพต่อเครื่อง`)
+      return
+    }
+
+    const validFiles = []
+    for (const file of selected) {
+      const lowerName = String(file.name || '').toLowerCase()
+      const lowerType = String(file.type || '').toLowerCase()
+      const isSvg = lowerType.includes('svg') || lowerName.endsWith('.svg')
+      const isImage = lowerType.startsWith('image/') || /\.(jpg|jpeg|png|webp|heic)$/i.test(lowerName)
+      if (!isImage || isSvg) {
+        toast.error(`ไฟล์ "${file.name}" ไม่รองรับ กรุณาเลือกไฟล์รูปภาพ (jpg, png, webp, heic)`)
+        continue
+      }
+      if (file.size > MAX_PHOTO_SIZE_BYTES) {
+        toast.error(`ไฟล์ "${file.name}" มีขนาดเกิน 15MB`)
+        continue
+      }
+      validFiles.push(file)
+    }
+
+    if (validFiles.length === 0) return
+    const accepted = validFiles.slice(0, remaining)
+    if (validFiles.length > remaining) {
+      toast.error(`เลือกรูปเพิ่มเติมได้อีก ${remaining} ภาพ (สูงสุด ${MAX_EQUIPMENT_PHOTOS} ภาพ)`)
+    }
+
+    const urls = accepted.map(file => URL.createObjectURL(file))
+    previewUrlsRef.current.push(...urls)
+    setNewPhotoFiles(prev => [...prev, ...accepted])
+    setNewPhotoPreviews(prev => [...prev, ...urls])
+    setPhotosDirty(true)
+  }
+
+  const handleRemoveExistingPhoto = (index) => {
+    setExistingPhotos(prev => prev.filter((_, i) => i !== index))
+    setPhotosDirty(true)
+  }
+
+  const handleRemoveNewPhoto = (index) => {
+    const urlToRevoke = newPhotoPreviews[index]
+    if (urlToRevoke) {
+      URL.revokeObjectURL(urlToRevoke)
+      previewUrlsRef.current = previewUrlsRef.current.filter(u => u !== urlToRevoke)
+    }
+    setNewPhotoFiles(prev => prev.filter((_, i) => i !== index))
+    setNewPhotoPreviews(prev => prev.filter((_, i) => i !== index))
+  }
 
   const checkAssetIdAvailability = async (dept, candidateId = '', { autoFill = false } = {}) => {
     setCheckingAssetId(true)
@@ -154,22 +279,42 @@ function EquipmentModal({ eq, defaultDepartment, defaultPdGroup, defaultQaqcGrou
           return
         }
 
+        const resolvedAssetId = checkResult.assetId || normalizedInput
+        const reqCfg = buildEquipmentRequestData(form, {
+          assetId: resolvedAssetId,
+          existingPhotos,
+          newPhotoFiles,
+          photosDirty
+        })
+
         if (isEdit) {
-          const res = await api.put(`/equipment/${eq._id || eq.id}`, {
-            ...form,
-            assetId: checkResult.assetId
-          })
-          const newId = res.data?.data?.assetId || checkResult.assetId
+          const res = await api.put(
+            `/equipment/${eq._id || eq.id}`,
+            reqCfg.data,
+            reqCfg.headers ? { headers: reqCfg.headers } : undefined
+          )
+          const newId = res.data?.data?.assetId || resolvedAssetId
           toast.success(`ย้ายแผนกสำเร็จ (${eq.assetId} → ${newId}) ข้อมูลตรวจเช็คเก่ายังคงอยู่`)
         } else {
-          await api.post('/equipment', {
-            ...form,
-            assetId: checkResult.assetId || normalizedInput
-          })
+          await api.post(
+            '/equipment',
+            reqCfg.data,
+            reqCfg.headers ? { headers: reqCfg.headers } : undefined
+          )
           toast.success('ลงทะเบียนเครื่องใช้ไฟฟ้าใหม่สำเร็จ')
         }
       } else {
-        await api.put(`/equipment/${eq._id || eq.id}`, form)
+        const reqCfg = buildEquipmentRequestData(form, {
+          assetId: eq.assetId || normalizedInput,
+          existingPhotos,
+          newPhotoFiles,
+          photosDirty
+        })
+        await api.put(
+          `/equipment/${eq._id || eq.id}`,
+          reqCfg.data,
+          reqCfg.headers ? { headers: reqCfg.headers } : undefined
+        )
         toast.success('แก้ไขข้อมูลอุปกรณ์สำเร็จ')
       }
       onSaved()
@@ -563,6 +708,98 @@ function EquipmentModal({ eq, defaultDepartment, defaultPdGroup, defaultQaqcGrou
               />
             </div>
 
+            <div className="sm:col-span-2 space-y-2.5">
+              <div className="flex items-center justify-between">
+                <label className="text-xs font-semibold text-gray-700 flex items-center gap-1.5">
+                  <Camera className="w-3.5 h-3.5 text-blue-600" />
+                  รูปภาพประกอบเครื่องใช้ไฟฟ้า
+                </label>
+                <span className="text-[11px] font-semibold text-gray-400">
+                  {totalPhotos}/{MAX_EQUIPMENT_PHOTOS} ภาพ
+                </span>
+              </div>
+
+              {totalPhotos < MAX_EQUIPMENT_PHOTOS && (
+                <div className="border-2 border-dashed border-blue-200 bg-blue-50/40 rounded-2xl p-3.5 space-y-2">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <label className="flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold cursor-pointer transition-colors shadow-xs">
+                      <Camera className="w-4 h-4 flex-shrink-0" />
+                      <span>ถ่ายรูปเครื่องใช้ไฟฟ้า</span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        capture="environment"
+                        multiple
+                        className="hidden"
+                        onChange={handlePhotoSelect}
+                      />
+                    </label>
+                    <label className="flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl bg-white hover:bg-gray-50 text-gray-700 border border-gray-300 text-xs font-bold cursor-pointer transition-colors">
+                      <Upload className="w-4 h-4 text-blue-600 flex-shrink-0" />
+                      <span>เลือกรูปภาพจากเครื่อง</span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        multiple
+                        className="hidden"
+                        onChange={handlePhotoSelect}
+                      />
+                    </label>
+                  </div>
+                  <p className="text-[11px] text-gray-500 text-center">
+                    รองรับการเปิดกล้องถ่ายภาพหรือเลือกไฟล์รูปภาพ (JPG, PNG, WEBP สูงสุด {MAX_EQUIPMENT_PHOTOS} ภาพ)
+                  </p>
+                </div>
+              )}
+
+              {totalPhotos > 0 && (
+                <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
+                  {existingPhotos.map((src, i) => (
+                    <div key={`existing-${i}`} className="relative rounded-xl overflow-hidden border border-gray-200 bg-gray-50 shadow-xs">
+                      <img
+                        src={resolveAssetUrl(src)}
+                        alt={`รูปเครื่องใช้ไฟฟ้า ${i + 1}`}
+                        className="w-full h-20 object-cover"
+                      />
+                      <span className="absolute bottom-1 left-1 px-1.5 py-0.5 rounded bg-black/60 text-white text-[9px] font-semibold">
+                        เดิม
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveExistingPhoto(i)}
+                        className="absolute top-1 right-1 bg-red-600 text-white rounded-full p-0.5 shadow hover:bg-red-700 transition-colors"
+                        title="ลบรูปภาพ"
+                        aria-label="ลบรูปภาพ"
+                      >
+                        <XCircle className="w-4 h-4" />
+                      </button>
+                    </div>
+                  ))}
+                  {newPhotoPreviews.map((src, i) => (
+                    <div key={`new-${i}`} className="relative rounded-xl overflow-hidden border border-blue-200 bg-blue-50 shadow-xs">
+                      <img
+                        src={src}
+                        alt={`รูปใหม่ ${i + 1}`}
+                        className="w-full h-20 object-cover"
+                      />
+                      <span className="absolute bottom-1 left-1 px-1.5 py-0.5 rounded bg-blue-600/90 text-white text-[9px] font-semibold">
+                        ใหม่
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveNewPhoto(i)}
+                        className="absolute top-1 right-1 bg-red-600 text-white rounded-full p-0.5 shadow hover:bg-red-700 transition-colors"
+                        title="ลบรูปภาพ"
+                        aria-label="ลบรูปภาพ"
+                      >
+                        <XCircle className="w-4 h-4" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
             <div>
               <label className="block text-xs font-semibold text-gray-700 mb-1">
                 สถานะการใช้งาน
@@ -604,7 +841,7 @@ function EquipmentModal({ eq, defaultDepartment, defaultPdGroup, defaultQaqcGrou
               ยกเลิก
             </button>
             <button type="submit" disabled={saving} className="btn-primary flex-1">
-              {saving ? 'กำลังบันทึก...' : 'บันทึกข้อมูล'}
+              {saving ? (newPhotoFiles.length > 0 ? 'กำลังอัปโหลดรูปและบันทึก...' : 'กำลังบันทึก...') : 'บันทึกข้อมูล'}
             </button>
           </div>
         </form>
@@ -613,7 +850,7 @@ function EquipmentModal({ eq, defaultDepartment, defaultPdGroup, defaultQaqcGrou
   )
 }
 
-function EquipmentHistoryModal({ eq, onClose }) {
+function EquipmentHistoryModal({ eq, onClose, onPreviewPhoto }) {
   const [history, setHistory] = useState([])
   const [loading, setLoading] = useState(true)
 
@@ -632,11 +869,13 @@ function EquipmentHistoryModal({ eq, onClose }) {
     return () => { cancelled = true }
   }, [eq])
 
+  const equipPhotos = Array.isArray(eq.photos) ? eq.photos.filter(Boolean) : []
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
       <div className="bg-white rounded-3xl shadow-2xl w-full max-w-xl max-h-[88vh] flex flex-col">
-        <div className="p-5 border-b border-gray-100 flex items-center justify-between">
-          <div>
+        <div className="p-5 border-b border-gray-100 flex items-center justify-between gap-3">
+          <div className="min-w-0 flex-1">
             <h3 className="font-bold text-gray-900 text-base flex items-center gap-2">
               <History className="w-5 h-5 text-blue-600" />
               ประวัติการตรวจเช็คอุปกรณ์ ({eq.assetId})
@@ -648,8 +887,27 @@ function EquipmentHistoryModal({ eq, onClose }) {
             {eq.notes && (
               <p className="text-[11px] text-gray-500 mt-0.5">รายละเอียดเพิ่มเติม: {eq.notes}</p>
             )}
+            {equipPhotos.length > 0 && (
+              <div className="flex items-center gap-1.5 mt-2 overflow-x-auto pb-0.5">
+                {equipPhotos.map((src, i) => (
+                  <button
+                    key={i}
+                    type="button"
+                    onClick={() => onPreviewPhoto?.(eq, i)}
+                    className="w-12 h-12 rounded-xl overflow-hidden border border-gray-200 hover:ring-2 hover:ring-blue-400 flex-shrink-0 transition-all"
+                    title="ดูรูปภาพขนาดใหญ่"
+                  >
+                    <img
+                      src={resolveAssetUrl(src)}
+                      alt={`${eq.assetId} ${i + 1}`}
+                      className="w-full h-full object-cover"
+                    />
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
-          <button onClick={onClose} className="text-gray-400 hover:text-gray-600 text-2xl font-bold">&times;</button>
+          <button onClick={onClose} className="text-gray-400 hover:text-gray-600 text-2xl font-bold self-start">&times;</button>
         </div>
 
         <div className="p-5 overflow-y-auto space-y-3 flex-1">
@@ -717,6 +975,7 @@ export default function EquipmentPage() {
   const [statusFilter, setStatusFilter] = useState('')
   const [modal, setModal] = useState(null) // null | 'add' | eq object
   const [historyEq, setHistoryEq] = useState(null)
+  const [photoViewer, setPhotoViewer] = useState(null) // { equipment, initialIndex }
 
   const canEdit = user.role === 'admin' || user.role === 'she'
 
@@ -1174,6 +1433,26 @@ export default function EquipmentPage() {
 
                 <h3 className={`font-bold text-sm leading-snug ${eq.isSuspended ? 'text-gray-600' : 'text-gray-900'}`}>{eq.name}</h3>
 
+                {Array.isArray(eq.photos) && eq.photos.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setPhotoViewer({ equipment: eq, initialIndex: 0 })}
+                    className="relative w-full h-36 rounded-xl overflow-hidden border border-gray-200 bg-gray-100 group block text-left"
+                    title="คลิกเพื่อดูรูปภาพขนาดใหญ่"
+                  >
+                    <img
+                      src={resolveAssetUrl(eq.photos[0])}
+                      alt={eq.name}
+                      loading="lazy"
+                      className="w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-200"
+                    />
+                    <span className="absolute bottom-2 right-2 px-2 py-0.5 rounded-full bg-black/65 text-white text-[10px] font-bold flex items-center gap-1 backdrop-blur-xs">
+                      <ImageIcon className="w-3 h-3" />
+                      {eq.photos.length > 1 ? `${eq.photos.length} ภาพ` : 'ดูรูปภาพ'}
+                    </span>
+                  </button>
+                )}
+
                 <div className="grid grid-cols-2 gap-1.5 text-xs text-gray-600 bg-gray-50 p-2.5 rounded-xl">
                   <div><span className="text-gray-400">ประเภท:</span> <span className="font-medium text-gray-800">{eq.type}</span></div>
                   <div><span className="text-gray-400">หมายเลขเครื่อง:</span> <span className="font-medium font-mono text-gray-800">{eq.serialNumber || '-'}</span></div>
@@ -1284,6 +1563,16 @@ export default function EquipmentPage() {
         <EquipmentHistoryModal
           eq={historyEq}
           onClose={() => setHistoryEq(null)}
+          onPreviewPhoto={(targetEq, initialIndex) => setPhotoViewer({ equipment: targetEq, initialIndex })}
+        />
+      )}
+
+      {/* Fullscreen Photo Viewer Modal */}
+      {photoViewer && (
+        <EquipmentPhotoViewerModal
+          equipment={photoViewer.equipment}
+          initialIndex={photoViewer.initialIndex}
+          onClose={() => setPhotoViewer(null)}
         />
       )}
     </div>

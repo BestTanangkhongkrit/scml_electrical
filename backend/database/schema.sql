@@ -48,6 +48,7 @@ BEGIN
         current_sticker_month NVARCHAR(10) NULL,
         last_inspected_at DATETIME2 NULL,
         notes NVARCHAR(MAX) NULL CONSTRAINT DF_equipments_notes DEFAULT N'',
+        photos NVARCHAR(MAX) NULL CONSTRAINT DF_equipments_photos DEFAULT N'[]',
         created_at DATETIME2 NOT NULL CONSTRAINT DF_equipments_created DEFAULT SYSUTCDATETIME(),
         updated_at DATETIME2 NOT NULL CONSTRAINT DF_equipments_updated DEFAULT SYSUTCDATETIME()
     );
@@ -71,6 +72,9 @@ IF COL_LENGTH(N'dbo.equipments', N'sub_department') IS NULL
 
 IF COL_LENGTH(N'dbo.equipments', N'work_zone') IS NULL
     ALTER TABLE dbo.equipments ADD work_zone NVARCHAR(30) NULL CONSTRAINT DF_equipments_work_zone DEFAULT N'';
+
+IF COL_LENGTH(N'dbo.equipments', N'photos') IS NULL
+    ALTER TABLE dbo.equipments ADD photos NVARCHAR(MAX) NULL CONSTRAINT DF_equipments_photos DEFAULT N'[]';
 
 -- 3. ตารางประวัติการตรวจเช็คความปลอดภัยประจำเดือน (Monthly Safety Inspections)
 IF OBJECT_ID(N'dbo.inspections', N'U') IS NULL

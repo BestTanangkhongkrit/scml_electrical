@@ -1,6 +1,9 @@
 const express = require('express');
+const fs = require('fs');
 const router = express.Router();
 const DB = require('../database');
+const upload = require('../middleware/upload');
+const azureStorage = require('../middleware/azureStorage');
 const { protect, authorize } = require('../middleware/auth');
 const {
   normalizeDepartment,
@@ -10,6 +13,100 @@ const {
   buildArchivedAssetId
 } = require('../utils/assetId');
 const { normalizePdFields, isStickerRecordActive } = require('../utils/inspectionSummary');
+
+const MAX_EQUIPMENT_PHOTOS = 5;
+const EQUIPMENT_TEXT_FIELDS = [
+  'name',
+  'type',
+  'location',
+  'responsibleArea',
+  'responsiblePerson',
+  'responsiblePosition',
+  'brand',
+  'model',
+  'serialNumber',
+  'suspendedReason'
+];
+
+function parseOptionalBoolean(val) {
+  if (val === true || val === 'true' || val === '1' || val === 1) return true;
+  if (val === false || val === 'false' || val === '0' || val === 0) return false;
+  return undefined;
+}
+
+function extractSanitizedEquipmentInput(body = {}) {
+  const out = {};
+  for (const field of EQUIPMENT_TEXT_FIELDS) {
+    if (body[field] !== undefined) {
+      out[field] = String(body[field] ?? '').trim();
+    }
+  }
+  if (body.notes !== undefined) {
+    out.notes = String(body.notes ?? '');
+  }
+  if (body.purchaseYear !== undefined) {
+    if (body.purchaseYear === '' || body.purchaseYear === null) {
+      out.purchaseYear = null;
+    } else {
+      const year = Number(body.purchaseYear);
+      if (Number.isFinite(year)) out.purchaseYear = Math.trunc(year);
+    }
+  }
+  const suspended = parseOptionalBoolean(body.isSuspended);
+  if (suspended !== undefined) {
+    out.isSuspended = suspended;
+  }
+  return out;
+}
+
+function cleanupTempFiles(files = []) {
+  if (!Array.isArray(files)) return;
+  for (const file of files) {
+    if (file?.path && fs.existsSync(file.path)) {
+      fs.unlink(file.path, () => {});
+    }
+  }
+}
+
+function handleEquipmentUpload(req, res, next) {
+  upload.array('photos', MAX_EQUIPMENT_PHOTOS)(req, res, (err) => {
+    if (!err) return next();
+    const message = err.code === 'LIMIT_FILE_SIZE'
+      ? 'ขนาดไฟล์รูปภาพต้องไม่เกิน 15MB ต่อไฟล์'
+      : (err.code === 'LIMIT_UNEXPECTED_FILE' || err.code === 'LIMIT_FILE_COUNT')
+      ? `แนบรูปภาพได้สูงสุด ${MAX_EQUIPMENT_PHOTOS} ภาพต่อเครื่อง`
+      : (err.message || 'ไม่สามารถอัปโหลดรูปภาพได้');
+    return res.status(400).json({ success: false, message });
+  });
+}
+
+function parseExistingPhotosParam(raw) {
+  if (Array.isArray(raw)) return raw;
+  if (typeof raw === 'string' && raw.trim()) {
+    try {
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed : null;
+    } catch {
+      return null;
+    }
+  }
+  return null;
+}
+
+async function uploadEquipmentFiles(files = [], { department, uploader, assetId }) {
+  if (!Array.isArray(files) || files.length === 0) return [];
+  const uploadedUrls = [];
+  for (const file of files) {
+    const uploadResult = await azureStorage.uploadFile(file, {
+      department,
+      month: 'equipment',
+      uploader,
+      entityId: assetId
+    });
+    uploadedUrls.push(uploadResult.url);
+  }
+  return uploadedUrls;
+}
 
 async function cleanupDepartmentOrphanedStickers(department) {
   if (!department) return;
@@ -60,7 +157,8 @@ router.get('/', protect, async (req, res) => {
     if (req.query.subDepartment) filter.subDepartment = req.query.subDepartment;
     if (req.query.workZone) filter.workZone = req.query.workZone;
     const equipment = await DB.Equipment.find(filter).sort({ department: 1, assetId: 1 });
-    res.json({ success: true, count: equipment.length, data: equipment });
+    const signed = equipment.map(eq => azureStorage.signEquipmentPhotos(eq));
+    res.json({ success: true, count: signed.length, data: signed });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
   }
@@ -92,14 +190,14 @@ router.get('/:id', protect, async (req, res) => {
     const eq = await DB.Equipment.findById(req.params.id);
     if (!eq || !eq.isActive)
       return res.status(404).json({ success: false, message: 'ไม่พบข้อมูลเครื่องใช้ไฟฟ้า' });
-    res.json({ success: true, data: eq });
+    res.json({ success: true, data: azureStorage.signEquipmentPhotos(eq) });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
   }
 });
 
-// POST /api/equipment — Admin/SHE only
-router.post('/', protect, authorize('admin', 'she'), async (req, res) => {
+// POST /api/equipment — Admin/SHE only (supports JSON or multipart/form-data with optional photos)
+router.post('/', protect, authorize('admin', 'she'), handleEquipmentUpload, async (req, res) => {
   try {
     const department = normalizeDepartment(req.body.department);
     const deptEquips = await DB.Equipment.find({ department });
@@ -109,6 +207,7 @@ router.post('/', protect, authorize('admin', 'she'), async (req, res) => {
     });
 
     if (!check.canCreate) {
+      cleanupTempFiles(req.files);
       return res.status(400).json({
         success: false,
         message: check.message,
@@ -119,6 +218,7 @@ router.post('/', protect, authorize('admin', 'she'), async (req, res) => {
 
     const activeConflict = await releaseInactiveAssetIdCollision(check.assetId);
     if (activeConflict) {
+      cleanupTempFiles(req.files);
       return res.status(400).json({
         success: false,
         message: `รหัสอุปกรณ์ ${check.assetId} มีในระบบแล้ว (รหัสว่างที่แนะนำ: ${check.suggestedAssetId})`,
@@ -126,47 +226,58 @@ router.post('/', protect, authorize('admin', 'she'), async (req, res) => {
       });
     }
 
+    const inputData = extractSanitizedEquipmentInput(req.body);
+    if (inputData.isSuspended === false) {
+      inputData.suspendedReason = '';
+    }
+
     const pdFields = normalizePdFields({
       department,
-      type: req.body.type,
+      type: inputData.type,
       subDepartment: req.body.subDepartment,
       workZone: req.body.workZone
     });
 
-    const eq = await DB.Equipment.create({
-      ...req.body,
+    const photos = await uploadEquipmentFiles(req.files, {
       department,
-      ...pdFields,
+      uploader: req.user.name,
       assetId: check.assetId
     });
-    res.status(201).json({ success: true, data: eq });
+
+    const eq = await DB.Equipment.create({
+      ...inputData,
+      department,
+      ...pdFields,
+      assetId: check.assetId,
+      photos
+    });
+    res.status(201).json({ success: true, data: azureStorage.signEquipmentPhotos(eq) });
   } catch (err) {
+    cleanupTempFiles(req.files);
     if (err.code === 11000)
       return res.status(400).json({ success: false, message: 'รหัสอุปกรณ์นี้มีในระบบแล้ว' });
     res.status(400).json({ success: false, message: err.message });
   }
 });
 
-// PUT /api/equipment/:id — Admin/SHE only (supports moving departments & re-indexing assetId while preserving inspection history)
-router.put('/:id', protect, authorize('admin', 'she'), async (req, res) => {
+// PUT /api/equipment/:id — Admin/SHE only (supports JSON or multipart/form-data, moving departments & re-indexing assetId)
+router.put('/:id', protect, authorize('admin', 'she'), handleEquipmentUpload, async (req, res) => {
   try {
     const current = await DB.Equipment.findById(req.params.id);
     if (!current || current.isActive === false) {
+      cleanupTempFiles(req.files);
       return res.status(404).json({ success: false, message: 'ไม่พบข้อมูลเครื่องใช้ไฟฟ้า' });
     }
 
-    const updateData = { ...req.body };
-    delete updateData._id;
-    delete updateData.id;
-
+    const updateData = extractSanitizedEquipmentInput(req.body);
     const currentDepartment = normalizeDepartment(current.department);
-    const nextDepartment = updateData.department
-      ? normalizeDepartment(updateData.department)
+    const nextDepartment = req.body.department
+      ? normalizeDepartment(req.body.department)
       : currentDepartment;
     updateData.department = nextDepartment;
 
     const isMovingDepartment = nextDepartment !== currentDepartment;
-    const requestedAssetId = normalizeAssetId(updateData.assetId);
+    const requestedAssetId = normalizeAssetId(req.body.assetId);
     const currentAssetIdNorm = normalizeAssetId(current.assetId);
 
     if (isMovingDepartment) {
@@ -182,6 +293,7 @@ router.put('/:id', protect, authorize('admin', 'she'), async (req, res) => {
       });
 
       if (!check.canCreate) {
+        cleanupTempFiles(req.files);
         return res.status(400).json({
           success: false,
           message: check.message,
@@ -192,6 +304,7 @@ router.put('/:id', protect, authorize('admin', 'she'), async (req, res) => {
 
       const activeConflict = await releaseInactiveAssetIdCollision(check.assetId);
       if (activeConflict && String(activeConflict._id || activeConflict.id) !== String(req.params.id)) {
+        cleanupTempFiles(req.files);
         return res.status(400).json({
           success: false,
           message: `รหัสอุปกรณ์ ${check.assetId} มีในระบบแล้ว (รหัสว่างที่แนะนำ: ${check.suggestedAssetId})`,
@@ -200,14 +313,16 @@ router.put('/:id', protect, authorize('admin', 'she'), async (req, res) => {
       }
 
       updateData.assetId = check.assetId;
-    } else if (updateData.assetId !== undefined) {
+    } else if (req.body.assetId !== undefined) {
       if (requestedAssetId && requestedAssetId !== currentAssetIdNorm) {
         const formatCheck = validateAssetIdFormat(requestedAssetId, nextDepartment);
         if (!formatCheck.valid) {
+          cleanupTempFiles(req.files);
           return res.status(400).json({ success: false, message: formatCheck.message });
         }
         const activeConflict = await releaseInactiveAssetIdCollision(formatCheck.normalizedAssetId);
         if (activeConflict && String(activeConflict._id || activeConflict.id) !== String(req.params.id)) {
+          cleanupTempFiles(req.files);
           return res.status(400).json({ success: false, message: 'รหัสอุปกรณ์นี้มีในระบบแล้ว' });
         }
         updateData.assetId = formatCheck.normalizedAssetId;
@@ -223,11 +338,55 @@ router.put('/:id', protect, authorize('admin', 'she'), async (req, res) => {
     const pdFields = normalizePdFields({
       department: nextDepartment,
       type: updateData.type !== undefined ? updateData.type : current.type,
-      subDepartment: updateData.subDepartment !== undefined ? updateData.subDepartment : current.subDepartment,
-      workZone: updateData.workZone !== undefined ? updateData.workZone : current.workZone
+      subDepartment: req.body.subDepartment !== undefined ? req.body.subDepartment : current.subDepartment,
+      workZone: req.body.workZone !== undefined ? req.body.workZone : current.workZone
     });
     updateData.subDepartment = pdFields.subDepartment;
     updateData.workZone = pdFields.workZone;
+
+    const hasPhotosUpdate =
+      (req.files && req.files.length > 0) ||
+      req.body.photosUpdated === 'true' ||
+      req.body.photosUpdated === true ||
+      req.body.existingPhotos !== undefined;
+
+    if (hasPhotosUpdate) {
+      const allowedCanonical = new Set(
+        (Array.isArray(current.photos) ? current.photos : [])
+          .map(u => azureStorage.stripBlobSasUrl(u))
+          .filter(Boolean)
+      );
+
+      let keptUrls = [...allowedCanonical];
+      if (req.body.existingPhotos !== undefined) {
+        const requestedExisting = parseExistingPhotosParam(req.body.existingPhotos) || [];
+        const seen = new Set();
+        keptUrls = [];
+        for (const rawUrl of requestedExisting) {
+          const canonical = azureStorage.stripBlobSasUrl(rawUrl);
+          if (canonical && allowedCanonical.has(canonical) && !seen.has(canonical)) {
+            seen.add(canonical);
+            keptUrls.push(canonical);
+          }
+        }
+      }
+
+      const incomingCount = req.files?.length || 0;
+      if (keptUrls.length + incomingCount > MAX_EQUIPMENT_PHOTOS) {
+        cleanupTempFiles(req.files);
+        return res.status(400).json({
+          success: false,
+          message: `แนบรูปภาพได้สูงสุด ${MAX_EQUIPMENT_PHOTOS} ภาพต่อเครื่อง (คงเหลือได้อีก ${Math.max(0, MAX_EQUIPMENT_PHOTOS - keptUrls.length)} ภาพ)`
+        });
+      }
+
+      const uploadedUrls = await uploadEquipmentFiles(req.files, {
+        department: nextDepartment,
+        uploader: req.user.name,
+        assetId: updateData.assetId || current.assetId
+      });
+      updateData.photos = [...keptUrls, ...uploadedUrls];
+    }
 
     const eq = await DB.Equipment.findByIdAndUpdate(req.params.id, updateData, {
       new: true, runValidators: true
@@ -260,9 +419,10 @@ router.put('/:id', protect, authorize('admin', 'she'), async (req, res) => {
       movedDepartment: isMovingDepartment,
       previousAssetId: current.assetId,
       previousDepartment: current.department,
-      data: eq
+      data: azureStorage.signEquipmentPhotos(eq)
     });
   } catch (err) {
+    cleanupTempFiles(req.files);
     if (err.code === 11000)
       return res.status(400).json({ success: false, message: 'รหัสอุปกรณ์นี้มีในระบบแล้ว' });
     res.status(400).json({ success: false, message: err.message });
@@ -277,8 +437,9 @@ router.patch('/:id/status', protect, authorize('admin', 'she'), async (req, res)
       return res.status(404).json({ success: false, message: 'ไม่พบข้อมูลเครื่องใช้ไฟฟ้า' });
     }
 
+    const parsedSuspended = parseOptionalBoolean(req.body.isSuspended);
     const nextSuspended =
-      req.body.isSuspended !== undefined ? Boolean(req.body.isSuspended) : !Boolean(eq.isSuspended);
+      parsedSuspended !== undefined ? parsedSuspended : !Boolean(eq.isSuspended);
     const nextReason = nextSuspended
       ? (req.body.suspendedReason !== undefined ? String(req.body.suspendedReason).trim() : (eq.suspendedReason || ''))
       : '';
@@ -294,7 +455,7 @@ router.patch('/:id/status', protect, authorize('admin', 'she'), async (req, res)
       message: nextSuspended
         ? `งดใช้งานชั่วคราวอุปกรณ์ ${updated.assetId} เรียบร้อย`
         : `เปิดใช้งานอุปกรณ์ ${updated.assetId} เรียบร้อย`,
-      data: updated
+      data: azureStorage.signEquipmentPhotos(updated)
     });
   } catch (err) {
     res.status(400).json({ success: false, message: err.message });

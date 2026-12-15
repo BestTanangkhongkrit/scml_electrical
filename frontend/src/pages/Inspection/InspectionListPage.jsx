@@ -852,47 +852,57 @@ export default function InspectionListPage() {
                       : 'border-gray-200 hover:border-blue-500 hover:bg-blue-50/40 cursor-pointer'
                   }`}
                 >
-                  <div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-mono font-bold text-blue-700 text-xs px-2 py-0.5 bg-blue-100 rounded-md">
-                        {eq.assetId}
-                      </span>
-                      <span className={`font-bold text-sm ${eq.isSuspended ? 'text-gray-600' : 'text-gray-900 group-hover:text-blue-700 transition-colors'}`}>
-                        {eq.name}
-                      </span>
-                      {eq.isSuspended && (
-                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-300">
-                          ⏸ งดใช้งานชั่วคราว
+                  <div className="flex items-center gap-3 min-w-0">
+                    {eq.photos?.[0] && (
+                      <img
+                        src={resolveAssetUrl(eq.photos[0])}
+                        alt={eq.name}
+                        loading="lazy"
+                        className="w-12 h-12 rounded-xl object-cover border border-gray-200 flex-shrink-0"
+                      />
+                    )}
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-mono font-bold text-blue-700 text-xs px-2 py-0.5 bg-blue-100 rounded-md">
+                          {eq.assetId}
                         </span>
-                      )}
-                    </div>
-                    <div className="text-xs text-gray-500 mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                      <span>ประเภท: {eq.type}</span>
-                      <span>·</span>
-                      <span>แผนก: {eq.department}{formatPdLocationLabel(eq) ? ` · ${formatPdLocationLabel(eq)}` : ''}</span>
-                      {isDailyEquipment(eq) && (
-                        <>
-                          <span>·</span>
-                          <span className="text-sky-700 font-semibold">ตรวจรายวัน</span>
-                        </>
-                      )}
-                      {eq.serialNumber && (
-                        <>
-                          <span>·</span>
-                          <span>S/N: {eq.serialNumber}</span>
-                        </>
-                      )}
-                      <span>·</span>
-                      <span>พื้นที่: {eq.responsibleArea || eq.location || '-'}</span>
-                      {eq.responsiblePerson && (
-                        <>
-                          <span>·</span>
-                          <span>
-                            ผู้ดูแล: {eq.responsiblePerson}
-                            {eq.responsiblePosition ? ` (${eq.responsiblePosition})` : ''}
+                        <span className={`font-bold text-sm ${eq.isSuspended ? 'text-gray-600' : 'text-gray-900 group-hover:text-blue-700 transition-colors'}`}>
+                          {eq.name}
+                        </span>
+                        {eq.isSuspended && (
+                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-300">
+                            ⏸ งดใช้งานชั่วคราว
                           </span>
-                        </>
-                      )}
+                        )}
+                      </div>
+                      <div className="text-xs text-gray-500 mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                        <span>ประเภท: {eq.type}</span>
+                        <span>·</span>
+                        <span>แผนก: {eq.department}{formatPdLocationLabel(eq) ? ` · ${formatPdLocationLabel(eq)}` : ''}</span>
+                        {isDailyEquipment(eq) && (
+                          <>
+                            <span>·</span>
+                            <span className="text-sky-700 font-semibold">ตรวจรายวัน</span>
+                          </>
+                        )}
+                        {eq.serialNumber && (
+                          <>
+                            <span>·</span>
+                            <span>S/N: {eq.serialNumber}</span>
+                          </>
+                        )}
+                        <span>·</span>
+                        <span>พื้นที่: {eq.responsibleArea || eq.location || '-'}</span>
+                        {eq.responsiblePerson && (
+                          <>
+                            <span>·</span>
+                            <span>
+                              ผู้ดูแล: {eq.responsiblePerson}
+                              {eq.responsiblePosition ? ` (${eq.responsiblePosition})` : ''}
+                            </span>
+                          </>
+                        )}
+                      </div>
                     </div>
                   </div>
 

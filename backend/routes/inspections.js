@@ -41,7 +41,7 @@ router.get('/', protect, async (req, res) => {
     if (req.query.result) filter.overallResult = req.query.result;
 
     const inspections = await DB.Inspection.find(filter)
-      .populate('equipment', 'assetId name type location brand model department subDepartment workZone')
+      .populate('equipment', 'assetId name type location brand model department subDepartment workZone photos')
       .populate('inspector', 'name employeeId department responsibleArea')
       .sort({ submittedAt: -1 });
 
