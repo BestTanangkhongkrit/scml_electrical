@@ -231,6 +231,7 @@ export default function InspectionListPage() {
   const [equipSearch, setEquipSearch] = useState('')
   const [pickerStatusFilter, setPickerStatusFilter] = useState('all')
   const [currentMonthInsps, setCurrentMonthInsps] = useState([])
+  const [dailyTypeNames, setDailyTypeNames] = useState(['เครนและรอก'])
   const [reinspectTarget, setReinspectTarget] = useState(null)
 
   const handleTabChange = (tab) => {
@@ -276,12 +277,17 @@ export default function InspectionListPage() {
   const loadEquipment = async () => {
     try {
       const currentMonth = getCurrentMonth()
-      const [eqRes, inspRes] = await Promise.all([
+      const [eqRes, inspRes, typesRes] = await Promise.all([
         api.get('/equipment'),
-        api.get('/inspections', { params: { month: currentMonth } })
+        api.get('/inspections', { params: { month: currentMonth } }),
+        api.get('/equipment-types').catch(() => null)
       ])
       setEquipmentList(eqRes.data.data || [])
       setCurrentMonthInsps(inspRes.data.data || [])
+      const typesData = typesRes?.data?.data
+      if (Array.isArray(typesData) && typesData.length > 0) {
+        setDailyTypeNames(typesData.filter(t => t.frequency === 'daily').map(t => t.name))
+      }
     } catch {}
   }
 
@@ -315,7 +321,7 @@ export default function InspectionListPage() {
   const isEquipCheckedForCurrentPeriod = (eq) => {
     const entry = currentMonthMap.get(String(eq._id || eq.id))
     if (!entry) return false
-    return isDailyEquipment(eq)
+    return isDailyEquipment(eq, dailyTypeNames)
       ? entry.datesSet.has(pickerTodayDate)
       : Boolean(entry.latest)
   }
@@ -1027,7 +1033,7 @@ export default function InspectionListPage() {
                 const eqId = String(eq._id || eq.id)
                 const entry = currentMonthMap.get(eqId)
                 const latestInsp = entry?.latest || null
-                const isDaily = isDailyEquipment(eq)
+                const isDaily = isDailyEquipment(eq, dailyTypeNames)
                 const alreadyChecked = isEquipCheckedForCurrentPeriod(eq)
                 const isPassChecked = latestInsp?.overallResult !== 'fail'
 

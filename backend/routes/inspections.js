@@ -9,12 +9,7 @@ const {
   mergeRetainedAndUploadedPhotos,
   buildUploadFieldsMiddleware
 } = require('../utils/photoHelpers');
-const {
-  EQUIPMENT_CHECKLISTS,
-  ALL_32_EQUIPMENT_TYPES,
-  getChecklistForType,
-  getDefaultChecklist
-} = require('../data/checklists');
+const { getDefaultChecklist } = require('../data/checklists');
 const {
   isDailyInspectionEquipment,
   getBangkokDateString,
@@ -22,6 +17,11 @@ const {
   resolveInspectionDate,
   buildDailyMonthlyMatrix
 } = require('../utils/inspectionSummary');
+const {
+  getDailyTypeSet,
+  listEquipmentTypes,
+  resolveChecklistTemplate
+} = require('../utils/equipmentTypeCatalog');
 
 const DEFAULT_CHECKLIST = getDefaultChecklist();
 const handleInspectionEditUpload = buildUploadFieldsMiddleware([{ name: 'photosAfter', maxCount: 5 }], 5);
@@ -205,13 +205,16 @@ router.get('/', protect, async (req, res) => {
     if (req.query.month) filter.inspectionMonth = req.query.month;
     if (req.query.result) filter.overallResult = req.query.result;
 
-    const inspections = await DB.Inspection.find(filter)
-      .populate('equipment', 'assetId name type location brand model department subDepartment workZone photos')
-      .populate('inspector', 'name employeeId department responsibleArea')
-      .sort({ submittedAt: -1 });
+    const [inspections, dailyTypes] = await Promise.all([
+      DB.Inspection.find(filter)
+        .populate('equipment', 'assetId name type location brand model department subDepartment workZone photos')
+        .populate('inspector', 'name employeeId department responsibleArea')
+        .sort({ submittedAt: -1 }),
+      getDailyTypeSet()
+    ]);
 
     const filteredInspections = inspections.filter(i => {
-      const freq = i.inspectionFrequency || (isDailyInspectionEquipment({ type: i.equipmentCategory || i.equipment?.type }) ? 'daily' : 'monthly');
+      const freq = i.inspectionFrequency || (isDailyInspectionEquipment({ type: i.equipmentCategory || i.equipment?.type }, dailyTypes) ? 'daily' : 'monthly');
       if (req.query.frequency && freq !== req.query.frequency) return false;
       if (req.query.subDepartment && i.equipment?.subDepartment !== req.query.subDepartment) return false;
       if (req.query.workZone && i.equipment?.workZone !== req.query.workZone) return false;
@@ -222,7 +225,7 @@ router.get('/', protect, async (req, res) => {
       const signed = azureStorage.signInspectionPhotos(i);
       return {
         ...signed,
-        inspectionFrequency: signed.inspectionFrequency || (isDailyInspectionEquipment({ type: signed.equipmentCategory || signed.equipment?.type }) ? 'daily' : 'monthly'),
+        inspectionFrequency: signed.inspectionFrequency || (isDailyInspectionEquipment({ type: signed.equipmentCategory || signed.equipment?.type }, dailyTypes) ? 'daily' : 'monthly'),
         inspectionDate: resolveInspectionDate(signed)
       };
     });
@@ -253,16 +256,17 @@ router.get('/daily-monthly-summary', protect, async (req, res) => {
       inspFilter.department = req.query.department;
     }
 
-    const [equipments, monthInspections] = await Promise.all([
+    const [equipments, monthInspections, dailyTypes] = await Promise.all([
       DB.Equipment.find(equipFilter).sort({ department: 1, assetId: 1 }),
-      DB.Inspection.find(inspFilter).sort({ submittedAt: 1 })
+      DB.Inspection.find(inspFilter).sort({ submittedAt: 1 }),
+      getDailyTypeSet()
     ]);
 
     const scopedEquipments = req.query.subDepartment
       ? equipments.filter(e => e.subDepartment === req.query.subDepartment)
       : equipments;
 
-    const matrix = buildDailyMonthlyMatrix(scopedEquipments, monthInspections, month);
+    const matrix = buildDailyMonthlyMatrix(scopedEquipments, monthInspections, month, dailyTypes);
     res.json({ success: true, ...matrix });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
@@ -270,13 +274,30 @@ router.get('/daily-monthly-summary', protect, async (req, res) => {
 });
 
 // GET /api/inspections/checklist-template
-router.get('/checklist-template', protect, (req, res) => {
-  const type = req.query.type;
-  if (type) {
-    const list = getChecklistForType(type);
-    return res.json({ success: true, equipmentType: type, count: list.length, data: list });
+router.get('/checklist-template', protect, async (req, res) => {
+  try {
+    const type = req.query.type;
+    if (type) {
+      const template = await resolveChecklistTemplate(type);
+      return res.json({
+        success: true,
+        equipmentType: type,
+        count: template.items.length,
+        data: template.items,
+        template
+      });
+    }
+    const types = await listEquipmentTypes({ activeOnly: false });
+    res.json({
+      success: true,
+      count: DEFAULT_CHECKLIST.length,
+      data: DEFAULT_CHECKLIST,
+      allTypes: types.map(t => t.name),
+      types
+    });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
   }
-  res.json({ success: true, count: DEFAULT_CHECKLIST.length, data: DEFAULT_CHECKLIST, allTypes: ALL_32_EQUIPMENT_TYPES });
 });
 
 // GET /api/inspections/checklist/:equipmentId — get checklist specific to an equipment
@@ -285,15 +306,16 @@ router.get('/checklist/:equipmentId', protect, async (req, res) => {
     const eq = await DB.Equipment.findById(req.params.equipmentId);
     if (!eq) return res.status(404).json({ success: false, message: 'ไม่พบข้อมูลเครื่องใช้ไฟฟ้า' });
 
-    const list = getChecklistForType(eq.type, eq.name);
+    const template = await resolveChecklistTemplate(eq.type, eq.name);
     res.json({
       success: true,
       equipmentId: eq._id || eq.id,
       equipmentAssetId: eq.assetId,
       equipmentName: eq.name,
       equipmentType: eq.type,
-      count: list.length,
-      data: list
+      count: template.items.length,
+      data: template.items,
+      template
     });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
@@ -344,8 +366,9 @@ router.post('/', protect, upload.fields([
       return res.status(403).json({ success: false, message: 'ไม่มีสิทธิ์ตรวจเครื่องของแผนกอื่น' });
     }
 
+    const dailyTypes = await getDailyTypeSet();
     const submittedAt = new Date().toISOString();
-    const frequency = isDailyInspectionEquipment(equipment) ? 'daily' : 'monthly';
+    const frequency = isDailyInspectionEquipment(equipment, dailyTypes) ? 'daily' : 'monthly';
     const resolvedDate = normalizeInspectionDate(inspectionDate, submittedAt);
     const month = inspectionMonth || (resolvedDate ? resolvedDate.slice(0, 7) : getBangkokDateString().slice(0, 7));
 
@@ -470,9 +493,10 @@ router.put('/:id', protect, authorize('admin'), handleInspectionEditUpload, asyn
     const equipmentId = String(current.equipment?._id || current.equipment?.id || current.equipment || '');
     const equipment = equipmentId ? await DB.Equipment.findById(equipmentId) : null;
     const department = equipment?.department || current.department;
+    const dailyTypes = await getDailyTypeSet();
     const isDaily = Boolean(
       current.inspectionFrequency === 'daily' ||
-      (equipment && isDailyInspectionEquipment(equipment))
+      (equipment && isDailyInspectionEquipment(equipment, dailyTypes))
     );
 
     let nextChecklist = Array.isArray(current.checklist) ? current.checklist : [];

@@ -22,6 +22,7 @@ export default function InspectionFormPage() {
   const { user } = useAuth()
 
   const [equipment, setEquipment] = useState(null)
+  const [checklistTemplate, setChecklistTemplate] = useState(null)
   // เริ่มต้นแบบไม่มีการเลือกอัตโนมัติ (status: '') ให้ผู้ตรวจเลือกเองทุกข้อ
   const [checklist, setChecklist] = useState([])
   const [inspectionDate, setInspectionDate] = useState(() => {
@@ -49,27 +50,43 @@ export default function InspectionFormPage() {
   }, [])
 
   useEffect(() => {
-    api.get(`/equipment/${equipmentId}`)
-      .then(res => {
-        const eq = res.data.data
+    let cancelled = false
+    Promise.all([
+      api.get(`/equipment/${equipmentId}`),
+      api.get(`/inspections/checklist/${equipmentId}`).catch(() => null)
+    ])
+      .then(([eqRes, tplRes]) => {
+        if (cancelled) return
+        const eq = eqRes.data.data
         setEquipment(eq)
         setResponsibleAreaInput(eq.responsibleArea || eq.location || user?.responsibleArea || '')
 
-        // โหลดเช็คลิสต์เฉพาะของประเภทอุปกรณ์นั้นๆ จากมาตรฐาน 32 ประเภท JDE Peet's
-        const items = getChecklistForType(eq.type, eq.name)
-        setChecklist(items.map((item, idx) => ({
+        const template = tplRes?.data?.template || null
+        setChecklistTemplate(template)
+        const dynamicItems = Array.isArray(tplRes?.data?.data) && tplRes.data.data.length > 0
+          ? tplRes.data.data
+          : getChecklistForType(eq.type, eq.name)
+        setChecklist(dynamicItems.map((item, idx) => ({
           item: `${idx + 1}. ${item}`,
           status: '',
           note: ''
         })))
       })
       .catch(() => {
-        toast.error('ไม่พบข้อมูลเครื่องใช้ไฟฟ้า')
-        navigate('/inspection')
+        if (!cancelled) {
+          toast.error('ไม่พบข้อมูลเครื่องใช้ไฟฟ้า')
+          navigate('/inspection')
+        }
       })
+    return () => { cancelled = true }
   }, [equipmentId])
 
-  const isDaily = isDailyEquipment(equipment)
+  const isDaily = checklistTemplate?.frequency === 'daily' || isDailyEquipment(equipment)
+  const optionStyle = checklistTemplate?.optionStyle === 'normal_abnormal' ? 'normal_abnormal' : 'pass_fail'
+  const allowNa = checklistTemplate ? checklistTemplate.allowNa !== false : true
+  const requirePhoto = checklistTemplate ? checklistTemplate.requirePhoto !== false : true
+  const passOptionText = optionStyle === 'normal_abnormal' ? '✓ ปกติ' : '✓ ผ่าน (Pass)'
+  const failOptionText = optionStyle === 'normal_abnormal' ? '✗ ผิดปกติ' : '✗ ไม่ผ่าน (Fail)'
   const selectedMonth = inspectionDate ? inspectionDate.slice(0, 7) : getBangkokTodayDate().slice(0, 7)
 
   useEffect(() => {
@@ -157,9 +174,9 @@ export default function InspectionFormPage() {
       return
     }
 
-    // บังคับแนบภาพถ่ายหลังการตรวจอย่างน้อย 1 ภาพ
+    // บังคับแนบภาพถ่ายหลังการตรวจอย่างน้อย 1 ภาพ (ตามการตั้งค่าของเช็คลิสต์)
     const filesToSend = photosAfterRef.current
-    if (filesToSend.length === 0) {
+    if (requirePhoto && filesToSend.length === 0) {
       toast.error('⚠️ กรุณาแนบภาพถ่ายหลังการตรวจอย่างน้อย 1 ภาพเพื่อยืนยันการตรวจจริงหน้างาน')
       return
     }
@@ -450,10 +467,12 @@ export default function InspectionFormPage() {
             <div>
               <h2 className="font-bold text-gray-900 text-base flex items-center gap-2">
                 <CheckCircle className="w-5 h-5 text-blue-600" />
-                รายการตรวจสอบ: {equipment.type || 'เครื่องใช้ไฟฟ้า'} ({checklist.length} ข้อตามมาตรฐาน JDE Peet's)
+                รายการตรวจสอบ: {equipment.type || 'เครื่องใช้ไฟฟ้า'} ({checklist.length} ข้อ)
               </h2>
               <p className="text-xs text-gray-500 mt-0.5">
-                ผู้ตรวจต้องพิจารณาและเลือกผล <strong className="text-green-700">ผ่าน</strong>, <strong className="text-red-700">ไม่ผ่าน</strong> หรือ <strong className="text-slate-700">N/A (ไม่เกี่ยวข้อง)</strong> ด้วยตนเองให้ครบทุกข้อ ({checklist.length} ข้อ)
+                {checklistTemplate?.description ? `${checklistTemplate.description} · ` : ''}
+                ผู้ตรวจต้องพิจารณาและเลือกผล <strong className="text-green-700">{optionStyle === 'normal_abnormal' ? 'ปกติ' : 'ผ่าน'}</strong>, <strong className="text-red-700">{optionStyle === 'normal_abnormal' ? 'ผิดปกติ' : 'ไม่ผ่าน'}</strong>
+                {allowNa ? <> หรือ <strong className="text-slate-700">N/A (ไม่เกี่ยวข้อง)</strong></> : null} ด้วยตนเองให้ครบทุกข้อ ({checklist.length} ข้อ)
               </p>
             </div>
 
@@ -495,7 +514,7 @@ export default function InspectionFormPage() {
                       </span>
                     </div>
 
-                    {/* 3 BUTTONS: PASS, FAIL, N/A */}
+                    {/* RESPONSE BUTTONS */}
                     <div className="flex flex-wrap gap-2 self-end sm:self-auto flex-shrink-0">
                       <button
                         type="button"
@@ -506,7 +525,7 @@ export default function InspectionFormPage() {
                             : 'bg-white border-2 border-gray-200 text-gray-700 hover:border-green-500 hover:text-green-700 hover:bg-green-50/30'
                         }`}
                       >
-                        ✓ ผ่าน (Pass)
+                        {passOptionText}
                       </button>
 
                       <button
@@ -518,20 +537,22 @@ export default function InspectionFormPage() {
                             : 'bg-white border-2 border-gray-200 text-gray-700 hover:border-red-500 hover:text-red-700 hover:bg-red-50/30'
                         }`}
                       >
-                        ✗ ไม่ผ่าน (Fail)
+                        {failOptionText}
                       </button>
 
-                      <button
-                        type="button"
-                        onClick={() => setCheckItem(idx, 'na')}
-                        className={`px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all flex items-center gap-1.5 ${
-                          c.status === 'na'
-                            ? 'bg-slate-600 text-white shadow-md shadow-slate-600/30 scale-102 ring-2 ring-slate-600/20'
-                            : 'bg-white border-2 border-gray-200 text-gray-600 hover:border-slate-500 hover:text-slate-800 hover:bg-slate-50/50'
-                        }`}
-                      >
-                        — N/A (ไม่เกี่ยวข้อง)
-                      </button>
+                      {allowNa && (
+                        <button
+                          type="button"
+                          onClick={() => setCheckItem(idx, 'na')}
+                          className={`px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all flex items-center gap-1.5 ${
+                            c.status === 'na'
+                              ? 'bg-slate-600 text-white shadow-md shadow-slate-600/30 scale-102 ring-2 ring-slate-600/20'
+                              : 'bg-white border-2 border-gray-200 text-gray-600 hover:border-slate-500 hover:text-slate-800 hover:bg-slate-50/50'
+                          }`}
+                        >
+                          — N/A (ไม่เกี่ยวข้อง)
+                        </button>
+                      )}
                     </div>
                   </div>
 
@@ -553,7 +574,7 @@ export default function InspectionFormPage() {
 
                   {!isSelected && (
                     <div className="text-[11px] text-gray-400 mt-1 italic flex items-center gap-1">
-                      <Clock className="w-3 h-3 text-amber-500" /> ยังไม่ได้ตรวจข้อนี้ (กรุณาแตะเลือก ผ่าน, ไม่ผ่าน หรือ N/A)
+                      <Clock className="w-3 h-3 text-amber-500" /> ยังไม่ได้ตรวจข้อนี้ (กรุณาแตะเลือก {optionStyle === 'normal_abnormal' ? 'ปกติ หรือ ผิดปกติ' : 'ผ่าน หรือ ไม่ผ่าน'}{allowNa ? ' หรือ N/A' : ''})
                     </div>
                   )}
                 </div>
@@ -622,7 +643,7 @@ export default function InspectionFormPage() {
           {/* Photos After (Only) */}
           <PhotoAttachmentField
             label="ภาพหลังการตรวจ (แนบภาพถ่ายจริงหลังการตรวจเช็ค)"
-            required
+            required={requirePhoto}
             newPhotoPreviews={previewAfter}
             maxPhotos={MAX_UPLOAD_PHOTOS}
             cameraLabel="ถ่ายรูปภาพหลังการตรวจ"

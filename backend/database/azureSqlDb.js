@@ -130,6 +130,25 @@ const TABLE_SPECS = {
       createdAt:       { col: 'created_at',        type: 'datetime2' },
       updatedAt:       { col: 'updated_at',        type: 'datetime2' }
     }
+  },
+  equipment_types: {
+    table: 'dbo.equipment_types',
+    fields: {
+      id:           { col: 'id',            type: 'nvarchar', max: 50 },
+      name:         { col: 'name',          type: 'nvarchar', max: 150 },
+      isBuiltin:    { col: 'is_builtin',    type: 'bit' },
+      frequency:    { col: 'frequency',     type: 'nvarchar', max: 20 },
+      optionStyle:  { col: 'option_style',  type: 'nvarchar', max: 30 },
+      allowNa:      { col: 'allow_na',      type: 'bit' },
+      requirePhoto: { col: 'require_photo', type: 'bit' },
+      description:  { col: 'description',   type: 'nvarchar', max: 255 },
+      items:        { col: 'items_json',    type: 'json' },
+      sortOrder:    { col: 'sort_order',    type: 'int' },
+      isActive:     { col: 'is_active',     type: 'bit' },
+      updatedBy:    { col: 'updated_by',    type: 'nvarchar', max: 150 },
+      createdAt:    { col: 'created_at',    type: 'datetime2' },
+      updatedAt:    { col: 'updated_at',    type: 'datetime2' }
+    }
   }
 };
 
@@ -288,7 +307,8 @@ class AzureSqlDatabase {
       equipments: new AzureSqlTable(this, 'equipments'),
       inspections: new AzureSqlTable(this, 'inspections'),
       stickers: new AzureSqlTable(this, 'stickers'),
-      azure_blob_logs: new AzureSqlTable(this, 'azure_blob_logs')
+      azure_blob_logs: new AzureSqlTable(this, 'azure_blob_logs'),
+      equipment_types: new AzureSqlTable(this, 'equipment_types')
     };
   }
 
@@ -482,6 +502,20 @@ class AzureSqlTable {
       if (!data.photosAfter) data.photosAfter = [];
       if (!data.checklist) data.checklist = [];
       if (!Array.isArray(data.editHistory)) data.editHistory = [];
+    }
+
+    // Defaults for equipment_types
+    if (this.name === 'equipment_types') {
+      if (data.isBuiltin === undefined) data.isBuiltin = false;
+      if (!data.frequency) data.frequency = 'monthly';
+      if (!data.optionStyle) data.optionStyle = 'pass_fail';
+      if (data.allowNa === undefined) data.allowNa = true;
+      if (data.requirePhoto === undefined) data.requirePhoto = true;
+      if (data.description === undefined) data.description = '';
+      if (!Array.isArray(data.items)) data.items = [];
+      if (data.sortOrder === undefined) data.sortOrder = 100;
+      if (data.isActive === undefined) data.isActive = true;
+      if (data.updatedBy === undefined) data.updatedBy = '';
     }
 
     const request = pool.request();
@@ -716,6 +750,7 @@ module.exports = {
     Equipment: azureSqlInstance.tables.equipments,
     Inspection: azureSqlInstance.tables.inspections,
     StickerRecord: azureSqlInstance.tables.stickers,
-    AzureBlobLog: azureSqlInstance.tables.azure_blob_logs
+    AzureBlobLog: azureSqlInstance.tables.azure_blob_logs,
+    EquipmentType: azureSqlInstance.tables.equipment_types
   }
 };

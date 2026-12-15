@@ -7,6 +7,7 @@ const {
   getBangkokDateString,
   isStickerRecordActive
 } = require('../utils/inspectionSummary');
+const { getDailyTypeSet } = require('../utils/equipmentTypeCatalog');
 
 // GET /api/stickers — list all sticker records across all 7 departments
 router.get('/', protect, async (req, res) => {
@@ -64,7 +65,8 @@ router.post('/request', protect, async (req, res) => {
       await DB.StickerRecord.deleteMany({ _id: existingRecord._id || existingRecord.id });
     }
 
-    const rollup = summarizeEquipmentsForMonth(deptEquipments, deptInspections);
+    const dailyTypes = await getDailyTypeSet();
+    const rollup = summarizeEquipmentsForMonth(deptEquipments, deptInspections, dailyTypes);
     const passedMachines = rollup.perEquipment.filter(
       item => item.monthlyResult === 'pass' && item.unissuedPassIds.length > 0
     );

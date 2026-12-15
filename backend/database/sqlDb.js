@@ -22,7 +22,8 @@ class SqlDatabase {
       equipments: new SqlTable('equipments'),
       inspections: new SqlTable('inspections'),
       stickers: new SqlTable('stickers'),
-      azure_blob_logs: new SqlTable('azure_blob_logs')
+      azure_blob_logs: new SqlTable('azure_blob_logs'),
+      equipment_types: new SqlTable('equipment_types')
     };
     this.initSqlDump();
   }
@@ -150,6 +151,16 @@ class SqlTable {
     if (this.name === 'inspections' && !Array.isArray(cloned.editHistory)) {
       cloned.editHistory = [];
     }
+    if (this.name === 'equipment_types') {
+      if (!Array.isArray(cloned.items)) cloned.items = [];
+      if (cloned.isBuiltin === undefined) cloned.isBuiltin = false;
+      if (!cloned.frequency) cloned.frequency = 'monthly';
+      if (!cloned.optionStyle) cloned.optionStyle = 'pass_fail';
+      if (cloned.allowNa === undefined) cloned.allowNa = true;
+      if (cloned.requirePhoto === undefined) cloned.requirePhoto = true;
+      if (cloned.isActive === undefined) cloned.isActive = true;
+      if (cloned.sortOrder === undefined) cloned.sortOrder = 100;
+    }
     if (this.name === 'users') {
       cloned.matchPassword = async function (entered) {
         return await bcrypt.compare(entered, this.password);
@@ -233,6 +244,20 @@ class SqlTable {
       if (newDoc.stickerIssued === undefined) newDoc.stickerIssued = false;
       if (newDoc.stickerAffixed === undefined) newDoc.stickerAffixed = false;
       if (!Array.isArray(newDoc.editHistory)) newDoc.editHistory = [];
+    }
+
+    // Defaults for equipment_types
+    if (this.name === 'equipment_types') {
+      if (newDoc.isBuiltin === undefined) newDoc.isBuiltin = false;
+      if (!newDoc.frequency) newDoc.frequency = 'monthly';
+      if (!newDoc.optionStyle) newDoc.optionStyle = 'pass_fail';
+      if (newDoc.allowNa === undefined) newDoc.allowNa = true;
+      if (newDoc.requirePhoto === undefined) newDoc.requirePhoto = true;
+      if (newDoc.description === undefined) newDoc.description = '';
+      if (!Array.isArray(newDoc.items)) newDoc.items = [];
+      if (newDoc.sortOrder === undefined) newDoc.sortOrder = 100;
+      if (newDoc.isActive === undefined) newDoc.isActive = true;
+      if (newDoc.updatedBy === undefined) newDoc.updatedBy = '';
     }
 
     items.push(newDoc);
@@ -393,6 +418,7 @@ module.exports = {
     Equipment: sqlDbInstance.tables.equipments,
     Inspection: sqlDbInstance.tables.inspections,
     StickerRecord: sqlDbInstance.tables.stickers,
-    AzureBlobLog: sqlDbInstance.tables.azure_blob_logs
+    AzureBlobLog: sqlDbInstance.tables.azure_blob_logs,
+    EquipmentType: sqlDbInstance.tables.equipment_types
   }
 };

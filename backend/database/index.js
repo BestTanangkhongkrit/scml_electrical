@@ -23,6 +23,9 @@ const DB = {
   get AzureBlobLog() {
     return getActiveCollections().AzureBlobLog;
   },
+  get EquipmentType() {
+    return getActiveCollections().EquipmentType;
+  },
   get mode() {
     return activeMode;
   },

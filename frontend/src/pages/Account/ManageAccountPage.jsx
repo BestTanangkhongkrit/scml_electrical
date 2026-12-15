@@ -1,11 +1,12 @@
 import { useState, useEffect } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../../contexts/AuthContext'
 import api from '../../utils/api'
 import { DEPARTMENTS, DEPT_NAMES } from '../../utils/constants'
 import toast from 'react-hot-toast'
 import {
   User, Shield, KeyRound, Save, Plus, Pencil, UserX, UserCheck,
-  Building, MapPin, Phone, Hash, Database, Cloud, RefreshCw
+  Building, MapPin, Phone, Hash, Database, Cloud, RefreshCw, ListChecks
 } from 'lucide-react'
 
 const ROLE_LABELS = { admin: 'ผู้ดูแลระบบ (Admin)', she: 'เจ้าหน้าที่ จป. (SHE)', representative: 'ตัวแทนตรวจเช็คประจำแผนก' }
@@ -17,6 +18,7 @@ const ROLE_BADGES = {
 
 export default function ManageAccountPage() {
   const { user, updateProfile } = useAuth()
+  const navigate = useNavigate()
   const isAdminOrShe = user?.role === 'admin' || user?.role === 'she'
   const isAdmin = user?.role === 'admin'
 
@@ -165,7 +167,7 @@ export default function ManageAccountPage() {
         </div>
 
         {/* Tab Buttons */}
-        <div className="flex flex-wrap gap-1.5 bg-gray-100 p-1.5 rounded-xl border border-gray-200 text-xs sm:text-sm font-medium">
+        <div className="flex flex-wrap items-center gap-1.5 bg-gray-100 p-1.5 rounded-xl border border-gray-200 text-xs sm:text-sm font-medium">
           <button
             onClick={() => setActiveTab('profile')}
             className={`px-3.5 py-1.5 rounded-lg transition-all ${
@@ -192,6 +194,15 @@ export default function ManageAccountPage() {
           >
             ฐานข้อมูล SQL & Azure
           </button>
+          {isAdmin && (
+            <button
+              type="button"
+              onClick={() => navigate('/equipment-types')}
+              className="px-3.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-semibold flex items-center gap-1.5 transition-colors shadow-xs"
+            >
+              <ListChecks className="w-3.5 h-3.5" /> ประเภท & เช็คลิสต์
+            </button>
+          )}
         </div>
       </div>
 

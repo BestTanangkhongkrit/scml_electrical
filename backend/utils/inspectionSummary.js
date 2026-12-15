@@ -51,9 +51,23 @@ function normalizePdFields({ department, type, subDepartment, workZone } = {}) {
   };
 }
 
-function isDailyInspectionEquipment(eq) {
+function resolveDailyTypeSet(dailyTypes) {
+  if (!dailyTypes) return null;
+  if (dailyTypes instanceof Set) return dailyTypes;
+  if (Array.isArray(dailyTypes)) {
+    return new Set(dailyTypes.map(t => String(t || '').trim()).filter(Boolean));
+  }
+  return null;
+}
+
+function isDailyInspectionEquipment(eq, dailyTypes = null) {
   if (!eq) return false;
-  return DAILY_EQUIPMENT_TYPES.includes(String(eq.type || '').trim()) || eq.inspectionFrequency === 'daily';
+  const type = String(eq.type || eq.equipmentCategory || '').trim();
+  const customSet = resolveDailyTypeSet(dailyTypes);
+  if (customSet) {
+    return customSet.has(type) || eq.inspectionFrequency === 'daily';
+  }
+  return DAILY_EQUIPMENT_TYPES.includes(type) || eq.inspectionFrequency === 'daily';
 }
 
 function getBangkokDateString(input = new Date()) {
@@ -140,7 +154,7 @@ function getDaysInMonth(month) {
  * Ensures each active machine (including daily-inspected cranes) counts once
  * using its latest inspection or latest Admin edit/repair in that month.
  */
-function summarizeEquipmentsForMonth(equipments = [], monthInspections = []) {
+function summarizeEquipmentsForMonth(equipments = [], monthInspections = [], dailyTypes = null) {
   const active = equipments.filter(eq => eq && eq.isActive !== false && !eq.isSuspended);
   const suspended = equipments.filter(eq => eq && eq.isActive !== false && Boolean(eq.isSuspended));
 
@@ -189,7 +203,7 @@ function summarizeEquipmentsForMonth(equipments = [], monthInspections = []) {
       };
     }
 
-    const isDaily = isDailyInspectionEquipment(eq);
+    const isDaily = isDailyInspectionEquipment(eq, dailyTypes);
     const daysInspected = Object.keys(dailyByDate).length;
     daysInspectedTotal += daysInspected;
 
@@ -281,10 +295,10 @@ function pickLatestInspectionsByEquipment(inspections = []) {
   return [...byEq.values()].sort((a, b) => compareInspectionActivity(b, a));
 }
 
-function summarizeSlice(equipments, monthInspections) {
+function summarizeSlice(equipments, monthInspections, dailyTypes = null) {
   const eqIds = new Set(equipments.map(e => String(e._id || e.id || '')));
   const scopedInsps = monthInspections.filter(i => eqIds.has(getEquipRefId(i)));
-  const res = summarizeEquipmentsForMonth(equipments, scopedInsps);
+  const res = summarizeEquipmentsForMonth(equipments, scopedInsps, dailyTypes);
   return {
     totalEquipment: res.totalEquipment,
     suspendedCount: res.suspendedCount,
@@ -330,31 +344,31 @@ function isStickerRecordActive(record, activeEquipments = [], monthInspections =
 /**
  * Build PD1 / PD2 x (Mixing / Packing / Crane) breakdown for Dashboard.
  */
-function buildPdBreakdown(pdEquipments = [], pdMonthInspections = []) {
+function buildPdBreakdown(pdEquipments = [], pdMonthInspections = [], dailyTypes = null) {
   const buildLine = (lineCode, label) => {
     const lineEqs = pdEquipments.filter(
       e => e && e.isActive !== false && normalizeSubDepartment(e.subDepartment, 'PD') === lineCode
     );
-    const craneEqs = lineEqs.filter(e => isDailyInspectionEquipment(e));
+    const craneEqs = lineEqs.filter(e => isDailyInspectionEquipment(e, dailyTypes));
     const mixingEqs = lineEqs.filter(
-      e => !isDailyInspectionEquipment(e) && normalizeWorkZone(e.workZone, 'PD', e.type) === 'Mixing'
+      e => !isDailyInspectionEquipment(e, dailyTypes) && normalizeWorkZone(e.workZone, 'PD', e.type) === 'Mixing'
     );
     const packingEqs = lineEqs.filter(
-      e => !isDailyInspectionEquipment(e) && normalizeWorkZone(e.workZone, 'PD', e.type) === 'Packing'
+      e => !isDailyInspectionEquipment(e, dailyTypes) && normalizeWorkZone(e.workZone, 'PD', e.type) === 'Packing'
     );
     const otherEqs = lineEqs.filter(
-      e => !isDailyInspectionEquipment(e) && !normalizeWorkZone(e.workZone, 'PD', e.type)
+      e => !isDailyInspectionEquipment(e, dailyTypes) && !normalizeWorkZone(e.workZone, 'PD', e.type)
     );
 
     return {
       subDepartment: lineCode,
       label,
-      ...summarizeSlice(lineEqs, pdMonthInspections),
+      ...summarizeSlice(lineEqs, pdMonthInspections, dailyTypes),
       groups: {
-        mixing: { label: `${lineCode} ฝั่ง Mixing`, frequency: 'monthly', ...summarizeSlice(mixingEqs, pdMonthInspections) },
-        packing: { label: `${lineCode} ฝั่ง Packing`, frequency: 'monthly', ...summarizeSlice(packingEqs, pdMonthInspections) },
-        crane: { label: `${lineCode} เครนและรอก (Mixing)`, frequency: 'daily', ...summarizeSlice(craneEqs, pdMonthInspections) },
-        unassignedZone: { label: `${lineCode} ยังไม่ระบุฝั่ง`, frequency: 'monthly', ...summarizeSlice(otherEqs, pdMonthInspections) }
+        mixing: { label: `${lineCode} ฝั่ง Mixing`, frequency: 'monthly', ...summarizeSlice(mixingEqs, pdMonthInspections, dailyTypes) },
+        packing: { label: `${lineCode} ฝั่ง Packing`, frequency: 'monthly', ...summarizeSlice(packingEqs, pdMonthInspections, dailyTypes) },
+        crane: { label: `${lineCode} เครนและรอก (Mixing)`, frequency: 'daily', ...summarizeSlice(craneEqs, pdMonthInspections, dailyTypes) },
+        unassignedZone: { label: `${lineCode} ยังไม่ระบุฝั่ง`, frequency: 'monthly', ...summarizeSlice(otherEqs, pdMonthInspections, dailyTypes) }
       }
     };
   };
@@ -366,7 +380,7 @@ function buildPdBreakdown(pdEquipments = [], pdMonthInspections = []) {
   return {
     PD1: buildLine('PD1', 'ฝ่ายผลิต 1 (PD1)'),
     PD2: buildLine('PD2', 'ฝ่ายผลิต 2 (PD2)'),
-    unassigned: summarizeSlice(unassignedEqs, pdMonthInspections)
+    unassigned: summarizeSlice(unassignedEqs, pdMonthInspections, dailyTypes)
   };
 }
 
@@ -374,7 +388,7 @@ function buildPdBreakdown(pdEquipments = [], pdMonthInspections = []) {
  * Build QA / QC (QC1 / QC2) breakdown for Dashboard.
  * QA has no sub-split, whereas QC is split into QC1 and QC2.
  */
-function buildQaqcBreakdown(qaqcEquipments = [], qaqcMonthInspections = []) {
+function buildQaqcBreakdown(qaqcEquipments = [], qaqcMonthInspections = [], dailyTypes = null) {
   const activeEqs = qaqcEquipments.filter(e => e && e.isActive !== false);
   const qaEqs = activeEqs.filter(e => normalizeSubDepartment(e.subDepartment, 'QAQC') === 'QA');
   const qcEqs = activeEqs.filter(e => normalizeSubDepartment(e.subDepartment, 'QAQC') === 'QC');
@@ -387,28 +401,28 @@ function buildQaqcBreakdown(qaqcEquipments = [], qaqcMonthInspections = []) {
     QA: {
       subDepartment: 'QA',
       label: 'ฝ่ายประกันคุณภาพ (QA)',
-      ...summarizeSlice(qaEqs, qaqcMonthInspections)
+      ...summarizeSlice(qaEqs, qaqcMonthInspections, dailyTypes)
     },
     QC: {
       subDepartment: 'QC',
       label: 'ฝ่ายควบคุมคุณภาพ (QC)',
-      ...summarizeSlice(qcEqs, qaqcMonthInspections),
+      ...summarizeSlice(qcEqs, qaqcMonthInspections, dailyTypes),
       groups: {
-        QC1: { label: 'QC1', frequency: 'monthly', ...summarizeSlice(qc1Eqs, qaqcMonthInspections) },
-        QC2: { label: 'QC2', frequency: 'monthly', ...summarizeSlice(qc2Eqs, qaqcMonthInspections) },
-        unassignedZone: { label: 'QC ยังไม่ระบุกลุ่ม (QC1 / QC2)', frequency: 'monthly', ...summarizeSlice(qcUnassignedEqs, qaqcMonthInspections) }
+        QC1: { label: 'QC1', frequency: 'monthly', ...summarizeSlice(qc1Eqs, qaqcMonthInspections, dailyTypes) },
+        QC2: { label: 'QC2', frequency: 'monthly', ...summarizeSlice(qc2Eqs, qaqcMonthInspections, dailyTypes) },
+        unassignedZone: { label: 'QC ยังไม่ระบุกลุ่ม (QC1 / QC2)', frequency: 'monthly', ...summarizeSlice(qcUnassignedEqs, qaqcMonthInspections, dailyTypes) }
       }
     },
-    unassigned: summarizeSlice(unassignedEqs, qaqcMonthInspections)
+    unassigned: summarizeSlice(unassignedEqs, qaqcMonthInspections, dailyTypes)
   };
 }
 
 /**
- * Build daily-to-monthly calendar summary rows for daily-inspected equipment (Cranes & Hoists).
+ * Build daily-to-monthly calendar summary rows for daily-inspected equipment (Cranes & Hoists or Admin-configured daily types).
  */
-function buildDailyMonthlyMatrix(equipments = [], monthInspections = [], month) {
+function buildDailyMonthlyMatrix(equipments = [], monthInspections = [], month, dailyTypes = null) {
   const dailyEquipments = equipments
-    .filter(e => e && e.isActive !== false && isDailyInspectionEquipment(e))
+    .filter(e => e && e.isActive !== false && isDailyInspectionEquipment(e, dailyTypes))
     .slice()
     .sort((a, b) => {
       const cmpDept = String(a.department || '').localeCompare(String(b.department || ''));
@@ -421,7 +435,7 @@ function buildDailyMonthlyMatrix(equipments = [], monthInspections = [], month) 
   const activeDaily = dailyEquipments.filter(e => !e.isSuspended);
   const suspendedDaily = dailyEquipments.filter(e => Boolean(e.isSuspended));
 
-  const activeSummary = summarizeEquipmentsForMonth(activeDaily, monthInspections);
+  const activeSummary = summarizeEquipmentsForMonth(activeDaily, monthInspections, dailyTypes);
   const daysInMonth = getDaysInMonth(month);
 
   const activeRows = activeSummary.perEquipment.map(item => {

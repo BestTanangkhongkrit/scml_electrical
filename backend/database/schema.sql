@@ -168,6 +168,36 @@ BEGIN
     );
 END;
 
+-- 6. ตารางประเภทอุปกรณ์ไฟฟ้าและแม่แบบเช็คลิสต์ที่ปรับแต่งได้ (Equipment Types & Checklist Templates)
+IF OBJECT_ID(N'dbo.equipment_types', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.equipment_types (
+        id NVARCHAR(50) NOT NULL PRIMARY KEY,
+        name NVARCHAR(150) NOT NULL UNIQUE,
+        is_builtin BIT NOT NULL CONSTRAINT DF_eq_types_builtin DEFAULT 0,
+        frequency NVARCHAR(20) NOT NULL CONSTRAINT DF_eq_types_freq DEFAULT N'monthly',
+        option_style NVARCHAR(30) NOT NULL CONSTRAINT DF_eq_types_opt_style DEFAULT N'pass_fail',
+        allow_na BIT NOT NULL CONSTRAINT DF_eq_types_allow_na DEFAULT 1,
+        require_photo BIT NOT NULL CONSTRAINT DF_eq_types_req_photo DEFAULT 1,
+        description NVARCHAR(255) NULL CONSTRAINT DF_eq_types_desc DEFAULT N'',
+        items_json NVARCHAR(MAX) NOT NULL CONSTRAINT DF_eq_types_items DEFAULT N'[]',
+        sort_order INT NOT NULL CONSTRAINT DF_eq_types_sort DEFAULT 100,
+        is_active BIT NOT NULL CONSTRAINT DF_eq_types_active DEFAULT 1,
+        updated_by NVARCHAR(150) NULL CONSTRAINT DF_eq_types_upd_by DEFAULT N'',
+        created_at DATETIME2 NOT NULL CONSTRAINT DF_eq_types_created DEFAULT SYSUTCDATETIME(),
+        updated_at DATETIME2 NOT NULL CONSTRAINT DF_eq_types_updated DEFAULT SYSUTCDATETIME()
+    );
+END;
+
+IF COL_LENGTH(N'dbo.equipment_types', N'option_style') IS NULL
+    ALTER TABLE dbo.equipment_types ADD option_style NVARCHAR(30) NOT NULL CONSTRAINT DF_eq_types_opt_style DEFAULT N'pass_fail';
+
+IF COL_LENGTH(N'dbo.equipment_types', N'allow_na') IS NULL
+    ALTER TABLE dbo.equipment_types ADD allow_na BIT NOT NULL CONSTRAINT DF_eq_types_allow_na DEFAULT 1;
+
+IF COL_LENGTH(N'dbo.equipment_types', N'require_photo') IS NULL
+    ALTER TABLE dbo.equipment_types ADD require_photo BIT NOT NULL CONSTRAINT DF_eq_types_req_photo DEFAULT 1;
+
 -- Indexes for high-performance dashboard and filtering queries
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'idx_equipments_dept' AND object_id = OBJECT_ID(N'dbo.equipments'))
     CREATE INDEX idx_equipments_dept ON dbo.equipments(department, is_active);

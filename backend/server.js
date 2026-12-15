@@ -60,12 +60,13 @@ app.use('/api', (req, res, next) => {
 });
 
 // API Routes
-app.use('/api/auth',        require('./routes/auth'));
-app.use('/api/users',       require('./routes/users'));
-app.use('/api/equipment',   require('./routes/equipment'));
-app.use('/api/inspections', require('./routes/inspections'));
-app.use('/api/stickers',    require('./routes/stickers'));
-app.use('/api/dashboard',   require('./routes/dashboard'));
+app.use('/api/auth',            require('./routes/auth'));
+app.use('/api/users',           require('./routes/users'));
+app.use('/api/equipment',       require('./routes/equipment'));
+app.use('/api/equipment-types', require('./routes/equipmentTypes'));
+app.use('/api/inspections',     require('./routes/inspections'));
+app.use('/api/stickers',        require('./routes/stickers'));
+app.use('/api/dashboard',       require('./routes/dashboard'));
 
 // Health Check Endpoint (for Microsoft Azure App Service Health Check)
 app.get('/api/health', async (req, res) => {

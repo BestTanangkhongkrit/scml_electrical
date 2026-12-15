@@ -8,6 +8,7 @@ import InspectionListPage from './pages/Inspection/InspectionListPage'
 import InspectionFormPage from './pages/Inspection/InspectionFormPage'
 import StickerPage from './pages/Sticker/StickerPage'
 import ManageAccountPage from './pages/Account/ManageAccountPage'
+import EquipmentTypesPage from './pages/Admin/EquipmentTypesPage'
 
 const PrivateRoute = ({ children, roles }) => {
   const { user, loading } = useAuth()
@@ -35,6 +36,14 @@ function AppRoutes() {
         <Route path="equipment" element={<EquipmentPage />} />
         <Route path="sticker" element={<StickerPage />} />
         <Route path="account" element={<ManageAccountPage />} />
+        <Route
+          path="equipment-types"
+          element={
+            <PrivateRoute roles={['admin']}>
+              <EquipmentTypesPage />
+            </PrivateRoute>
+          }
+        />
         <Route path="users" element={<Navigate to="/account" replace />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />

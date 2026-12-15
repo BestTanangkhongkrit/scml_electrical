@@ -27,7 +27,7 @@ import toast from 'react-hot-toast'
 import {
   Plus, Search, Pencil, Trash2, ClipboardCheck, Zap, Building, Filter,
   CheckCircle2, AlertCircle, RefreshCw, History, ArrowRightLeft,
-  PauseCircle, PlayCircle, Layers, Calendar, Image as ImageIcon, RotateCcw
+  PauseCircle, PlayCircle, Layers, Calendar, Image as ImageIcon, RotateCcw, ListChecks
 } from 'lucide-react'
 
 const EQUIPMENT_TYPES = ALL_32_EQUIPMENT_TYPES
@@ -76,9 +76,13 @@ function buildEquipmentRequestData(form, { assetId, existingPhotos, newPhotoFile
   return fd
 }
 
-function EquipmentModal({ eq, defaultDepartment, defaultPdGroup, defaultQaqcGroup, onClose, onSaved }) {
+function EquipmentModal({ eq, defaultDepartment, defaultPdGroup, defaultQaqcGroup, typeOptions = EQUIPMENT_TYPES, dailyTypes = null, onClose, onSaved }) {
   const { user } = useAuth()
   const isEdit = !!(eq?._id || eq?.id)
+  const baseTypeOptions = Array.isArray(typeOptions) && typeOptions.length > 0 ? typeOptions : EQUIPMENT_TYPES
+  const modalTypeOptions = eq?.type && !baseTypeOptions.includes(eq.type)
+    ? [...baseTypeOptions, eq.type]
+    : baseTypeOptions
   const initialDept = eq?.department
     || (DEPARTMENTS.includes(defaultDepartment) ? defaultDepartment : null)
     || (DEPARTMENTS.includes(user.department) ? user.department : 'PD')
@@ -95,7 +99,7 @@ function EquipmentModal({ eq, defaultDepartment, defaultPdGroup, defaultQaqcGrou
         ? defaultQaqcGroup
         : (presetDefault?.subDepartment || qaqcPresetDefault?.subDepartment || '')))
   const defaultZone = eq?.workZone || presetDefault?.workZone || qaqcPresetDefault?.workZone || ''
-  const defaultType = presetDefault?.isCrane ? 'เครนและรอก' : EQUIPMENT_TYPES[0]
+  const defaultType = presetDefault?.isCrane ? 'เครนและรอก' : (modalTypeOptions[0] || EQUIPMENT_TYPES[0])
 
   const [form, setForm] = useState(
     eq || {
@@ -373,12 +377,12 @@ function EquipmentModal({ eq, defaultDepartment, defaultPdGroup, defaultQaqcGrou
                   setForm(p => ({
                     ...p,
                     type: nextType,
-                    workZone: p.department === 'PD' && nextType === 'เครนและรอก' ? 'Mixing' : p.workZone
+                    workZone: p.department === 'PD' && isDailyEquipment({ type: nextType }, dailyTypes) ? 'Mixing' : p.workZone
                   }))
                 }}
                 required
               >
-                {EQUIPMENT_TYPES.map(t => (
+                {modalTypeOptions.map(t => (
                   <option key={t} value={t}>{t}</option>
                 ))}
               </select>
@@ -481,10 +485,10 @@ function EquipmentModal({ eq, defaultDepartment, defaultPdGroup, defaultQaqcGrou
               </div>
             )}
 
-            {form.department !== 'PD' && isDailyEquipment(form) && (
+            {form.department !== 'PD' && isDailyEquipment(form, dailyTypes) && (
               <div className="sm:col-span-2 px-3 py-2 rounded-xl bg-sky-50 border border-sky-200 text-xs text-sky-900 flex items-center gap-1.5">
                 <Calendar className="w-4 h-4 text-sky-600 flex-shrink-0" />
-                <span>อุปกรณ์ประเภท "เครนและรอก" ใช้การตรวจเช็คเป็นรายวัน แล้วสรุปผลเป็นรายเดือนโดยอัตโนมัติ</span>
+                <span>อุปกรณ์ประเภท "{form.type}" ใช้การตรวจเช็คเป็นรายวัน แล้วสรุปผลเป็นรายเดือนโดยอัตโนมัติ</span>
               </div>
             )}
 
@@ -919,9 +923,11 @@ export default function EquipmentPage() {
   const [historyEq, setHistoryEq] = useState(null)
   const [photoViewer, setPhotoViewer] = useState(null) // { equipment, initialIndex }
   const [currentMonthInsps, setCurrentMonthInsps] = useState([])
+  const [equipmentTypes, setEquipmentTypes] = useState([])
   const [reinspectTarget, setReinspectTarget] = useState(null)
 
   const canEdit = user.role === 'admin' || user.role === 'she'
+  const isAdmin = user.role === 'admin'
 
   const load = async () => {
     setLoading(true)
@@ -929,16 +935,27 @@ export default function EquipmentPage() {
       const currentMonth = getCurrentMonth()
       const inspParams = { month: currentMonth }
       if (deptFilter) inspParams.department = deptFilter
-      const [res, inspRes] = await Promise.all([
+      const [res, inspRes, typesRes] = await Promise.all([
         api.get(`/equipment${deptFilter ? `?department=${deptFilter}` : ''}`),
-        api.get('/inspections', { params: inspParams }).catch(() => ({ data: { data: [] } }))
+        api.get('/inspections', { params: inspParams }).catch(() => ({ data: { data: [] } })),
+        api.get('/equipment-types').catch(() => null)
       ])
       setItems(res.data.data || [])
       setCurrentMonthInsps(inspRes.data?.data || [])
+      if (Array.isArray(typesRes?.data?.data) && typesRes.data.data.length > 0) {
+        setEquipmentTypes(typesRes.data.data)
+      }
     } finally {
       setLoading(false)
     }
   }
+
+  const activeTypeOptions = equipmentTypes.length > 0
+    ? equipmentTypes.map(t => t.name)
+    : EQUIPMENT_TYPES
+  const dailyTypeNames = equipmentTypes.length > 0
+    ? equipmentTypes.filter(t => t.frequency === 'daily').map(t => t.name)
+    : null
 
   const currentMonthMap = buildMonthlyInspectionMap(currentMonthInsps)
   const todayDateStr = getBangkokTodayDate()
@@ -1001,8 +1018,8 @@ export default function EquipmentPage() {
 
   const itemTypeSet = new Set(pdScopedItems.map(e => e.type).filter(Boolean))
   const availableTypes = [
-    ...EQUIPMENT_TYPES.filter(t => itemTypeSet.has(t)),
-    ...[...itemTypeSet].filter(t => !EQUIPMENT_TYPES.includes(t))
+    ...activeTypeOptions.filter(t => itemTypeSet.has(t)),
+    ...[...itemTypeSet].filter(t => !activeTypeOptions.includes(t))
   ]
 
   useEffect(() => {
@@ -1065,13 +1082,26 @@ export default function EquipmentPage() {
           </p>
         </div>
 
-        {canEdit && (
-          <button
-            onClick={() => setModal('add')}
-            className="btn-primary py-2.5 px-4 rounded-2xl flex items-center justify-center gap-2 text-xs sm:text-sm font-bold shadow-md shadow-blue-500/20"
-          >
-            <Plus className="w-4 h-4" /> เพิ่มเครื่องใช้ไฟฟ้าใหม่
-          </button>
+        {(canEdit || isAdmin) && (
+          <div className="flex flex-wrap items-center gap-2">
+            {isAdmin && (
+              <button
+                type="button"
+                onClick={() => navigate('/equipment-types')}
+                className="btn-secondary py-2.5 px-3.5 rounded-2xl flex items-center justify-center gap-1.5 text-xs sm:text-sm font-bold"
+              >
+                <ListChecks className="w-4 h-4 text-indigo-600" /> ประเภท & เช็คลิสต์
+              </button>
+            )}
+            {canEdit && (
+              <button
+                onClick={() => setModal('add')}
+                className="btn-primary py-2.5 px-4 rounded-2xl flex items-center justify-center gap-2 text-xs sm:text-sm font-bold shadow-md shadow-blue-500/20"
+              >
+                <Plus className="w-4 h-4" /> เพิ่มเครื่องใช้ไฟฟ้าใหม่
+              </button>
+            )}
+          </div>
         )}
       </div>
 
@@ -1345,7 +1375,7 @@ export default function EquipmentPage() {
             const eqId = String(eq._id || eq.id)
             const monthEntry = currentMonthMap.get(eqId)
             const latestInsp = monthEntry?.latest || null
-            const isDaily = isDailyEquipment(eq)
+            const isDaily = isDailyEquipment(eq, dailyTypeNames)
             const alreadyChecked = isDaily
               ? Boolean(monthEntry?.datesSet?.has(todayDateStr))
               : Boolean(latestInsp)
@@ -1548,6 +1578,8 @@ export default function EquipmentPage() {
           defaultDepartment={deptFilter}
           defaultPdGroup={pdGroupFilter}
           defaultQaqcGroup={qaqcGroupFilter}
+          typeOptions={activeTypeOptions}
+          dailyTypes={dailyTypeNames}
           onClose={() => setModal(null)}
           onSaved={() => { setModal(null); load(); }}
         />

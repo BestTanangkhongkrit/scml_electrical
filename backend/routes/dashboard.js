@@ -12,6 +12,7 @@ const {
   compareInspectionActivity,
   pickLatestInspectionsByEquipment
 } = require('../utils/inspectionSummary');
+const { getDailyTypeSet } = require('../utils/equipmentTypeCatalog');
 
 const DEPARTMENTS = ['PD', 'HR', 'MT1', 'UT', 'MT2', 'QAQC', 'SCWH'];
 const DEPT_NAMES = {
@@ -44,11 +45,12 @@ router.get('/summary', protect, async (req, res) => {
     let pdBreakdown = null;
     let qaqcBreakdown = null;
 
-    // Fetch active equipment, month inspections, and sticker records in 3 batched queries
-    const [allActiveEquipments, allMonthInspections, allStickerRecords] = await Promise.all([
+    // Fetch active equipment, month inspections, sticker records, and daily equipment types in parallel
+    const [allActiveEquipments, allMonthInspections, allStickerRecords, dailyTypes] = await Promise.all([
       DB.Equipment.find({ isActive: true }),
       DB.Inspection.find({ inspectionMonth: month }),
-      DB.StickerRecord.find({ month })
+      DB.StickerRecord.find({ month }),
+      getDailyTypeSet()
     ]);
 
     const equipDeptMap = new Map();
@@ -83,11 +85,11 @@ router.get('/summary', protect, async (req, res) => {
       const deptInspections = inspsByDept.get(dept) || [];
       const stickerRecord = stickerByDept.get(dept) || null;
 
-      const rollup = summarizeEquipmentsForMonth(deptEquipments, deptInspections);
+      const rollup = summarizeEquipmentsForMonth(deptEquipments, deptInspections, dailyTypes);
       if (dept === 'PD') {
-        pdBreakdown = buildPdBreakdown(deptEquipments, deptInspections);
+        pdBreakdown = buildPdBreakdown(deptEquipments, deptInspections, dailyTypes);
       } else if (dept === 'QAQC') {
-        qaqcBreakdown = buildQaqcBreakdown(deptEquipments, deptInspections);
+        qaqcBreakdown = buildQaqcBreakdown(deptEquipments, deptInspections, dailyTypes);
       }
 
       const stickerActive = isStickerRecordActive(stickerRecord, deptEquipments, deptInspections);

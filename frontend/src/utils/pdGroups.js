@@ -94,9 +94,15 @@ export const PD_GROUP_PRESETS = [
   }
 ]
 
-export function isDailyEquipment(eq) {
+export function isDailyEquipment(eq, dailyTypes = null) {
   if (!eq) return false
   const type = String(eq.type || eq.equipmentCategory || '').trim()
+  if (dailyTypes instanceof Set) {
+    return dailyTypes.has(type) || eq.inspectionFrequency === 'daily'
+  }
+  if (Array.isArray(dailyTypes)) {
+    return dailyTypes.includes(type) || eq.inspectionFrequency === 'daily'
+  }
   return DAILY_EQUIPMENT_TYPES.includes(type) || eq.inspectionFrequency === 'daily'
 }
 

@@ -2,7 +2,7 @@ import { Outlet, NavLink, useNavigate } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext'
 import {
   LayoutDashboard, Zap, ClipboardCheck, Tag, UserCheck, LogOut,
-  Menu, X, Shield, User
+  Menu, X, Shield, User, ListChecks
 } from 'lucide-react'
 import { useState } from 'react'
 
@@ -12,6 +12,7 @@ const navItems = [
   { to: '/equipment', label: 'ทะเบียนอุปกรณ์', icon: Zap },
   { to: '/sticker', label: 'สติกเกอร์ความปลอดภัย', icon: Tag },
   { to: '/account', label: 'จัดการบัญชี (Account)', icon: UserCheck },
+  { to: '/equipment-types', label: 'จัดการประเภท & เช็คลิสต์', icon: ListChecks, adminOnly: true },
 ]
 
 const mobileBottomNav = [
@@ -60,7 +61,9 @@ export default function Layout() {
 
         {/* Sidebar Nav Links */}
         <nav className="px-3 py-4 flex-1 space-y-1 overflow-y-auto">
-          {navItems.map(({ to, label, icon: Icon }) => (
+          {navItems
+            .filter(item => !item.adminOnly || user?.role === 'admin')
+            .map(({ to, label, icon: Icon }) => (
             <NavLink
               key={to}
               to={to}
