@@ -22,10 +22,13 @@ const TABLE_SPECS = {
       role:            { col: 'role',             type: 'nvarchar', max: 30 },
       department:      { col: 'department',       type: 'nvarchar', max: 20 },
       responsibleArea: { col: 'responsible_area', type: 'nvarchar', max: 255 },
-      phone:           { col: 'phone',            type: 'nvarchar', max: 50 },
-      isActive:        { col: 'is_active',        type: 'bit' },
-      createdAt:       { col: 'created_at',       type: 'datetime2' },
-      updatedAt:       { col: 'updated_at',       type: 'datetime2' }
+      phone:              { col: 'phone',                type: 'nvarchar', max: 50 },
+      isActive:           { col: 'is_active',            type: 'bit' },
+      canAddEquipment:    { col: 'can_add_equipment',    type: 'nullableBit' },
+      canEditEquipment:   { col: 'can_edit_equipment',   type: 'nullableBit' },
+      canDeleteEquipment: { col: 'can_delete_equipment', type: 'nullableBit' },
+      createdAt:          { col: 'created_at',           type: 'datetime2' },
+      updatedAt:          { col: 'updated_at',           type: 'datetime2' }
     }
   },
   equipments: {
@@ -157,6 +160,7 @@ function getSqlType(spec) {
     case 'int':
       return sql.Int;
     case 'bit':
+    case 'nullableBit':
       return sql.Bit;
     case 'datetime2':
       return sql.DateTime2;
@@ -174,7 +178,7 @@ function serializeValue(spec, value) {
   if (spec.type === 'json') {
     return typeof value === 'string' ? value : JSON.stringify(value);
   }
-  if (spec.type === 'bit') {
+  if (spec.type === 'bit' || spec.type === 'nullableBit') {
     return value ? 1 : 0;
   }
   if (spec.type === 'int') {
@@ -214,7 +218,7 @@ function deserializeRow(tableName, row) {
       } catch {
         doc[jsKey] = [];
       }
-    } else if (fieldSpec.type === 'bit') {
+    } else if (fieldSpec.type === 'bit' || fieldSpec.type === 'nullableBit') {
       doc[jsKey] = Boolean(raw);
     } else if (fieldSpec.type === 'datetime2') {
       doc[jsKey] = raw instanceof Date ? raw.toISOString() : String(raw);

@@ -2,7 +2,8 @@ const express = require('express');
 const router = express.Router();
 const DB = require('../database');
 const azureStorage = require('../middleware/azureStorage');
-const { protect, authorize } = require('../middleware/auth');
+const { protect } = require('../middleware/auth');
+const { requireEquipmentPermission } = require('../utils/permissions');
 const {
   cleanupTempFiles,
   mergeRetainedAndUploadedPhotos,
@@ -150,10 +151,19 @@ router.get('/:id', protect, async (req, res) => {
   }
 });
 
-// POST /api/equipment — Admin/SHE only (supports JSON or multipart/form-data with optional photos)
-router.post('/', protect, authorize('admin', 'she'), handleEquipmentUpload, async (req, res) => {
+// POST /api/equipment — Users granted canAddEquipment (Admin/SHE default, or Admin-delegated representative)
+router.post('/', protect, requireEquipmentPermission('add'), handleEquipmentUpload, async (req, res) => {
   try {
-    const department = normalizeDepartment(req.body.department);
+    const userDept = req.user.department ? normalizeDepartment(req.user.department) : '';
+    const requestedDept = req.body.department ? normalizeDepartment(req.body.department) : userDept;
+    if (req.user.role === 'representative' && userDept && requestedDept && requestedDept !== userDept) {
+      cleanupTempFiles(req.files);
+      return res.status(403).json({
+        success: false,
+        message: 'ตัวแทนแผนกสามารถเพิ่มเครื่องใช้ไฟฟ้าได้เฉพาะในแผนกของตนเองเท่านั้น'
+      });
+    }
+    const department = req.user.role === 'representative' && userDept ? userDept : normalizeDepartment(req.body.department);
     const deptEquips = await DB.Equipment.find({ department });
     const check = checkEquipmentAssetId(deptEquips, {
       department,
@@ -217,8 +227,8 @@ router.post('/', protect, authorize('admin', 'she'), handleEquipmentUpload, asyn
   }
 });
 
-// PUT /api/equipment/:id — Admin/SHE only (supports JSON or multipart/form-data, moving departments & re-indexing assetId)
-router.put('/:id', protect, authorize('admin', 'she'), handleEquipmentUpload, async (req, res) => {
+// PUT /api/equipment/:id — Users granted canEditEquipment (supports JSON or multipart/form-data, moving departments & re-indexing assetId)
+router.put('/:id', protect, requireEquipmentPermission('edit'), handleEquipmentUpload, async (req, res) => {
   try {
     const current = await DB.Equipment.findById(req.params.id);
     if (!current || current.isActive === false) {
@@ -228,9 +238,25 @@ router.put('/:id', protect, authorize('admin', 'she'), handleEquipmentUpload, as
 
     const updateData = extractSanitizedEquipmentInput(req.body);
     const currentDepartment = normalizeDepartment(current.department);
+    const userDept = req.user.department ? normalizeDepartment(req.user.department) : '';
+    if (req.user.role === 'representative' && userDept && currentDepartment !== userDept) {
+      cleanupTempFiles(req.files);
+      return res.status(403).json({
+        success: false,
+        message: 'ตัวแทนแผนกสามารถแก้ไขอุปกรณ์ได้เฉพาะในแผนกของตนเองเท่านั้น'
+      });
+    }
+
     const nextDepartment = req.body.department
       ? normalizeDepartment(req.body.department)
       : currentDepartment;
+    if (req.user.role === 'representative' && userDept && nextDepartment !== currentDepartment) {
+      cleanupTempFiles(req.files);
+      return res.status(403).json({
+        success: false,
+        message: 'ตัวแทนแผนกไม่สามารถย้ายอุปกรณ์ข้ามแผนกได้'
+      });
+    }
     updateData.department = nextDepartment;
 
     const isMovingDepartment = nextDepartment !== currentDepartment;
@@ -360,12 +386,19 @@ router.put('/:id', protect, authorize('admin', 'she'), handleEquipmentUpload, as
   }
 });
 
-// PATCH /api/equipment/:id/status — Admin/SHE only (toggle / set temporary suspension)
-router.patch('/:id/status', protect, authorize('admin', 'she'), async (req, res) => {
+// PATCH /api/equipment/:id/status — Users granted canEditEquipment (toggle / set temporary suspension)
+router.patch('/:id/status', protect, requireEquipmentPermission('edit'), async (req, res) => {
   try {
     const eq = await DB.Equipment.findById(req.params.id);
     if (!eq || eq.isActive === false) {
       return res.status(404).json({ success: false, message: 'ไม่พบข้อมูลเครื่องใช้ไฟฟ้า' });
+    }
+    const userDept = req.user.department ? normalizeDepartment(req.user.department) : '';
+    if (req.user.role === 'representative' && userDept && normalizeDepartment(eq.department) !== userDept) {
+      return res.status(403).json({
+        success: false,
+        message: 'ตัวแทนแผนกสามารถเปลี่ยนสถานะอุปกรณ์ได้เฉพาะในแผนกของตนเองเท่านั้น'
+      });
     }
 
     const parsedSuspended = parseOptionalBoolean(req.body.isSuspended);
@@ -393,12 +426,19 @@ router.patch('/:id/status', protect, authorize('admin', 'she'), async (req, res)
   }
 });
 
-// DELETE /api/equipment/:id — Admin only
-router.delete('/:id', protect, authorize('admin'), async (req, res) => {
+// DELETE /api/equipment/:id — Users granted canDeleteEquipment
+router.delete('/:id', protect, requireEquipmentPermission('delete'), async (req, res) => {
   try {
     const eq = await DB.Equipment.findById(req.params.id);
     if (!eq || eq.isActive === false) {
       return res.status(404).json({ success: false, message: 'ไม่พบข้อมูลเครื่องใช้ไฟฟ้า' });
+    }
+    const userDept = req.user.department ? normalizeDepartment(req.user.department) : '';
+    if (req.user.role === 'representative' && userDept && normalizeDepartment(eq.department) !== userDept) {
+      return res.status(403).json({
+        success: false,
+        message: 'ตัวแทนแผนกสามารถลบอุปกรณ์ได้เฉพาะในแผนกของตนเองเท่านั้น'
+      });
     }
 
     const id = eq._id || eq.id;

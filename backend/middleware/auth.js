@@ -1,5 +1,6 @@
 const jwt = require('jsonwebtoken');
 const DB = require('../database');
+const { normalizeUserRole, resolveUserEquipmentPermissions } = require('../utils/permissions');
 
 const DEV_FALLBACK_SECRET = 'scml_jwt_secret_key_2024_electrical_safety';
 
@@ -17,8 +18,7 @@ function getJwtSecret() {
 }
 
 function normalizeRole(role) {
-  if (role === 'she_officer') return 'she';
-  return role || 'representative';
+  return normalizeUserRole(role);
 }
 
 exports.getJwtSecret = getJwtSecret;
@@ -39,6 +39,9 @@ exports.protect = async (req, res, next) => {
       return res.status(401).json({ success: false, message: 'บัญชีผู้ใช้ไม่มีในระบบหรือถูกระงับ' });
     }
     user.role = normalizeRole(user.role);
+    const perms = resolveUserEquipmentPermissions(user);
+    Object.assign(user, perms);
+    user.permissions = perms;
     req.user = user;
     next();
   } catch (err) {

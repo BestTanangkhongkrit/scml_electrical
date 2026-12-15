@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../../contexts/AuthContext'
 import api from '../../utils/api'
 import { DEPARTMENTS, DEPT_NAMES } from '../../utils/constants'
+import { getDefaultEquipmentPermissions, getUserEquipmentPermissions } from '../../utils/permissions'
 import toast from 'react-hot-toast'
 import {
   User, Shield, KeyRound, Save, Plus, Pencil, UserX, UserCheck,
@@ -138,6 +139,25 @@ export default function ManageAccountPage() {
       loadUsers()
     } catch (err) {
       toast.error(err.response?.data?.message || 'เกิดข้อผิดพลาด')
+    }
+  }
+
+  const handleToggleEquipmentPermission = async (targetUser, permKey, permLabel) => {
+    if (!isAdmin) {
+      toast.error('เฉพาะผู้ดูแลระบบ (Admin) เท่านั้นที่สามารถกำหนดสิทธิ์ได้')
+      return
+    }
+    if (targetUser.role === 'admin') return
+    const currentPerms = getUserEquipmentPermissions(targetUser)
+    const nextVal = !currentPerms[permKey]
+    try {
+      await api.put(`/users/${targetUser._id || targetUser.id}`, { [permKey]: nextVal })
+      toast.success(
+        `${nextVal ? 'เปิด' : 'ปิด'}สิทธิ์ "${permLabel}" ให้ ${targetUser.name} เรียบร้อย`
+      )
+      loadUsers()
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'ไม่สามารถอัปเดตสิทธิ์ได้')
     }
   }
 
@@ -449,12 +469,36 @@ export default function ManageAccountPage() {
                     <th className="p-3">Username</th>
                     <th className="p-3">แผนก & พื้นที่รับผิดชอบ</th>
                     <th className="p-3">สิทธิ์ (Role)</th>
+                    <th className="p-3">สิทธิ์จัดการอุปกรณ์ (เพิ่ม / แก้ไข / ลบ)</th>
                     <th className="p-3 text-center">สถานะ</th>
                     {isAdmin && <th className="p-3 text-right">จัดการ</th>}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100">
-                  {filteredUsers.map(u => (
+                  {filteredUsers.map(u => {
+                    const perms = getUserEquipmentPermissions(u)
+                    const permButtons = [
+                      {
+                        key: 'canAddEquipment',
+                        short: 'เพิ่ม',
+                        label: 'เพิ่มอุปกรณ์',
+                        activeCls: 'bg-emerald-100 text-emerald-800 border-emerald-300'
+                      },
+                      {
+                        key: 'canEditEquipment',
+                        short: 'แก้ไข',
+                        label: 'แก้ไขอุปกรณ์',
+                        activeCls: 'bg-blue-100 text-blue-800 border-blue-300'
+                      },
+                      {
+                        key: 'canDeleteEquipment',
+                        short: 'ลบ',
+                        label: 'ลบอุปกรณ์',
+                        activeCls: 'bg-rose-100 text-rose-800 border-rose-300'
+                      }
+                    ]
+
+                    return (
                     <tr key={u._id || u.id} className="hover:bg-gray-50/50 transition-colors">
                       <td className="p-3">
                         <div className="font-semibold text-gray-800">{u.name}</div>
@@ -470,6 +514,46 @@ export default function ManageAccountPage() {
                           {ROLE_LABELS[u.role] || u.role}
                         </span>
                       </td>
+                      <td className="p-3">
+                        {u.role === 'admin' ? (
+                          <span className="inline-block text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-purple-50 text-purple-700 border border-purple-200 whitespace-nowrap">
+                            ครบทุกสิทธิ์ (Admin)
+                          </span>
+                        ) : (
+                          <div className="flex flex-wrap gap-1.5">
+                            {permButtons.map(pb => {
+                              const enabled = Boolean(perms[pb.key])
+                              if (isAdmin) {
+                                return (
+                                  <button
+                                    key={pb.key}
+                                    type="button"
+                                    onClick={() => handleToggleEquipmentPermission(u, pb.key, pb.label)}
+                                    title={`คลิกเพื่อ${enabled ? 'ปิด' : 'เปิด'}สิทธิ์${pb.label}`}
+                                    className={`px-2 py-0.5 rounded-lg text-[11px] font-bold border transition-all whitespace-nowrap ${
+                                      enabled
+                                        ? `${pb.activeCls} hover:opacity-85`
+                                        : 'bg-gray-50 text-gray-400 border-gray-200 hover:border-gray-300 hover:text-gray-600'
+                                    }`}
+                                  >
+                                    {enabled ? '✓ ' : ''}{pb.short}
+                                  </button>
+                                )
+                              }
+                              return (
+                                <span
+                                  key={pb.key}
+                                  className={`px-2 py-0.5 rounded-lg text-[11px] font-semibold border whitespace-nowrap ${
+                                    enabled ? pb.activeCls : 'bg-gray-50 text-gray-400 border-gray-200'
+                                  }`}
+                                >
+                                  {enabled ? '✓ ' : ''}{pb.short}
+                                </span>
+                              )
+                            })}
+                          </div>
+                        )}
+                      </td>
                       <td className="p-3 text-center">
                         <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${
                           u.isActive ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'
@@ -482,7 +566,7 @@ export default function ManageAccountPage() {
                           <button
                             onClick={() => setUserModal({ mode: 'edit', data: u })}
                             className="p-1.5 hover:bg-blue-50 text-blue-600 rounded-lg"
-                            title="แก้ไขข้อมูล"
+                            title="แก้ไขข้อมูลและสิทธิ์"
                           >
                             <Pencil className="w-4 h-4" />
                           </button>
@@ -498,7 +582,8 @@ export default function ManageAccountPage() {
                         </td>
                       )}
                     </tr>
-                  ))}
+                    )
+                  })}
                 </tbody>
               </table>
             </div>
@@ -621,18 +706,32 @@ export default function ManageAccountPage() {
 
 function UserEditModal({ modal, onClose, onSaved }) {
   const isCreate = modal.mode === 'create'
-  const [form, setForm] = useState(modal.data || {})
+  const [form, setForm] = useState(() => {
+    const data = modal.data || {}
+    const perms = getUserEquipmentPermissions(data)
+    return { ...data, ...perms }
+  })
   const [saving, setSaving] = useState(false)
 
   const handleSubmit = async (e) => {
     e.preventDefault()
     setSaving(true)
     try {
+      const payload = {
+        ...form,
+        ...(form.role === 'admin'
+          ? { canAddEquipment: true, canEditEquipment: true, canDeleteEquipment: true }
+          : {
+              canAddEquipment: Boolean(form.canAddEquipment),
+              canEditEquipment: Boolean(form.canEditEquipment),
+              canDeleteEquipment: Boolean(form.canDeleteEquipment)
+            })
+      }
       if (isCreate) {
-        await api.post('/users', form)
+        await api.post('/users', payload)
         toast.success('สร้างบัญชีผู้ใช้ใหม่สำเร็จ')
       } else {
-        await api.put(`/users/${modal.data._id || modal.data.id}`, form)
+        await api.put(`/users/${modal.data._id || modal.data.id}`, payload)
         toast.success('อัปเดตข้อมูลบัญชีสำเร็จ')
       }
       onSaved()
@@ -719,7 +818,11 @@ function UserEditModal({ modal, onClose, onSaved }) {
               <select
                 className="input text-sm"
                 value={form.role || 'representative'}
-                onChange={e => setForm(p => ({ ...p, role: e.target.value }))}
+                onChange={e => {
+                  const nextRole = e.target.value
+                  const defaults = getDefaultEquipmentPermissions(nextRole)
+                  setForm(p => ({ ...p, role: nextRole, ...defaults }))
+                }}
               >
                 <option value="representative">ตัวแทนแผนก (Representative)</option>
                 <option value="she">เจ้าหน้าที่ จป. (SHE)</option>
@@ -753,6 +856,63 @@ function UserEditModal({ modal, onClose, onSaved }) {
               value={form.responsibleArea || ''}
               onChange={e => setForm(p => ({ ...p, responsibleArea: e.target.value }))}
             />
+          </div>
+
+          {/* Per-user Equipment Permissions */}
+          <div className="p-3.5 rounded-2xl border border-blue-200 bg-blue-50/50 space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-bold text-blue-950 flex items-center gap-1.5">
+                <Shield className="w-3.5 h-3.5 text-blue-600" />
+                สิทธิ์จัดการอุปกรณ์ของผู้ตรวจรายคน
+              </span>
+              {form.role === 'representative' && (
+                <span className="text-[10px] font-semibold text-blue-700 bg-white px-2 py-0.5 rounded-full border border-blue-200">
+                  เฉพาะแผนก {form.department || '-'}
+                </span>
+              )}
+            </div>
+
+            {form.role === 'admin' ? (
+              <p className="text-xs text-blue-800 bg-white/80 rounded-xl p-2.5 border border-blue-100">
+                บัญชีผู้ดูแลระบบ (Admin) ได้รับสิทธิ์ในการเพิ่ม แก้ไข และลบอุปกรณ์ทั้งหมดโดยอัตโนมัติ
+              </p>
+            ) : (
+              <div className="space-y-2">
+                {[
+                  {
+                    key: 'canAddEquipment',
+                    title: 'สิทธิ์ในการเพิ่มอุปกรณ์',
+                    desc: 'สามารถลงทะเบียนเครื่องใช้ไฟฟ้าใหม่เข้าทะเบียนอุปกรณ์ได้'
+                  },
+                  {
+                    key: 'canEditEquipment',
+                    title: 'สิทธิ์ในการแก้ไขอุปกรณ์',
+                    desc: 'สามารถแก้ไขข้อมูล รูปภาพ และเปิด/งดใช้งานอุปกรณ์ชั่วคราวได้'
+                  },
+                  {
+                    key: 'canDeleteEquipment',
+                    title: 'สิทธิ์ในการลบอุปกรณ์',
+                    desc: 'สามารถลบรายการอุปกรณ์ออกจากทะเบียนได้'
+                  }
+                ].map(item => (
+                  <label
+                    key={item.key}
+                    className="flex items-start gap-2.5 p-2 rounded-xl bg-white border border-gray-200 cursor-pointer hover:border-blue-300 transition-colors text-xs"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={Boolean(form[item.key])}
+                      onChange={e => setForm(p => ({ ...p, [item.key]: e.target.checked }))}
+                      className="mt-0.5 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                    />
+                    <div>
+                      <div className="font-bold text-gray-800">{item.title}</div>
+                      <div className="text-[11px] text-gray-500">{item.desc}</div>
+                    </div>
+                  </label>
+                ))}
+              </div>
+            )}
           </div>
 
           <div className="flex gap-2 pt-3">

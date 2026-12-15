@@ -42,6 +42,18 @@ const userSchema = new mongoose.Schema({
   isActive: {
     type: Boolean,
     default: true
+  },
+  canAddEquipment: {
+    type: Boolean,
+    default: null
+  },
+  canEditEquipment: {
+    type: Boolean,
+    default: null
+  },
+  canDeleteEquipment: {
+    type: Boolean,
+    default: null
   }
 }, { timestamps: true });
 

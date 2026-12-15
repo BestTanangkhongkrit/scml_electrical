@@ -2,7 +2,8 @@ const express = require('express');
 const router = express.Router();
 const jwt = require('jsonwebtoken');
 const DB = require('../database');
-const { protect, getJwtSecret, normalizeRole } = require('../middleware/auth');
+const { protect, getJwtSecret } = require('../middleware/auth');
+const { buildAuthUserPayload } = require('../utils/permissions');
 
 const signToken = (id) =>
   jwt.sign({ id }, getJwtSecret(), {
@@ -61,16 +62,7 @@ router.post('/register', async (req, res) => {
       success: true,
       message: 'ลงทะเบียนผู้ใช้งานสำเร็จ',
       token,
-      user: {
-        id: newUser._id || newUser.id,
-        name: newUser.name,
-        username: newUser.username,
-        role: newUser.role,
-        department: newUser.department,
-        responsibleArea: newUser.responsibleArea,
-        employeeId: newUser.employeeId,
-        phone: newUser.phone
-      }
+      user: buildAuthUserPayload(newUser)
     });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
@@ -96,16 +88,7 @@ router.post('/login', async (req, res) => {
     res.json({
       success: true,
       token,
-      user: {
-        id: user._id || user.id,
-        name: user.name,
-        username: user.username,
-        role: normalizeRole(user.role),
-        department: user.department,
-        responsibleArea: user.responsibleArea || '',
-        employeeId: user.employeeId,
-        phone: user.phone || ''
-      }
+      user: buildAuthUserPayload(user)
     });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
@@ -116,16 +99,7 @@ router.post('/login', async (req, res) => {
 router.get('/me', protect, (req, res) => {
   res.json({
     success: true,
-    user: {
-      id: req.user._id || req.user.id,
-      name: req.user.name,
-      username: req.user.username,
-      role: req.user.role,
-      department: req.user.department,
-      responsibleArea: req.user.responsibleArea || '',
-      employeeId: req.user.employeeId,
-      phone: req.user.phone || ''
-    }
+    user: buildAuthUserPayload(req.user)
   });
 });
 
@@ -143,16 +117,7 @@ router.put('/profile', protect, async (req, res) => {
     res.json({
       success: true,
       message: 'อัปเดตข้อมูลบัญชีสำเร็จ',
-      user: {
-        id: updated._id || updated.id,
-        name: updated.name,
-        username: updated.username,
-        role: updated.role,
-        department: updated.department,
-        responsibleArea: updated.responsibleArea || '',
-        employeeId: updated.employeeId,
-        phone: updated.phone || ''
-      }
+      user: buildAuthUserPayload(updated)
     });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });

@@ -3,12 +3,17 @@ const router = express.Router();
 const DB = require('../database');
 const bcrypt = require('bcryptjs');
 const { protect, authorize } = require('../middleware/auth');
+const {
+  normalizeUserRole,
+  buildAuthUserPayload,
+  extractPermissionOverridesFromBody
+} = require('../utils/permissions');
 
 // GET /api/users — Admin/SHE only
 router.get('/', protect, authorize('admin', 'she'), async (req, res) => {
   try {
     const users = await DB.User.find().select('-password').sort({ createdAt: -1 });
-    res.json({ success: true, count: users.length, data: users });
+    res.json({ success: true, count: users.length, data: users.map(buildAuthUserPayload) });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
   }
@@ -17,27 +22,57 @@ router.get('/', protect, authorize('admin', 'she'), async (req, res) => {
 // POST /api/users — Admin only
 router.post('/', protect, authorize('admin'), async (req, res) => {
   try {
-    const { employeeId, name, username, password, role, department, responsibleArea, phone, isActive } = req.body;
-    
-    // Check duplicate
-    const existing = await DB.User.findOne({ username: username.toLowerCase() });
+    const {
+      employeeId,
+      name,
+      username,
+      password,
+      role,
+      department,
+      responsibleArea,
+      phone,
+      isActive
+    } = req.body;
+
+    if (!employeeId || !name || !username || !password) {
+      return res.status(400).json({
+        success: false,
+        message: 'กรุณากรอกข้อมูลที่จำเป็นให้ครบถ้วน (ชื่อ-นามสกุล, รหัสพนักงาน, Username, รหัสผ่าน)'
+      });
+    }
+
+    const normalizedUsername = String(username).trim().toLowerCase();
+    const existing = await DB.User.findOne({ username: normalizedUsername });
     if (existing) {
       return res.status(400).json({ success: false, message: 'Username นี้ถูกใช้งานแล้ว' });
     }
 
+    const existingEmp = await DB.User.findOne({ employeeId: String(employeeId).trim() });
+    if (existingEmp) {
+      return res.status(400).json({ success: false, message: 'รหัสพนักงานนี้มีในระบบแล้ว' });
+    }
+
+    const assignedRole = normalizeUserRole(role || 'representative');
+    const permOverrides = extractPermissionOverridesFromBody(req.body, assignedRole);
+
     const user = await DB.User.create({
-      employeeId,
-      name,
-      username: username.toLowerCase(),
+      employeeId: String(employeeId).trim(),
+      name: String(name).trim(),
+      username: normalizedUsername,
       password,
-      role: role || 'representative',
+      role: assignedRole,
       department: department || null,
       responsibleArea: responsibleArea || '',
       phone: phone || '',
-      isActive: isActive !== undefined ? isActive : true
+      isActive: isActive !== undefined ? Boolean(isActive) : true,
+      ...permOverrides
     });
 
-    res.status(201).json({ success: true, message: 'สร้างบัญชีผู้ใช้สำเร็จ', data: user });
+    res.status(201).json({
+      success: true,
+      message: 'สร้างบัญชีผู้ใช้สำเร็จ',
+      data: buildAuthUserPayload(user)
+    });
   } catch (err) {
     res.status(400).json({ success: false, message: err.message });
   }
@@ -46,17 +81,45 @@ router.post('/', protect, authorize('admin'), async (req, res) => {
 // PUT /api/users/:id — Admin only
 router.put('/:id', protect, authorize('admin'), async (req, res) => {
   try {
-    const { password, ...updateData } = req.body;
-
-    // If new password provided
-    if (password && password.trim().length >= 6) {
-      const salt = await bcrypt.genSalt(10);
-      updateData.password = await bcrypt.hash(password.trim(), salt);
+    const current = await DB.User.findById(req.params.id);
+    if (!current) {
+      return res.status(404).json({ success: false, message: 'ไม่พบผู้ใช้งาน' });
     }
+
+    const updateData = {};
+    if (req.body.employeeId !== undefined) updateData.employeeId = String(req.body.employeeId).trim();
+    if (req.body.name !== undefined) updateData.name = String(req.body.name).trim();
+    if (req.body.department !== undefined) updateData.department = req.body.department || null;
+    if (req.body.responsibleArea !== undefined) updateData.responsibleArea = String(req.body.responsibleArea || '');
+    if (req.body.phone !== undefined) updateData.phone = String(req.body.phone || '');
+    if (req.body.isActive !== undefined) updateData.isActive = Boolean(req.body.isActive);
+
+    const nextRole = req.body.role !== undefined
+      ? normalizeUserRole(req.body.role)
+      : normalizeUserRole(current.role);
+    if (req.body.role !== undefined) {
+      updateData.role = nextRole;
+    }
+
+    if (req.body.password && String(req.body.password).trim().length > 0) {
+      if (String(req.body.password).trim().length < 6) {
+        return res.status(400).json({ success: false, message: 'รหัสผ่านต้องมีความยาวอย่างน้อย 6 ตัวอักษร' });
+      }
+      const salt = await bcrypt.genSalt(10);
+      updateData.password = await bcrypt.hash(String(req.body.password).trim(), salt);
+    }
+
+    const permOverrides = extractPermissionOverridesFromBody(req.body, nextRole);
+    Object.assign(updateData, permOverrides);
 
     const user = await DB.User.findByIdAndUpdate(req.params.id, updateData, { new: true });
     if (!user) return res.status(404).json({ success: false, message: 'ไม่พบผู้ใช้งาน' });
-    res.json({ success: true, message: 'อัปเดตข้อมูลบัญชีสำเร็จ', data: user });
+
+    res.json({
+      success: true,
+      message: 'อัปเดตข้อมูลบัญชีสำเร็จ',
+      data: buildAuthUserPayload(user)
+    });
   } catch (err) {
     res.status(400).json({ success: false, message: err.message });
   }
@@ -81,7 +144,7 @@ router.post('/:id/reset-password', protect, authorize('admin'), async (req, res)
   }
 });
 
-// DELETE /api/users/:id — Admin only (toggle active or deactivate)
+// DELETE /api/users/:id — Admin only (deactivate user)
 router.delete('/:id', protect, authorize('admin'), async (req, res) => {
   try {
     const user = await DB.User.findByIdAndUpdate(req.params.id, { isActive: false }, { new: true });

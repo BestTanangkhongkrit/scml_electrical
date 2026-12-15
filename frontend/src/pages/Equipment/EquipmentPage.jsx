@@ -9,6 +9,7 @@ import InspectionEditHistoryBox from '../../components/InspectionEditHistoryBox'
 import ReinspectConfirmModal from '../../components/ReinspectConfirmModal'
 import { buildMonthlyInspectionMap } from '../../utils/inspectionStatus'
 import { DEPARTMENTS, DEPT_NAMES, DEPT_SHORT_NAMES, formatDate, getCurrentMonth } from '../../utils/constants'
+import { getUserEquipmentPermissions } from '../../utils/permissions'
 import { ALL_32_EQUIPMENT_TYPES } from '../../utils/checklists'
 import {
   PD_SUB_DEPARTMENTS,
@@ -926,7 +927,10 @@ export default function EquipmentPage() {
   const [equipmentTypes, setEquipmentTypes] = useState([])
   const [reinspectTarget, setReinspectTarget] = useState(null)
 
-  const canEdit = user.role === 'admin' || user.role === 'she'
+  const equipPerms = getUserEquipmentPermissions(user)
+  const canAddEquipment = equipPerms.canAddEquipment
+  const canEditEquipment = equipPerms.canEditEquipment
+  const canDeleteEquipment = equipPerms.canDeleteEquipment
   const isAdmin = user.role === 'admin'
 
   const load = async () => {
@@ -1082,7 +1086,7 @@ export default function EquipmentPage() {
           </p>
         </div>
 
-        {(canEdit || isAdmin) && (
+        {(canAddEquipment || isAdmin) && (
           <div className="flex flex-wrap items-center gap-2">
             {isAdmin && (
               <button
@@ -1093,7 +1097,7 @@ export default function EquipmentPage() {
                 <ListChecks className="w-4 h-4 text-indigo-600" /> ประเภท & เช็คลิสต์
               </button>
             )}
-            {canEdit && (
+            {canAddEquipment && (
               <button
                 onClick={() => setModal('add')}
                 className="btn-primary py-2.5 px-4 rounded-2xl flex items-center justify-center gap-2 text-xs sm:text-sm font-bold shadow-md shadow-blue-500/20"
@@ -1530,38 +1534,44 @@ export default function EquipmentPage() {
                   </button>
                 </div>
 
-                {canEdit && (
+                {(canEditEquipment || canDeleteEquipment) && (
                   <div className="flex items-center gap-1">
-                    <button
-                      onClick={() => handleToggleStatus(eq)}
-                      className={`p-1.5 rounded-lg border transition-colors ${
-                        eq.isSuspended
-                          ? 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border-emerald-200'
-                          : 'bg-amber-50 text-amber-700 hover:bg-amber-100 border-amber-200'
-                      }`}
-                      title={eq.isSuspended ? 'เปิดใช้งานอุปกรณ์' : 'ปิด / งดใช้งานชั่วคราว'}
-                      aria-label={eq.isSuspended ? 'เปิดใช้งานอุปกรณ์' : 'ปิด / งดใช้งานชั่วคราว'}
-                    >
-                      {eq.isSuspended ? (
-                        <PlayCircle className="w-4 h-4" />
-                      ) : (
-                        <PauseCircle className="w-4 h-4" />
-                      )}
-                    </button>
-                    <button
-                      onClick={() => setModal(eq)}
-                      className="p-1.5 text-gray-500 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
-                      title="แก้ไข / ย้ายแผนก"
-                    >
-                      <Pencil className="w-4 h-4" />
-                    </button>
-                    <button
-                      onClick={() => handleDelete(eq._id || eq.id, eq.assetId)}
-                      className="p-1.5 text-gray-500 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
-                      title="ลบ"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
+                    {canEditEquipment && (
+                      <>
+                        <button
+                          onClick={() => handleToggleStatus(eq)}
+                          className={`p-1.5 rounded-lg border transition-colors ${
+                            eq.isSuspended
+                              ? 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border-emerald-200'
+                              : 'bg-amber-50 text-amber-700 hover:bg-amber-100 border-amber-200'
+                          }`}
+                          title={eq.isSuspended ? 'เปิดใช้งานอุปกรณ์' : 'ปิด / งดใช้งานชั่วคราว'}
+                          aria-label={eq.isSuspended ? 'เปิดใช้งานอุปกรณ์' : 'ปิด / งดใช้งานชั่วคราว'}
+                        >
+                          {eq.isSuspended ? (
+                            <PlayCircle className="w-4 h-4" />
+                          ) : (
+                            <PauseCircle className="w-4 h-4" />
+                          )}
+                        </button>
+                        <button
+                          onClick={() => setModal(eq)}
+                          className="p-1.5 text-gray-500 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
+                          title={user.role === 'representative' ? 'แก้ไขข้อมูลอุปกรณ์' : 'แก้ไข / ย้ายแผนก'}
+                        >
+                          <Pencil className="w-4 h-4" />
+                        </button>
+                      </>
+                    )}
+                    {canDeleteEquipment && (
+                      <button
+                        onClick={() => handleDelete(eq._id || eq.id, eq.assetId)}
+                        className="p-1.5 text-gray-500 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
+                        title="ลบ"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    )}
                   </div>
                 )}
               </div>

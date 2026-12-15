@@ -162,6 +162,13 @@ class SqlTable {
       if (cloned.sortOrder === undefined) cloned.sortOrder = 100;
     }
     if (this.name === 'users') {
+      for (const permKey of ['canAddEquipment', 'canEditEquipment', 'canDeleteEquipment']) {
+        if (cloned[permKey] === undefined || cloned[permKey] === null) {
+          cloned[permKey] = null;
+        } else {
+          cloned[permKey] = Boolean(cloned[permKey]);
+        }
+      }
       cloned.matchPassword = async function (entered) {
         return await bcrypt.compare(entered, this.password);
       };
