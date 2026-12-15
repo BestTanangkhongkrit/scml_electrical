@@ -434,24 +434,35 @@ export default function InspectionFormPage() {
           </div>
 
           {Array.isArray(equipment.photos) && equipment.photos.length > 0 && (
-            <div className="bg-white/10 p-3 rounded-2xl backdrop-blur-sm border border-white/5 sm:col-span-2 md:col-span-3">
-              <div className="flex items-center gap-1.5 text-blue-200 text-xs mb-2">
-                <ImageIcon className="w-3.5 h-3.5" /> รูปภาพประกอบเครื่องใช้ไฟฟ้า ({equipment.photos.length} ภาพ)
+            <div className="bg-white/10 p-3.5 rounded-2xl backdrop-blur-sm border border-white/10 sm:col-span-2 md:col-span-3">
+              <div className="flex items-center justify-between gap-2 text-blue-200 text-xs mb-2.5">
+                <span className="flex items-center gap-1.5 font-semibold">
+                  <ImageIcon className="w-3.5 h-3.5" /> รูปภาพประกอบเครื่องใช้ไฟฟ้า ({equipment.photos.length} ภาพ)
+                </span>
+                <span className="text-[11px] text-blue-200/80">แตะที่รูปเพื่อขยายเต็มจอ</span>
               </div>
-              <div className="flex items-center gap-2 overflow-x-auto pb-0.5">
+              <div className={equipment.photos.length === 1 ? 'flex justify-start' : 'flex items-center gap-3 overflow-x-auto pb-1'}>
                 {equipment.photos.map((src, i) => (
                   <button
                     key={i}
                     type="button"
                     onClick={() => setPhotoViewerIndex(i)}
-                    className="w-16 h-16 rounded-xl overflow-hidden border border-white/25 hover:border-white flex-shrink-0 transition-all"
-                    title="คลิกเพื่อดูรูปภาพขนาดใหญ่"
+                    className={`relative rounded-2xl overflow-hidden border-2 border-white/25 hover:border-white flex-shrink-0 transition-all group bg-slate-900/40 ${
+                      equipment.photos.length === 1
+                        ? 'w-full max-w-sm h-48 sm:h-52'
+                        : 'w-44 h-36 sm:w-48 sm:h-40'
+                    }`}
+                    title="แตะเพื่อดูรูปภาพขนาดใหญ่"
                   >
                     <img
                       src={resolveAssetUrl(src)}
                       alt={`${equipment.name} ${i + 1}`}
-                      className="w-full h-full object-cover"
+                      className="w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-200"
                     />
+                    <span className="absolute bottom-2 right-2 px-2.5 py-1 rounded-full bg-black/70 text-white text-[11px] font-bold flex items-center gap-1 backdrop-blur-xs">
+                      <ImageIcon className="w-3 h-3" />
+                      {equipment.photos.length > 1 ? `${i + 1}/${equipment.photos.length} · ขยาย` : 'ขยายรูป'}
+                    </span>
                   </button>
                 ))}
               </div>
