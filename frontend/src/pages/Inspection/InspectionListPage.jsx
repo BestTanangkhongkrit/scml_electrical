@@ -415,8 +415,15 @@ export default function InspectionListPage() {
     return true
   })
 
+  const hasDeptFilterDropdown = user?.role !== 'representative' || !user?.department || (activeTab === 'daily' && allowCrossDeptPicker)
+  const hasPdSubFilters = deptFilter === 'PD' || user?.department === 'PD'
+  const hasQaqcSubFilters = deptFilter === 'QAQC' || user?.department === 'QAQC'
+  const hasSingleRowFreqSelect = !hasDeptFilterDropdown && !hasPdSubFilters && !hasQaqcSubFilters
+  const filterControlCls =
+    'w-full h-10 px-3 rounded-xl border border-gray-300 bg-white text-xs sm:text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent'
+
   return (
-    <div className="space-y-6 max-w-6xl mx-auto pb-16">
+    <div className="space-y-4 sm:space-y-5 max-w-6xl mx-auto pb-16">
       {/* Page Header & Quick Action */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-5 rounded-3xl border border-gray-200/80 shadow-sm">
         <div>
@@ -436,174 +443,194 @@ export default function InspectionListPage() {
       </div>
 
       {/* Filter Bar */}
-      <div className="bg-white p-4 rounded-2xl border border-gray-200/80 shadow-sm flex flex-wrap gap-2.5 items-center">
-        <div className="relative flex-1 min-w-[200px]">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
-          <input
-            className="input pl-9 text-xs sm:text-sm py-2"
-            placeholder="ค้นหาตามรหัสเครื่อง, ชื่อ, ผู้ตรวจ, พื้นที่..."
-            value={search}
-            onChange={e => setSearch(e.target.value)}
-          />
+      <div className="bg-white p-3.5 sm:p-4 rounded-2xl border border-gray-200/80 shadow-sm">
+        <div className="grid grid-cols-2 sm:grid-cols-4 lg:flex lg:flex-wrap lg:items-center gap-2.5">
+          <div className="relative col-span-2 sm:col-span-4 lg:flex-1 lg:min-w-[220px]">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
+            <input
+              className={`${filterControlCls} pl-9`}
+              placeholder="ค้นหาตามรหัสเครื่อง, ชื่อ, ผู้ตรวจ, พื้นที่..."
+              value={search}
+              onChange={e => setSearch(e.target.value)}
+            />
+          </div>
+
+          <div className="col-span-1 lg:w-44">
+            <input
+              type="month"
+              value={month}
+              onChange={e => setMonth(e.target.value)}
+              className={`${filterControlCls} appearance-none`}
+            />
+          </div>
+
+          {hasDeptFilterDropdown && (
+            <div className="col-span-1 lg:w-48">
+              <select
+                className={filterControlCls}
+                value={deptFilter}
+                onChange={e => {
+                  const next = e.target.value
+                  setDeptFilter(next)
+                  setPdSubFilter('')
+                  setPdZoneFilter('')
+                }}
+              >
+                <option value="">ทุกแผนก ({departments.length} แผนก)</option>
+                {departments.map(d => (
+                  <option key={d.code} value={d.code}>{d.code} — {d.name}</option>
+                ))}
+              </select>
+            </div>
+          )}
+
+          {activeTab === 'daily' && isDeptScopedRep && (
+            <div className={hasDeptFilterDropdown ? 'col-span-2 sm:col-span-2 lg:w-auto' : 'col-span-1 sm:col-span-2 lg:w-auto'}>
+              <button
+                type="button"
+                onClick={() => {
+                  setAllowCrossDeptPicker(v => !v)
+                  setDeptFilter('')
+                  setPdSubFilter('')
+                }}
+                className={`w-full h-10 px-3 rounded-xl text-xs font-bold border transition-all flex items-center justify-center gap-1.5 whitespace-nowrap ${
+                  allowCrossDeptPicker
+                    ? 'bg-amber-100 text-amber-900 border-amber-300 shadow-xs'
+                    : 'bg-gray-50 text-gray-700 border-gray-200 hover:bg-amber-50 hover:text-amber-800'
+                }`}
+              >
+                <ShieldAlert className="w-3.5 h-3.5 text-amber-600 flex-shrink-0" />
+                <span className="truncate">{allowCrossDeptPicker ? 'โหมดตรวจแทน (เปิดอยู่)' : 'ตรวจแทนแผนกอื่น'}</span>
+              </button>
+            </div>
+          )}
+
+          {hasPdSubFilters && (
+            <>
+              <div className="col-span-1 lg:w-44">
+                <select
+                  className={`${filterControlCls} bg-indigo-50/50 border-indigo-200`}
+                  value={pdSubFilter}
+                  onChange={e => setPdSubFilter(e.target.value)}
+                >
+                  <option value="">PD1 & PD2 (ทั้งหมด)</option>
+                  {PD_SUB_DEPARTMENTS.map(sub => (
+                    <option key={sub} value={sub}>{sub} — ฝ่ายผลิต {sub.replace('PD', '')}</option>
+                  ))}
+                </select>
+              </div>
+
+              {activeTab === 'list' && (
+                <div className="col-span-1 lg:w-44">
+                  <select
+                    className={`${filterControlCls} bg-indigo-50/50 border-indigo-200`}
+                    value={pdZoneFilter}
+                    onChange={e => setPdZoneFilter(e.target.value)}
+                  >
+                    <option value="">ทุกฝั่ง (Mixing / Packing)</option>
+                    {PD_WORK_ZONES.map(z => (
+                      <option key={z} value={z}>ฝั่ง {z}</option>
+                    ))}
+                  </select>
+                </div>
+              )}
+            </>
+          )}
+
+          {hasQaqcSubFilters && (
+            <>
+              <div className="col-span-1 lg:w-44">
+                <select
+                  className={`${filterControlCls} bg-pink-50/60 border-pink-200`}
+                  value={pdSubFilter}
+                  onChange={e => {
+                    const nextSub = e.target.value
+                    setPdSubFilter(nextSub)
+                    if (nextSub !== 'QC') setPdZoneFilter('')
+                  }}
+                >
+                  <option value="">QA & QC (ทั้งหมด)</option>
+                  {QAQC_SUB_DEPARTMENTS.map(sub => (
+                    <option key={sub} value={sub}>
+                      {sub === 'QA' ? 'QA — ประกันคุณภาพ (ไม่แยก)' : 'QC — ควบคุมคุณภาพ'}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {activeTab === 'list' && pdSubFilter !== 'QA' && (
+                <div className="col-span-1 lg:w-44">
+                  <select
+                    className={`${filterControlCls} bg-pink-50/60 border-pink-200`}
+                    value={pdZoneFilter}
+                    onChange={e => setPdZoneFilter(e.target.value)}
+                  >
+                    <option value="">ทุกกลุ่ม QC (QC1 / QC2)</option>
+                    {QC_WORK_ZONES.map(z => (
+                      <option key={z} value={z}>{z}</option>
+                    ))}
+                  </select>
+                </div>
+              )}
+            </>
+          )}
+
+          {activeTab === 'list' && (
+            <>
+              <div className="col-span-1 lg:w-36">
+                <select
+                  className={filterControlCls}
+                  value={resultFilter}
+                  onChange={e => setResultFilter(e.target.value)}
+                >
+                  <option value="">ผลตรวจทั้งหมด</option>
+                  <option value="pass">ผ่าน (Pass)</option>
+                  <option value="fail">ไม่ผ่าน (Fail)</option>
+                </select>
+              </div>
+
+              <div className={`${hasSingleRowFreqSelect ? 'col-span-2 sm:col-span-2' : 'col-span-1'} lg:w-52`}>
+                <select
+                  className={filterControlCls}
+                  value={freqFilter}
+                  onChange={e => setFreqFilter(e.target.value)}
+                >
+                  <option value="">ทุกรอบตรวจ (รายเดือน/รายวัน)</option>
+                  <option value="monthly">ตรวจรายเดือน</option>
+                  <option value="daily">ตรวจรายวัน (เครนและรอก)</option>
+                </select>
+              </div>
+            </>
+          )}
         </div>
-
-        <input
-          type="month"
-          value={month}
-          onChange={e => setMonth(e.target.value)}
-          className="input w-auto text-xs sm:text-sm py-2"
-        />
-
-        {(user?.role !== 'representative' || !user?.department || (activeTab === 'daily' && allowCrossDeptPicker)) && (
-          <select
-            className="input w-auto text-xs sm:text-sm py-2"
-            value={deptFilter}
-            onChange={e => {
-              const next = e.target.value
-              setDeptFilter(next)
-              setPdSubFilter('')
-              setPdZoneFilter('')
-            }}
-          >
-            <option value="">ทุกแผนก ({departments.length} แผนก)</option>
-            {departments.map(d => (
-              <option key={d.code} value={d.code}>{d.code} — {d.name}</option>
-            ))}
-          </select>
-        )}
-
-        {activeTab === 'daily' && isDeptScopedRep && (
-          <button
-            type="button"
-            onClick={() => {
-              setAllowCrossDeptPicker(v => !v)
-              setDeptFilter('')
-              setPdSubFilter('')
-            }}
-            className={`px-3 py-2 rounded-xl text-xs font-bold border transition-all flex items-center gap-1.5 ${
-              allowCrossDeptPicker
-                ? 'bg-amber-100 text-amber-900 border-amber-300 shadow-xs'
-                : 'bg-gray-50 text-gray-700 border-gray-200 hover:bg-amber-50 hover:text-amber-800'
-            }`}
-          >
-            <ShieldAlert className="w-3.5 h-3.5 text-amber-600" />
-            {allowCrossDeptPicker ? 'โหมดตรวจแทนแผนกอื่น (เปิดอยู่)' : 'กรณีจำเป็น: ตรวจแทนแผนกอื่น'}
-          </button>
-        )}
-
-        {(deptFilter === 'PD' || user?.department === 'PD') && (
-          <>
-            <select
-              className="input w-auto text-xs sm:text-sm py-2 bg-indigo-50/50 border-indigo-200"
-              value={pdSubFilter}
-              onChange={e => setPdSubFilter(e.target.value)}
-            >
-              <option value="">PD1 & PD2 (ทั้งหมด)</option>
-              {PD_SUB_DEPARTMENTS.map(sub => (
-                <option key={sub} value={sub}>{sub} — ฝ่ายผลิต {sub.replace('PD', '')}</option>
-              ))}
-            </select>
-
-            {activeTab === 'list' && (
-              <select
-                className="input w-auto text-xs sm:text-sm py-2 bg-indigo-50/50 border-indigo-200"
-                value={pdZoneFilter}
-                onChange={e => setPdZoneFilter(e.target.value)}
-              >
-                <option value="">ทุกฝั่ง (Mixing / Packing)</option>
-                {PD_WORK_ZONES.map(z => (
-                  <option key={z} value={z}>ฝั่ง {z}</option>
-                ))}
-              </select>
-            )}
-          </>
-        )}
-
-        {(deptFilter === 'QAQC' || user?.department === 'QAQC') && (
-          <>
-            <select
-              className="input w-auto text-xs sm:text-sm py-2 bg-pink-50/60 border-pink-200"
-              value={pdSubFilter}
-              onChange={e => {
-                const nextSub = e.target.value
-                setPdSubFilter(nextSub)
-                if (nextSub !== 'QC') setPdZoneFilter('')
-              }}
-            >
-              <option value="">QA & QC (ทั้งหมด)</option>
-              {QAQC_SUB_DEPARTMENTS.map(sub => (
-                <option key={sub} value={sub}>
-                  {sub === 'QA' ? 'QA — ประกันคุณภาพ (ไม่แยก)' : 'QC — ควบคุมคุณภาพ'}
-                </option>
-              ))}
-            </select>
-
-            {activeTab === 'list' && pdSubFilter !== 'QA' && (
-              <select
-                className="input w-auto text-xs sm:text-sm py-2 bg-pink-50/60 border-pink-200"
-                value={pdZoneFilter}
-                onChange={e => setPdZoneFilter(e.target.value)}
-              >
-                <option value="">ทุกกลุ่ม QC (QC1 / QC2)</option>
-                {QC_WORK_ZONES.map(z => (
-                  <option key={z} value={z}>{z}</option>
-                ))}
-              </select>
-            )}
-          </>
-        )}
-
-        {activeTab === 'list' && (
-          <>
-            <select
-              className="input w-auto text-xs sm:text-sm py-2"
-              value={freqFilter}
-              onChange={e => setFreqFilter(e.target.value)}
-            >
-              <option value="">ทุกรอบตรวจ (รายเดือน/รายวัน)</option>
-              <option value="monthly">ตรวจรายเดือน</option>
-              <option value="daily">ตรวจรายวัน (เครนและรอก)</option>
-            </select>
-
-            <select
-              className="input w-auto text-xs sm:text-sm py-2"
-              value={resultFilter}
-              onChange={e => setResultFilter(e.target.value)}
-            >
-              <option value="">ผลตรวจทั้งหมด</option>
-              <option value="pass">ผ่าน (Pass)</option>
-              <option value="fail">ไม่ผ่าน (Fail)</option>
-            </select>
-          </>
-        )}
       </div>
 
       {/* Mode Switch Tabs */}
-      <div className="flex flex-wrap gap-2">
+      <div className="bg-white p-1.5 rounded-2xl border border-gray-200/80 shadow-sm grid grid-cols-2 gap-1.5">
         <button
           type="button"
           onClick={() => handleTabChange('list')}
-          className={`px-4 py-2 rounded-2xl text-xs sm:text-sm font-bold border transition-all flex items-center gap-2 ${
+          className={`w-full min-h-[44px] px-2.5 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all flex items-center justify-center gap-1.5 text-center ${
             activeTab === 'list'
-              ? 'bg-blue-600 text-white border-blue-600 shadow-sm'
-              : 'bg-white text-gray-700 border-gray-200 hover:bg-gray-50'
+              ? 'bg-blue-600 text-white shadow-sm'
+              : 'bg-transparent text-gray-600 hover:bg-gray-50 hover:text-gray-900'
           }`}
         >
-          <Zap className="w-4 h-4" />
-          รายการตรวจเช็คทั้งหมด ({filtered.length})
+          <Zap className="w-4 h-4 flex-shrink-0" />
+          <span className="leading-tight">รายการตรวจเช็ค ({filtered.length})</span>
         </button>
 
         <button
           type="button"
           onClick={() => handleTabChange('daily')}
-          className={`px-4 py-2 rounded-2xl text-xs sm:text-sm font-bold border transition-all flex items-center gap-2 ${
+          className={`w-full min-h-[44px] px-2.5 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all flex items-center justify-center gap-1.5 text-center ${
             activeTab === 'daily'
-              ? 'bg-sky-600 text-white border-sky-600 shadow-sm'
-              : 'bg-white text-sky-900 border-sky-200 hover:bg-sky-50'
+              ? 'bg-sky-600 text-white shadow-sm'
+              : 'bg-transparent text-sky-900 hover:bg-sky-50'
           }`}
         >
-          <Calendar className="w-4 h-4" />
-          สรุปรายวัน → รายเดือน (เครนและรอก Mixing)
+          <Calendar className="w-4 h-4 flex-shrink-0" />
+          <span className="leading-tight">สรุปรายวัน (เครนและรอก)</span>
         </button>
       </div>
 
