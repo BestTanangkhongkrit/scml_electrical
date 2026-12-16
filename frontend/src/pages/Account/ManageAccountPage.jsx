@@ -184,30 +184,30 @@ export default function ManageAccountPage() {
   })
 
   return (
-    <div className="space-y-6 max-w-6xl mx-auto pb-12">
-      {/* Page Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 bg-white p-5 rounded-2xl border border-gray-200/80 shadow-sm">
-        <div className="flex items-center gap-3">
-          <div className="p-3 bg-blue-100/70 text-blue-700 rounded-xl">
-            <User className="w-6 h-6" />
+    <div className="space-y-6 max-w-6xl mx-auto pb-8">
+      {/* Page Header (Admin only) */}
+      {isAdmin && (
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 bg-white p-5 rounded-2xl border border-gray-200/80 shadow-sm">
+          <div className="flex items-center gap-3">
+            <div className="p-3 bg-blue-100/70 text-blue-700 rounded-xl">
+              <User className="w-6 h-6" />
+            </div>
+            <div>
+              <h1 className="text-xl font-bold text-gray-900">จัดการบัญชีผู้ใช้งาน (Manage Account)</h1>
+              <p className="text-sm text-gray-500">ข้อมูลผู้ตรวจความปลอดภัย ระบบสิทธิ์ และการดูแลบัญชีผู้ใช้งาน</p>
+            </div>
           </div>
-          <div>
-            <h1 className="text-xl font-bold text-gray-900">จัดการบัญชีผู้ใช้งาน (Manage Account)</h1>
-            <p className="text-sm text-gray-500">ข้อมูลผู้ตรวจความปลอดภัย ระบบสิทธิ์ และการดูแลบัญชีผู้ใช้งาน</p>
-          </div>
-        </div>
 
-        {/* Tab Buttons */}
-        <div className="flex flex-wrap items-center gap-1.5 bg-gray-100 p-1.5 rounded-xl border border-gray-200 text-xs sm:text-sm font-medium">
-          <button
-            onClick={() => setActiveTab('profile')}
-            className={`px-3.5 py-1.5 rounded-lg transition-all ${
-              activeTab === 'profile' ? 'bg-white text-blue-700 shadow-sm font-semibold' : 'text-gray-600 hover:text-gray-900'
-            }`}
-          >
-            ข้อมูลบัญชีของฉัน
-          </button>
-          {isAdminOrShe && (
+          {/* Tab Buttons */}
+          <div className="flex flex-wrap items-center gap-1.5 bg-gray-100 p-1.5 rounded-xl border border-gray-200 text-xs sm:text-sm font-medium">
+            <button
+              onClick={() => setActiveTab('profile')}
+              className={`px-3.5 py-1.5 rounded-lg transition-all ${
+                activeTab === 'profile' ? 'bg-white text-blue-700 shadow-sm font-semibold' : 'text-gray-600 hover:text-gray-900'
+              }`}
+            >
+              ข้อมูลบัญชีของฉัน
+            </button>
             <button
               onClick={() => setActiveTab('all-users')}
               className={`px-3.5 py-1.5 rounded-lg transition-all ${
@@ -216,16 +216,14 @@ export default function ManageAccountPage() {
             >
               รายชื่อผู้ตรวจทั้งหมด ({usersList.length})
             </button>
-          )}
-          <button
-            onClick={() => setActiveTab('system')}
-            className={`px-3.5 py-1.5 rounded-lg transition-all ${
-              activeTab === 'system' ? 'bg-white text-blue-700 shadow-sm font-semibold' : 'text-gray-600 hover:text-gray-900'
-            }`}
-          >
-            ฐานข้อมูล SQL & Azure
-          </button>
-          {isAdmin && (
+            <button
+              onClick={() => setActiveTab('system')}
+              className={`px-3.5 py-1.5 rounded-lg transition-all ${
+                activeTab === 'system' ? 'bg-white text-blue-700 shadow-sm font-semibold' : 'text-gray-600 hover:text-gray-900'
+              }`}
+            >
+              ฐานข้อมูล SQL & Azure
+            </button>
             <button
               type="button"
               onClick={() => navigate('/equipment-types')}
@@ -233,12 +231,12 @@ export default function ManageAccountPage() {
             >
               <ListChecks className="w-3.5 h-3.5" /> ประเภท & เช็คลิสต์
             </button>
-          )}
+          </div>
         </div>
-      </div>
+      )}
 
       {/* TAB 1: PROFILE & PASSWORD */}
-      {activeTab === 'profile' && (
+      {(!isAdmin || activeTab === 'profile') && (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           {/* User Card Summary */}
           <div className="bg-white p-6 rounded-2xl border border-gray-200/80 shadow-sm space-y-4">
@@ -470,8 +468,8 @@ export default function ManageAccountPage() {
         </div>
       )}
 
-      {/* TAB 2: ALL USERS LIST & MANAGEMENT (Admin / SHE) */}
-      {activeTab === 'all-users' && isAdminOrShe && (
+      {/* TAB 2: ALL USERS LIST & MANAGEMENT (Admin only) */}
+      {activeTab === 'all-users' && isAdmin && (
         <div className="bg-white rounded-2xl border border-gray-200/80 shadow-sm p-5 space-y-4">
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
             <div>
@@ -661,8 +659,8 @@ export default function ManageAccountPage() {
         </div>
       )}
 
-      {/* TAB 3: SQL DATABASE & MICROSOFT AZURE BLOB STORAGE STATUS */}
-      {activeTab === 'system' && (
+      {/* TAB 3: SQL DATABASE & MICROSOFT AZURE BLOB STORAGE STATUS (Admin only) */}
+      {activeTab === 'system' && isAdmin && (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           {/* SQL Database Status Card */}
           <div className="bg-white p-6 rounded-2xl border border-gray-200/80 shadow-sm space-y-4">
