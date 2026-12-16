@@ -502,18 +502,67 @@ export default function InspectionListPage() {
   const filterControlCls =
     'w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-xs sm:text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent'
 
-  const filterPillOptions = [
-    { key: 'all', label: `ทั้งหมด (${totalEquipCount})`, icon: null },
-    { key: 'pending', label: `ยังไม่ตรวจ (${pickerPendingCount})`, icon: Clock },
-    { key: 'inspected', label: `ตรวจแล้ว (${pickerInspectedCount})`, icon: CheckCircle },
-    { key: 'defect', label: `พบปัญหา (${pickerDefectCount})`, icon: AlertTriangle },
-    { key: 'suspended', label: `งดใช้งาน (${pickerSuspendedCount})`, icon: PowerOff }
-  ]
-
   const activeScopeLabel =
     effectiveTypeTab ||
     deptFilter ||
     (isDeptScopedRep && !allowCrossDeptPicker ? user?.department : 'ทุกแผนก')
+
+  const statusFilterOptions = [
+    {
+      key: 'all',
+      cardTitle: `ทั้งหมด (${activeScopeLabel})`,
+      pillLabel: `ทั้งหมด (${totalEquipCount})`,
+      count: totalEquipCount,
+      icon: null,
+      iconInactiveCls: 'text-slate-400',
+      iconActiveCls: 'text-slate-300'
+    },
+    {
+      key: 'inspected',
+      cardTitle: 'ตรวจแล้ว',
+      pillLabel: `ตรวจแล้ว (${pickerInspectedCount})`,
+      count: pickerInspectedCount,
+      icon: CheckCircle,
+      iconInactiveCls: 'text-emerald-600',
+      iconActiveCls: 'text-emerald-400'
+    },
+    {
+      key: 'pending',
+      cardTitle: 'ยังไม่ตรวจ',
+      pillLabel: `ยังไม่ตรวจ (${pickerPendingCount})`,
+      count: pickerPendingCount,
+      icon: Clock,
+      iconInactiveCls: 'text-amber-500',
+      iconActiveCls: 'text-amber-300'
+    },
+    {
+      key: 'defect',
+      cardTitle: 'พบปัญหา',
+      pillLabel: `พบปัญหา (${pickerDefectCount})`,
+      count: pickerDefectCount,
+      icon: AlertTriangle,
+      iconInactiveCls: 'text-rose-500',
+      iconActiveCls: 'text-rose-400'
+    },
+    {
+      key: 'repaired',
+      cardTitle: 'แก้ไขแล้ว',
+      pillLabel: `แก้ไขแล้ว (${pickerRepairedCount})`,
+      count: pickerRepairedCount,
+      icon: Wrench,
+      iconInactiveCls: 'text-blue-600',
+      iconActiveCls: 'text-blue-300'
+    },
+    {
+      key: 'suspended',
+      cardTitle: 'งดใช้งาน',
+      pillLabel: `งดใช้งาน (${pickerSuspendedCount})`,
+      count: pickerSuspendedCount,
+      icon: PowerOff,
+      iconInactiveCls: 'text-slate-500',
+      iconActiveCls: 'text-slate-300'
+    }
+  ]
 
   return (
     <div className="space-y-4 max-w-6xl mx-auto pb-16">
@@ -587,85 +636,51 @@ export default function InspectionListPage() {
         </div>
       </div>
 
-      {/* KPI Summary Cards (Equipment Check View) */}
+      {/* KPI Summary Cards (Equipment Check View — synced order & active dark state with pill bar) */}
       {activeTab === 'list' && (
-        <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 sm:gap-3">
-          <button
-            type="button"
-            onClick={() => setPickerStatusFilter('all')}
-            className={`text-left rounded-2xl p-3.5 sm:p-4 transition-all shadow-sm bg-slate-900 text-white border border-slate-900 flex flex-col justify-between min-h-[84px] ${
-              pickerStatusFilter === 'all' ? 'ring-2 ring-blue-500/40' : 'opacity-95 hover:opacity-100'
-            }`}
-          >
-            <span className="text-xs font-medium text-slate-300 truncate block">
-              ทั้งหมด ({activeScopeLabel})
-            </span>
-            <span className="text-2xl sm:text-3xl font-extrabold tracking-tight mt-1.5">{totalEquipCount}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setPickerStatusFilter(prev => (prev === 'inspected' ? 'all' : 'inspected'))}
-            className={`text-left rounded-2xl p-3.5 sm:p-4 transition-all bg-white border flex flex-col justify-between min-h-[84px] ${
-              pickerStatusFilter === 'inspected'
-                ? 'border-blue-500 ring-2 ring-blue-500/20 bg-blue-50/30 shadow-xs'
-                : 'border-slate-200/90 hover:border-blue-300'
-            }`}
-          >
-            <span className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500">
-              <CheckCircle className="w-3.5 h-3.5 text-emerald-600 flex-shrink-0" />
-              <span>ตรวจแล้ว</span>
-            </span>
-            <span className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight mt-1.5">{pickerInspectedCount}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setPickerStatusFilter(prev => (prev === 'pending' ? 'all' : 'pending'))}
-            className={`text-left rounded-2xl p-3.5 sm:p-4 transition-all bg-white border flex flex-col justify-between min-h-[84px] ${
-              pickerStatusFilter === 'pending'
-                ? 'border-blue-500 ring-2 ring-blue-500/20 bg-blue-50/30 shadow-xs'
-                : 'border-slate-200/90 hover:border-blue-300'
-            }`}
-          >
-            <span className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500">
-              <Clock className="w-3.5 h-3.5 text-amber-500 flex-shrink-0" />
-              <span>ยังไม่ตรวจ</span>
-            </span>
-            <span className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight mt-1.5">{pickerPendingCount}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setPickerStatusFilter(prev => (prev === 'defect' ? 'all' : 'defect'))}
-            className={`text-left rounded-2xl p-3.5 sm:p-4 transition-all bg-white border flex flex-col justify-between min-h-[84px] ${
-              pickerStatusFilter === 'defect'
-                ? 'border-blue-500 ring-2 ring-blue-500/20 bg-blue-50/30 shadow-xs'
-                : 'border-slate-200/90 hover:border-blue-300'
-            }`}
-          >
-            <span className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500">
-              <AlertTriangle className="w-3.5 h-3.5 text-rose-500 flex-shrink-0" />
-              <span>พบปัญหา</span>
-            </span>
-            <span className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight mt-1.5">{pickerDefectCount}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setPickerStatusFilter(prev => (prev === 'repaired' ? 'all' : 'repaired'))}
-            className={`col-span-2 sm:col-span-1 text-left rounded-2xl p-3.5 sm:p-4 transition-all bg-white border flex flex-col justify-between min-h-[84px] ${
-              pickerStatusFilter === 'repaired'
-                ? 'border-blue-500 ring-2 ring-blue-500/20 bg-blue-50/30 shadow-xs'
-                : 'border-slate-200/90 hover:border-blue-300'
-            }`}
-          >
-            <span className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500">
-              <Wrench className="w-3.5 h-3.5 text-blue-600 flex-shrink-0" />
-              <span>แก้ไขแล้ว</span>
-            </span>
-            <span className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight mt-1.5">{pickerRepairedCount}</span>
-          </button>
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 sm:gap-3">
+          {statusFilterOptions.map(opt => {
+            const Icon = opt.icon
+            const isActive = pickerStatusFilter === opt.key
+            return (
+              <button
+                key={opt.key}
+                type="button"
+                onClick={() =>
+                  setPickerStatusFilter(prev =>
+                    opt.key === 'all' ? 'all' : prev === opt.key ? 'all' : opt.key
+                  )
+                }
+                className={`text-left rounded-2xl p-3.5 sm:p-4 transition-all border flex flex-col justify-between min-h-[84px] ${
+                  isActive
+                    ? 'bg-slate-900 text-white border-slate-900 shadow-sm ring-2 ring-blue-500/35'
+                    : 'bg-white text-slate-900 border-slate-200/90 hover:border-blue-300'
+                }`}
+              >
+                <span
+                  className={`inline-flex items-center gap-1.5 text-xs font-medium min-w-0 ${
+                    isActive ? 'text-slate-300' : 'text-slate-500'
+                  }`}
+                >
+                  {Icon && (
+                    <Icon
+                      className={`w-3.5 h-3.5 flex-shrink-0 ${
+                        isActive ? opt.iconActiveCls : opt.iconInactiveCls
+                      }`}
+                    />
+                  )}
+                  <span className="truncate">{opt.cardTitle}</span>
+                </span>
+                <span
+                  className={`text-2xl sm:text-3xl font-extrabold tracking-tight mt-1.5 ${
+                    isActive ? 'text-white' : 'text-slate-900'
+                  }`}
+                >
+                  {opt.count}
+                </span>
+              </button>
+            )
+          })}
         </div>
       )}
 
@@ -822,34 +837,31 @@ export default function InspectionListPage() {
         {/* Segmented Status Pill Filter Strip */}
         {activeTab === 'list' && (
           <div className="bg-slate-100/95 border border-slate-200/80 p-1 rounded-2xl flex items-center gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-            {filterPillOptions.map(({ key, label, icon: Icon }) => {
-              const active = pickerStatusFilter === key
+            {statusFilterOptions.map(opt => {
+              const Icon = opt.icon
+              const active = pickerStatusFilter === opt.key
               return (
                 <button
-                  key={key}
+                  key={opt.key}
                   type="button"
-                  onClick={() => setPickerStatusFilter(key)}
+                  onClick={() => setPickerStatusFilter(opt.key)}
                   className={`px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap flex items-center gap-1.5 transition-all flex-shrink-0 ${
                     active
-                      ? (key === 'all' ? 'bg-white text-slate-900 shadow-xs' : 'bg-slate-900 text-white shadow-xs')
+                      ? 'bg-slate-900 text-white shadow-xs'
                       : 'text-slate-600 hover:text-slate-900 hover:bg-white/60'
                   }`}
                 >
-                  {Icon && <Icon className="w-3.5 h-3.5 flex-shrink-0" />}
-                  <span>{label}</span>
+                  {Icon && (
+                    <Icon
+                      className={`w-3.5 h-3.5 flex-shrink-0 ${
+                        active ? opt.iconActiveCls : opt.iconInactiveCls
+                      }`}
+                    />
+                  )}
+                  <span>{opt.pillLabel}</span>
                 </button>
               )
             })}
-            {pickerStatusFilter === 'repaired' && (
-              <button
-                type="button"
-                onClick={() => setPickerStatusFilter('all')}
-                className="px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap flex items-center gap-1.5 bg-slate-900 text-white shadow-xs flex-shrink-0"
-              >
-                <Wrench className="w-3.5 h-3.5 flex-shrink-0" />
-                <span>แก้ไขแล้ว ({pickerRepairedCount})</span>
-              </button>
-            )}
           </div>
         )}
       </div>
