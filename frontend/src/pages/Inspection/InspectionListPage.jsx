@@ -1218,14 +1218,34 @@ export default function InspectionListPage() {
                 const previewPhotos = eqPhotos.length > 0 ? eqPhotos : latestInspPhotos
                 const previewLabel = eqPhotos.length > 0 ? 'รูปอุปกรณ์' : 'รูปการตรวจเช็คล่าสุด'
 
+                const cardTone = status.isSuspended
+                  ? {
+                      card: 'bg-slate-100/80 border-slate-200/90 shadow-xs',
+                      specBox: 'bg-white/75 border-slate-200/70',
+                      footer: 'border-slate-200/80'
+                    }
+                  : status.isDefect
+                  ? {
+                      card: 'bg-rose-50/85 border-rose-200 shadow-xs hover:shadow-md hover:border-rose-300',
+                      specBox: 'bg-white/75 border-rose-100',
+                      footer: 'border-rose-200/70'
+                    }
+                  : status.isRepaired || status.isPassed
+                  ? {
+                      card: 'bg-emerald-50/85 border-emerald-200 shadow-xs hover:shadow-md hover:border-emerald-300',
+                      specBox: 'bg-white/75 border-emerald-100',
+                      footer: 'border-emerald-200/70'
+                    }
+                  : {
+                      card: 'bg-amber-50/85 border-amber-200 shadow-xs hover:shadow-md hover:border-amber-300',
+                      specBox: 'bg-white/75 border-amber-100',
+                      footer: 'border-amber-200/70'
+                    }
+
                 return (
                   <div
                     key={status.eqId}
-                    className={`rounded-3xl border p-4 sm:p-5 transition-all flex flex-col justify-between gap-3.5 ${
-                      status.isSuspended
-                        ? 'bg-slate-50/70 border-slate-200/80 shadow-xs'
-                        : 'bg-white border-slate-200/90 shadow-xs hover:shadow-md hover:border-blue-200'
-                    }`}
+                    className={`rounded-3xl border p-4 sm:p-5 transition-all flex flex-col justify-between gap-3.5 ${cardTone.card}`}
                   >
                     <div className="space-y-3">
                       {/* Card Header: Asset ID + Status Pill + Right Pill */}
@@ -1236,24 +1256,24 @@ export default function InspectionListPage() {
                           </span>
 
                           {status.isSuspended ? (
-                            <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-slate-200/80 text-slate-600">
+                            <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-slate-200/90 text-slate-700 border border-slate-300/80">
                               <PowerOff className="w-3 h-3" /> งดใช้งาน
                             </span>
                           ) : status.isDefect ? (
-                            <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200">
+                            <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-800 border border-rose-300">
                               <AlertTriangle className="w-3 h-3" /> พบปัญหา
                             </span>
                           ) : status.isRepaired ? (
-                            <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                            <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300">
                               <CheckCircle className="w-3 h-3" /> แก้ไขแล้ว
                             </span>
                           ) : status.isPassed ? (
-                            <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                            <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300">
                               <CheckCircle className="w-3 h-3" />
                               {status.isDaily && isCurrentMonthSelected ? 'ตรวจแล้ววันนี้' : 'ตรวจแล้ว'}
                             </span>
                           ) : (
-                            <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200">
+                            <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-300">
                               <Clock className="w-3 h-3" />
                               {status.isDaily && status.entry?.count > 0
                                 ? `ตรวจ ${status.entry.count} วัน (วันนี้ยังไม่ตรวจ)`
@@ -1263,19 +1283,19 @@ export default function InspectionListPage() {
                         </div>
 
                         {status.isSuspended ? (
-                          <span className="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-slate-100 text-slate-500 whitespace-nowrap flex-shrink-0">
+                          <span className="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-white/80 text-slate-500 border border-slate-200 whitespace-nowrap flex-shrink-0">
                             งดใช้งานชั่วคราว
                           </span>
                         ) : status.isCrossDept ? (
-                          <span className="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-amber-50 text-amber-700 border border-amber-200 whitespace-nowrap flex-shrink-0">
+                          <span className="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-white/90 text-amber-800 border border-amber-300 whitespace-nowrap flex-shrink-0">
                             ข้ามแผนก
                           </span>
                         ) : status.isDaily ? (
-                          <span className="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-blue-50 text-blue-700 border border-blue-200 whitespace-nowrap flex-shrink-0">
+                          <span className="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-white/90 text-blue-700 border border-blue-200 whitespace-nowrap flex-shrink-0">
                             รายวัน ({status.entry?.datesSet?.size || 0} วัน)
                           </span>
                         ) : (
-                          <span className="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 whitespace-nowrap flex-shrink-0">
+                          <span className="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-white/80 text-slate-600 border border-slate-200/80 whitespace-nowrap flex-shrink-0">
                             ปกติ
                           </span>
                         )}
@@ -1288,8 +1308,8 @@ export default function InspectionListPage() {
                         <span className="font-semibold text-slate-800 break-words">{locationText}</span>
                       </div>
 
-                      {/* Inner Light Gray Spec Box */}
-                      <div className="bg-slate-50 border border-slate-100 rounded-2xl p-3.5 grid grid-cols-2 gap-x-4 gap-y-2.5 text-xs">
+                      {/* Inner Spec Box */}
+                      <div className={`${cardTone.specBox} border rounded-2xl p-3.5 grid grid-cols-2 gap-x-4 gap-y-2.5 text-xs`}>
                         <div className="min-w-0">
                           <span className="text-slate-400">ประเภท:</span>
                           <p className="font-bold text-slate-800 mt-0.5 truncate">{eq.type || '-'}</p>
@@ -1363,7 +1383,7 @@ export default function InspectionListPage() {
                     </div>
 
                     {/* Footer Toolbar & Primary CTA */}
-                    <div className="pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
+                    <div className={`pt-3 border-t ${cardTone.footer} flex items-center justify-between gap-2`}>
                       <div className="flex items-center gap-1">
                         {status.latestInsp && (
                           <button
