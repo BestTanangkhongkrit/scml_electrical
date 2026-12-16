@@ -32,7 +32,7 @@ export default function LoginPage() {
   })
 
   useEffect(() => {
-    if (departments.length > 0 && !departments.some(d => d.code === regForm.department)) {
+    if (regForm.department && departments.length > 0 && !departments.some(d => d.code === regForm.department)) {
       setRegForm(p => ({ ...p, department: departments[0].code }))
     }
   }, [departments, regForm.department])
@@ -252,14 +252,14 @@ export default function LoginPage() {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label className="block text-xs font-semibold text-gray-700 mb-1">
-                  แผนกประจำตัว <span className="text-red-500">*</span>
+                  แผนกที่รับผิดชอบ
                 </label>
                 <select
                   className="input text-sm py-2"
                   value={regForm.department}
                   onChange={e => setRegForm(p => ({ ...p, department: e.target.value }))}
-                  required
                 >
+                  <option value="">ไม่มีแผนกที่รับผิดชอบ</option>
                   {departments.map(d => (
                     <option key={d.code} value={d.code}>
                       {d.code} — {d.name}

@@ -158,7 +158,7 @@ export default function DepartmentManagerModal({ isOpen, onClose, onChanged }) {
             </div>
             <div className="min-w-0">
               <h2 className="text-base sm:text-lg font-bold text-gray-900 truncate">
-                จัดการแผนกประจำตัว / รายชื่อแผนก
+                จัดการแผนกที่รับผิดชอบ / รายชื่อแผนก
               </h2>
               <p className="text-xs text-gray-500 truncate">
                 แก้ไขชื่อแผนก เพิ่มแผนกใหม่ หรือเปิด/ซ่อนแผนกในระบบ (อัปเดตทันทีทุกหน้า)

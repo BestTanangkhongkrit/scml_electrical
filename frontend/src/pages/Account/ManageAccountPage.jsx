@@ -30,7 +30,7 @@ export default function ManageAccountPage() {
   // My Profile Form State
   const [profileForm, setProfileForm] = useState({
     name: user?.name || '',
-    department: user?.department || 'PD',
+    department: user?.department || '',
     position: user?.position || '',
     responsibleArea: user?.responsibleArea || '',
     phone: user?.phone || ''
@@ -61,7 +61,7 @@ export default function ManageAccountPage() {
     if (user) {
       setProfileForm({
         name: user.name || '',
-        department: user.department || 'PD',
+        department: user.department || '',
         position: user.position || '',
         responsibleArea: user.responsibleArea || '',
         phone: user.phone || ''
@@ -175,7 +175,11 @@ export default function ManageAccountPage() {
       u.employeeId?.toLowerCase().includes(q) ||
       u.position?.toLowerCase().includes(q) ||
       u.responsibleArea?.toLowerCase().includes(q)
-    const matchesDept = !deptFilter || u.department === deptFilter
+    const matchesDept = !deptFilter
+      ? true
+      : deptFilter === '__NONE__'
+        ? !u.department
+        : u.department === deptFilter
     return matchesSearch && matchesDept
   })
 
@@ -260,9 +264,9 @@ export default function ManageAccountPage() {
               </div>
               <div className="flex items-center gap-2">
                 <Building className="w-4 h-4 text-gray-400" />
-                <span className="text-gray-500">แผนก:</span>
+                <span className="text-gray-500">แผนกที่รับผิดชอบ:</span>
                 <span className="font-semibold text-gray-800 ml-auto text-right">
-                  {user?.department ? `${user.department} — ${getDeptName(user.department)}` : 'ทุกแผนก (Admin/SHE)'}
+                  {user?.department ? `${user.department} — ${getDeptName(user.department)}` : 'ไม่มีแผนกที่รับผิดชอบ'}
                 </span>
               </div>
               <div className="flex items-center gap-2">
@@ -349,7 +353,7 @@ export default function ManageAccountPage() {
                 <div>
                   <div className="flex items-center justify-between gap-2 mb-1">
                     <label className="block text-xs font-semibold text-gray-700">
-                      แผนกประจำตัว
+                      แผนกที่รับผิดชอบ
                     </label>
                     {isAdmin && (
                       <button
@@ -363,10 +367,11 @@ export default function ManageAccountPage() {
                   </div>
                   <select
                     className="input"
-                    value={profileForm.department}
+                    value={profileForm.department || ''}
                     onChange={e => setProfileForm(p => ({ ...p, department: e.target.value }))}
                     disabled={!isAdmin}
                   >
+                    <option value="">ไม่มีแผนกที่รับผิดชอบ</option>
                     {departments.map(d => (
                       <option key={d.code} value={d.code}>
                         {d.code} — {d.name}
@@ -470,7 +475,7 @@ export default function ManageAccountPage() {
                   <Building className="w-4 h-4 text-blue-600" /> จัดการแผนก
                 </button>
                 <button
-                  onClick={() => setUserModal({ mode: 'create', data: { role: 'representative', department: departments[0]?.code || 'PD', isActive: true } })}
+                  onClick={() => setUserModal({ mode: 'create', data: { role: 'representative', department: '', isActive: true } })}
                   className="btn-primary flex items-center justify-center gap-2 text-sm"
                 >
                   <Plus className="w-4 h-4" /> เพิ่มผู้ใช้งานใหม่
@@ -494,6 +499,7 @@ export default function ManageAccountPage() {
               onChange={e => setDeptFilter(e.target.value)}
             >
               <option value="">ทุกแผนก ({departments.length} แผนก)</option>
+              <option value="__NONE__">ไม่มีแผนกที่รับผิดชอบ</option>
               {departments.map(d => (
                 <option key={d.code} value={d.code}>{d.code} — {d.name}</option>
               ))}
@@ -552,7 +558,7 @@ export default function ManageAccountPage() {
                       <td className="p-3 font-mono text-xs text-gray-600">{u.username}</td>
                       <td className="p-3">
                         <div className="font-medium text-gray-700">
-                          {u.department ? `${u.department} (${getDeptName(u.department)})` : 'ทุกแผนก'}
+                          {u.department ? `${u.department} (${getDeptName(u.department)})` : 'ไม่มีแผนกที่รับผิดชอบ'}
                         </div>
                         {u.position && (
                           <div className="text-xs font-medium text-blue-700">ตำแหน่ง: {u.position}</div>
@@ -793,6 +799,7 @@ function UserEditModal({ modal, departments, createdDeptEvent, onManageDepartmen
     try {
       const payload = {
         ...form,
+        department: form.department ? form.department : null,
         ...(form.role === 'admin'
           ? { canAddEquipment: true, canEditEquipment: true, canDeleteEquipment: true }
           : {
@@ -889,46 +896,6 @@ function UserEditModal({ modal, departments, createdDeptEvent, onManageDepartmen
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <div className="flex items-center justify-between gap-2 mb-1">
-                <label className="block text-xs font-semibold text-gray-700">
-                  แผนกประจำตัว *
-                </label>
-                {onManageDepartments && (
-                  <button
-                    type="button"
-                    onClick={onManageDepartments}
-                    className="text-[11px] font-semibold text-blue-600 hover:text-blue-700 hover:underline flex items-center gap-1"
-                  >
-                    <Pencil className="w-3 h-3" /> แก้ไข / เพิ่มแผนก
-                  </button>
-                )}
-              </div>
-              <select
-                className="input text-sm"
-                value={form.department || departments[0]?.code || 'PD'}
-                onChange={e => setForm(p => ({ ...p, department: e.target.value }))}
-              >
-                {departments.map(d => (
-                  <option key={d.code} value={d.code}>{d.code} — {d.name}</option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-gray-700 mb-1">
-                พื้นที่รับผิดชอบ (Location / Zone)
-              </label>
-              <input
-                type="text"
-                className="input text-sm"
-                placeholder="เช่น อาคารผลิต 1, ห้อง Lab"
-                value={form.responsibleArea || ''}
-                onChange={e => setForm(p => ({ ...p, responsibleArea: e.target.value }))}
-              />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
               <label className="block text-xs font-semibold text-gray-700 mb-1">
                 Username *
               </label>
@@ -957,6 +924,47 @@ function UserEditModal({ modal, departments, createdDeptEvent, onManageDepartmen
             </div>
           </div>
 
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <div className="flex items-center justify-between gap-2 mb-1">
+                <label className="block text-xs font-semibold text-gray-700">
+                  แผนกที่รับผิดชอบ
+                </label>
+                {onManageDepartments && (
+                  <button
+                    type="button"
+                    onClick={onManageDepartments}
+                    className="text-[11px] font-semibold text-blue-600 hover:text-blue-700 hover:underline flex items-center gap-1"
+                  >
+                    <Pencil className="w-3 h-3" /> แก้ไข / เพิ่มแผนก
+                  </button>
+                )}
+              </div>
+              <select
+                className="input text-sm"
+                value={form.department || ''}
+                onChange={e => setForm(p => ({ ...p, department: e.target.value }))}
+              >
+                <option value="">ไม่มีแผนกที่รับผิดชอบ</option>
+                {departments.map(d => (
+                  <option key={d.code} value={d.code}>{d.code} — {d.name}</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-gray-700 mb-1">
+                พื้นที่รับผิดชอบ (Location / Zone)
+              </label>
+              <input
+                type="text"
+                className="input text-sm"
+                placeholder="เช่น อาคารผลิต 1, ห้อง Lab"
+                value={form.responsibleArea || ''}
+                onChange={e => setForm(p => ({ ...p, responsibleArea: e.target.value }))}
+              />
+            </div>
+          </div>
+
           {/* Per-user Equipment Permissions */}
           <div className="p-3.5 rounded-2xl border border-blue-200 bg-blue-50/50 space-y-2.5">
             <div className="flex items-center justify-between gap-2">
@@ -966,7 +974,7 @@ function UserEditModal({ modal, departments, createdDeptEvent, onManageDepartmen
               </span>
               {form.role === 'representative' && (
                 <span className="text-[10px] font-semibold text-blue-700 bg-white px-2 py-0.5 rounded-full border border-blue-200">
-                  เฉพาะแผนก {form.department || '-'}
+                  {form.department ? `เฉพาะแผนก ${form.department}` : 'ไม่มีแผนกที่รับผิดชอบ'}
                 </span>
               )}
             </div>

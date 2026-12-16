@@ -44,10 +44,14 @@ router.post('/register', async (req, res) => {
     // Security: Public self-registration is strictly restricted to 'representative'.
     // Admin / SHE roles can only be granted by an existing Admin via /api/users.
     const assignedRole = 'representative';
-    const validDepts = await getValidDepartmentCodes();
-    const requestedDept = String(department || 'PD').trim().toUpperCase();
-    if (!validDepts.includes(requestedDept)) {
-      return res.status(400).json({ success: false, message: `ไม่พบแผนก "${requestedDept}" ในระบบ` });
+    let assignedDept = null;
+    if (department !== undefined && department !== null && String(department).trim() !== '') {
+      const requestedDept = String(department).trim().toUpperCase();
+      const validDepts = await getValidDepartmentCodes();
+      if (!validDepts.includes(requestedDept)) {
+        return res.status(400).json({ success: false, message: `ไม่พบแผนก "${requestedDept}" ในระบบ` });
+      }
+      assignedDept = requestedDept;
     }
 
     const newUser = await DB.User.create({
@@ -56,7 +60,7 @@ router.post('/register', async (req, res) => {
       username: username.toLowerCase(),
       password,
       role: assignedRole,
-      department: requestedDept,
+      department: assignedDept,
       position: String(position || '').trim(),
       responsibleArea: responsibleArea || '',
       phone: phone || '',
@@ -116,13 +120,17 @@ router.put('/profile', protect, async (req, res) => {
     const { name, department, position, responsibleArea, phone } = req.body;
     const updateData = {};
     if (name) updateData.name = name;
-    if (department && req.user.role === 'admin') {
-      const requestedDept = String(department).trim().toUpperCase();
-      const validDepts = await getValidDepartmentCodes();
-      if (!validDepts.includes(requestedDept)) {
-        return res.status(400).json({ success: false, message: `ไม่พบแผนก "${requestedDept}" ในระบบ` });
+    if (department !== undefined && req.user.role === 'admin') {
+      if (department === null || String(department).trim() === '') {
+        updateData.department = null;
+      } else {
+        const requestedDept = String(department).trim().toUpperCase();
+        const validDepts = await getValidDepartmentCodes();
+        if (!validDepts.includes(requestedDept)) {
+          return res.status(400).json({ success: false, message: `ไม่พบแผนก "${requestedDept}" ในระบบ` });
+        }
+        updateData.department = requestedDept;
       }
-      updateData.department = requestedDept;
     }
     if (position !== undefined) updateData.position = String(position || '').trim();
     if (responsibleArea !== undefined) updateData.responsibleArea = responsibleArea;

@@ -63,8 +63,9 @@ function UserModal({ userData, onClose, onSaved }) {
           </div>
           {form.role === 'representative' && (
             <div>
-              <label className="block text-sm font-medium mb-1">แผนก *</label>
-              <select className="input" value={form.department} onChange={e=>setForm(p=>({...p,department:e.target.value}))}>
+              <label className="block text-sm font-medium mb-1">แผนกที่รับผิดชอบ</label>
+              <select className="input" value={form.department || ''} onChange={e=>setForm(p=>({...p,department:e.target.value || null}))}>
+                <option value="">ไม่มีแผนกที่รับผิดชอบ</option>
                 {departments.map(d=><option key={d.code} value={d.code}>{d.code} — {d.name}</option>)}
               </select>
             </div>

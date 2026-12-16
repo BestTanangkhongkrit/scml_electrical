@@ -81,8 +81,8 @@ export default function StickerPage() {
     affixed: 'bg-green-100 text-green-800 border-green-200',
   }
 
-  const myDeptRecord = records.find(r => r.department === user.department)
-  const canUserRequest = user.role === 'representative' && !myDeptRecord
+  const myDeptRecord = user.department ? records.find(r => r.department === user.department) : null
+  const canUserRequest = user.role === 'representative' && Boolean(user.department) && !myDeptRecord
 
   return (
     <div className="space-y-6 max-w-6xl mx-auto pb-16">
@@ -210,7 +210,7 @@ export default function StickerPage() {
       ) : (
         <div className="space-y-4">
           {records.map(record => {
-            const isMyDept = user.role === 'representative' && user.department === record.department
+            const isMyDept = user.role === 'representative' && Boolean(user.department) && user.department === record.department
             const canAffix = (isMyDept || isAdminOrShe) && record.status === 'approved'
 
             return (

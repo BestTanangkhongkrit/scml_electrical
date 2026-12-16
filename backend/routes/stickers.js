@@ -47,7 +47,9 @@ router.get('/', protect, async (req, res) => {
 router.post('/request', protect, async (req, res) => {
   try {
     const targetMonth = req.body.month || getBangkokDateString().slice(0, 7);
-    const dept = req.user.role === 'representative' ? req.user.department : req.body.department;
+    const dept = (req.user.role === 'representative' && req.user.department)
+      ? req.user.department
+      : req.body.department;
     if (!dept) return res.status(400).json({ success: false, message: 'กรุณาระบุแผนก' });
 
     // Roll up per unique active equipment (prevents daily cranes from counting multiple times)
@@ -129,7 +131,7 @@ router.patch('/:id/affixed', protect, async (req, res) => {
   try {
     const record = await DB.StickerRecord.findById(req.params.id);
     if (!record) return res.status(404).json({ success: false, message: 'ไม่พบรายการ' });
-    if (req.user.role === 'representative' && record.department !== req.user.department) {
+    if (req.user.role === 'representative' && req.user.department && record.department !== req.user.department) {
       return res.status(403).json({ success: false, message: 'ไม่มีสิทธิ์ยืนยันการติดสติกเกอร์ของแผนกอื่น' });
     }
     if (record.status !== 'approved') {

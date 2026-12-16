@@ -398,7 +398,7 @@ export default function InspectionListPage() {
           className="input w-auto text-xs sm:text-sm py-2"
         />
 
-        {user?.role !== 'representative' && (
+        {(user?.role !== 'representative' || !user?.department) && (
           <select
             className="input w-auto text-xs sm:text-sm py-2"
             value={deptFilter}

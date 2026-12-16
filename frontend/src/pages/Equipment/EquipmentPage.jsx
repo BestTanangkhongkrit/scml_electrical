@@ -360,7 +360,7 @@ function EquipmentModal({ eq, defaultDepartment, defaultPdGroup, defaultQaqcGrou
                     }
                   })
                 }}
-                disabled={user.role === 'representative'}
+                disabled={user.role === 'representative' && Boolean(user.department)}
               >
                 {departments.map(d => (
                   <option key={d.code} value={d.code}>{d.code} — {getDeptShortName(d.code, d.shortName)}</option>
