@@ -8,7 +8,8 @@ import InspectionEditHistoryBox from '../../components/InspectionEditHistoryBox'
 import ReinspectConfirmModal from '../../components/ReinspectConfirmModal'
 import CrossDeptInspectModal, { isCrossDeptEquipment } from '../../components/CrossDeptInspectModal'
 import EquipmentPhotoViewerModal from '../../components/EquipmentPhotoViewerModal'
-import { buildMonthlyInspectionMap } from '../../utils/inspectionStatus'
+import InspectionPhotoPair from '../../components/InspectionPhotoPair'
+import { buildMonthlyInspectionMap, getInspectionEquipId, getInspectionActivityMs } from '../../utils/inspectionStatus'
 import { formatDate, getCurrentMonth, formatMonth } from '../../utils/constants'
 import { useDepartments } from '../../contexts/DepartmentContext'
 import {
@@ -25,7 +26,7 @@ import {
   User, Building, MapPin, Zap, Tag, Cloud, Filter, Calendar, Layers, Check, XCircle, Pencil, Trash2, History, RotateCcw
 } from 'lucide-react'
 
-function InspectionDetailModal({ item, isAdmin, onEdit, onDelete, onClose }) {
+function InspectionDetailModal({ item, latestInspectPhotos = null, isAdmin, onPreviewPhoto, onEdit, onDelete, onClose }) {
   const { getDeptName } = useDepartments()
   if (!item) return null
 
@@ -164,17 +165,27 @@ function InspectionDetailModal({ item, isAdmin, onEdit, onDelete, onClose }) {
           )}
 
           {/* Photos */}
-          <div>
-            <div className="flex items-center justify-between mb-2">
+          <div className="space-y-3">
+            <div className="flex items-center justify-between">
               <h3 className="font-bold text-gray-800 text-sm flex items-center gap-1.5">
-                <Image className="w-4 h-4 text-blue-600" /> รูปภาพหลักฐาน
+                <Image className="w-4 h-4 text-blue-600" /> รูปภาพเปรียบเทียบอุปกรณ์และผลตรวจ
               </h3>
             </div>
 
-            {/* After Photos (Primary) */}
+            <InspectionPhotoPair
+              equipmentPhotos={item.equipment?.photos || []}
+              latestInspectionPhotos={
+                Array.isArray(latestInspectPhotos) && latestInspectPhotos.length > 0
+                  ? latestInspectPhotos
+                  : ((item.photosAfter?.length > 0 ? item.photosAfter : item.photosBefore) || [])
+              }
+              onPreview={(photos, label) => onPreviewPhoto?.(photos, `${equipName} (${label})`)}
+            />
+
+            {/* After Photos (Primary Gallery) */}
             {item.photosAfter?.length > 0 ? (
-              <div className="space-y-1.5 mb-3">
-                <div className="text-xs font-semibold text-gray-700">📷 ภาพหลังการตรวจ:</div>
+              <div className="space-y-1.5 pt-1">
+                <div className="text-xs font-semibold text-gray-700">📷 ภาพถ่ายการตรวจทั้งหมด ({item.photosAfter.length} ภาพ):</div>
                 <div className="grid grid-cols-3 gap-2">
                   {item.photosAfter.map((src, i) => {
                     const resolved = resolveAssetUrl(src)
@@ -187,7 +198,7 @@ function InspectionDetailModal({ item, isAdmin, onEdit, onDelete, onClose }) {
                 </div>
               </div>
             ) : (!item.photosBefore || item.photosBefore.length === 0) ? (
-              <div className="text-xs text-gray-400 italic mb-2">ไม่มีภาพถ่ายแนบ</div>
+              <div className="text-xs text-gray-400 italic">ยังไม่มีภาพถ่ายจากการตรวจในรายการนี้</div>
             ) : null}
 
             {/* Before Photos (if legacy records have them) */}
@@ -339,6 +350,31 @@ export default function InspectionListPage() {
   })
 
   const currentMonthMap = buildMonthlyInspectionMap(currentMonthInsps)
+
+  // Latest inspection photo map per equipment (prioritizing newest photosAfter, fallback legacy photosBefore)
+  const latestPhotoByEquip = new Map()
+  const sortedPhotoCandidates = [...items, ...currentMonthInsps].sort(
+    (a, b) => getInspectionActivityMs(b) - getInspectionActivityMs(a)
+  )
+  for (const log of sortedPhotoCandidates) {
+    const eqId = getInspectionEquipId(log)
+    if (!eqId || latestPhotoByEquip.has(eqId)) continue
+    const afterPhotos = Array.isArray(log.photosAfter) ? log.photosAfter.filter(Boolean) : []
+    const beforePhotos = Array.isArray(log.photosBefore) ? log.photosBefore.filter(Boolean) : []
+    const photos = afterPhotos.length > 0 ? afterPhotos : beforePhotos
+    if (photos.length > 0) {
+      latestPhotoByEquip.set(eqId, photos)
+    }
+  }
+  const getLatestInspectPhotosForItem = (item) => {
+    const eqId = getInspectionEquipId(item)
+    const fromEquipMap = eqId ? latestPhotoByEquip.get(eqId) : null
+    if (fromEquipMap && fromEquipMap.length > 0) return fromEquipMap
+    const rowAfter = Array.isArray(item?.photosAfter) ? item.photosAfter.filter(Boolean) : []
+    if (rowAfter.length > 0) return rowAfter
+    const rowBefore = Array.isArray(item?.photosBefore) ? item.photosBefore.filter(Boolean) : []
+    return rowBefore
+  }
   const pickerTodayDate = getBangkokTodayDate()
   const isEquipCheckedForCurrentPeriod = (eq) => {
     const entry = currentMonthMap.get(String(eq._id || eq.id))
@@ -820,6 +856,8 @@ export default function InspectionListPage() {
               const inspector = item.inspectorName || '-'
               const editHistory = Array.isArray(item.editHistory) ? item.editHistory : []
               const latestEdit = editHistory.length > 0 ? editHistory[editHistory.length - 1] : null
+              const equipPhotos = Array.isArray(item.equipment?.photos) ? item.equipment.photos.filter(Boolean) : []
+              const latestInspPhotos = getLatestInspectPhotosForItem(item)
 
               return (
                 <div
@@ -859,6 +897,17 @@ export default function InspectionListPage() {
                     <div><span className="text-gray-400">พื้นที่:</span> <span className="font-medium text-gray-800">{area}</span></div>
                     <div><span className="text-gray-400">ผู้ตรวจ:</span> <span className="font-medium text-gray-800">{inspector}</span></div>
                   </div>
+
+                  <InspectionPhotoPair
+                    equipmentPhotos={equipPhotos}
+                    latestInspectionPhotos={latestInspPhotos}
+                    onPreview={(photos, label) =>
+                      setPhotoViewer({
+                        equipment: { assetId, name: `${name} (${label})`, photos },
+                        initialIndex: 0
+                      })
+                    }
+                  />
 
                   {latestEdit && (
                     <div className="text-[11px] font-medium text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-2.5 py-1 flex items-center gap-1.5">
@@ -938,6 +987,8 @@ export default function InspectionListPage() {
                     const inspector = item.inspectorName || '-'
                     const editHistory = Array.isArray(item.editHistory) ? item.editHistory : []
                     const latestEdit = editHistory.length > 0 ? editHistory[editHistory.length - 1] : null
+                    const equipPhotos = Array.isArray(item.equipment?.photos) ? item.equipment.photos.filter(Boolean) : []
+                    const latestInspPhotos = getLatestInspectPhotosForItem(item)
 
                     return (
                       <tr key={item._id || item.id} className="hover:bg-blue-50/30 transition-colors">
@@ -998,9 +1049,17 @@ export default function InspectionListPage() {
                           </span>
                         </td>
                         <td className="px-4 py-3.5 text-center">
-                          <span className="inline-flex items-center gap-1 text-[11px] text-gray-700 bg-gray-100 px-2 py-0.5 rounded-full border border-gray-200">
-                            <Image className="w-3 h-3 text-blue-600" /> {(item.photosBefore?.length || 0) + (item.photosAfter?.length || 0)} ภาพ
-                          </span>
+                          <InspectionPhotoPair
+                            compact
+                            equipmentPhotos={equipPhotos}
+                            latestInspectionPhotos={latestInspPhotos}
+                            onPreview={(photos, label) =>
+                              setPhotoViewer({
+                                equipment: { assetId, name: `${name} (${label})`, photos },
+                                initialIndex: 0
+                              })
+                            }
+                          />
                         </td>
                         <td className="px-4 py-3.5 text-right whitespace-nowrap">
                           <div className="inline-flex items-center gap-1">
@@ -1379,7 +1438,18 @@ export default function InspectionListPage() {
       {selected && (
         <InspectionDetailModal
           item={selected}
+          latestInspectPhotos={getLatestInspectPhotosForItem(selected)}
           isAdmin={isAdmin}
+          onPreviewPhoto={(photos, title) =>
+            setPhotoViewer({
+              equipment: {
+                assetId: selected.equipmentAssetId || selected.equipment?.assetId || '-',
+                name: title,
+                photos
+              },
+              initialIndex: 0
+            })
+          }
           onEdit={(targetItem) => {
             setSelected(null)
             setEditingItem(targetItem)

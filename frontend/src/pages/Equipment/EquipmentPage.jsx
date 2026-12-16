@@ -8,6 +8,7 @@ import InspectionEditModal, { confirmAndDeleteInspection } from '../../component
 import InspectionEditHistoryBox from '../../components/InspectionEditHistoryBox'
 import ReinspectConfirmModal from '../../components/ReinspectConfirmModal'
 import CrossDeptInspectModal, { isCrossDeptEquipment } from '../../components/CrossDeptInspectModal'
+import InspectionPhotoPair from '../../components/InspectionPhotoPair'
 import { buildMonthlyInspectionMap } from '../../utils/inspectionStatus'
 import { formatDate, getCurrentMonth } from '../../utils/constants'
 import { useDepartments } from '../../contexts/DepartmentContext'
@@ -30,7 +31,7 @@ import toast from 'react-hot-toast'
 import {
   Plus, Search, Pencil, Trash2, ClipboardCheck, Zap, Building, Filter,
   CheckCircle2, AlertCircle, RefreshCw, History, ArrowRightLeft,
-  PauseCircle, PlayCircle, Layers, Calendar, Image as ImageIcon, RotateCcw, ListChecks, ShieldAlert
+  PauseCircle, PlayCircle, Layers, Calendar, RotateCcw, ListChecks, ShieldAlert
 } from 'lucide-react'
 
 const EQUIPMENT_TYPES = ALL_32_EQUIPMENT_TYPES
@@ -1431,6 +1432,10 @@ export default function EquipmentPage() {
               : Boolean(latestInsp)
             const isPassChecked = latestInsp?.overallResult !== 'fail'
             const isCrossDept = isCrossDeptEquipment(user, eq)
+            const eqPhotos = Array.isArray(eq.photos) ? eq.photos.filter(Boolean) : []
+            const latestAfterPhotos = Array.isArray(latestInsp?.photosAfter) && latestInsp.photosAfter.length > 0
+              ? latestInsp.photosAfter.filter(Boolean)
+              : (Array.isArray(latestInsp?.photosBefore) ? latestInsp.photosBefore.filter(Boolean) : [])
 
             return (
             <div
@@ -1494,24 +1499,17 @@ export default function EquipmentPage() {
 
                 <h3 className={`font-bold text-sm leading-snug ${eq.isSuspended ? 'text-gray-600' : 'text-gray-900'}`}>{eq.name}</h3>
 
-                {Array.isArray(eq.photos) && eq.photos.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => setPhotoViewer({ equipment: eq, initialIndex: 0 })}
-                    className="relative w-full h-36 rounded-xl overflow-hidden border border-gray-200 bg-gray-100 group block text-left"
-                    title="คลิกเพื่อดูรูปภาพขนาดใหญ่"
-                  >
-                    <img
-                      src={resolveAssetUrl(eq.photos[0])}
-                      alt={eq.name}
-                      loading="lazy"
-                      className="w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-200"
-                    />
-                    <span className="absolute bottom-2 right-2 px-2 py-0.5 rounded-full bg-black/65 text-white text-[10px] font-bold flex items-center gap-1 backdrop-blur-xs">
-                      <ImageIcon className="w-3 h-3" />
-                      {eq.photos.length > 1 ? `${eq.photos.length} ภาพ` : 'ดูรูปภาพ'}
-                    </span>
-                  </button>
+                {(eqPhotos.length > 0 || latestAfterPhotos.length > 0) && (
+                  <InspectionPhotoPair
+                    equipmentPhotos={eqPhotos}
+                    latestInspectionPhotos={latestAfterPhotos}
+                    onPreview={(photos, label) =>
+                      setPhotoViewer({
+                        equipment: { assetId: eq.assetId, name: `${eq.name} (${label})`, photos },
+                        initialIndex: 0
+                      })
+                    }
+                  />
                 )}
 
                 <div className="grid grid-cols-2 gap-1.5 text-xs text-gray-600 bg-gray-50 p-2.5 rounded-xl">
