@@ -189,18 +189,22 @@ async function reconcileAfterInspectionMutation({
 router.get('/', protect, async (req, res) => {
   try {
     const filter = {};
+    const forInspection = req.query.forInspection === '1' || req.query.forInspection === 'true';
+    const currentUserId = String(req.user._id || req.user.id || '');
+    const restrictToOwnDeptOrSelf =
+      !req.query.equipmentId &&
+      !forInspection &&
+      req.user.role === 'representative' &&
+      Boolean(req.user.department);
+
     if (req.query.equipmentId) {
       const targetEquip = await DB.Equipment.findById(req.query.equipmentId);
       if (!targetEquip) {
         return res.status(404).json({ success: false, message: 'ไม่พบข้อมูลเครื่องใช้ไฟฟ้า' });
       }
-      if (req.user.role === 'representative' && req.user.department && targetEquip.department !== req.user.department) {
-        return res.status(403).json({ success: false, message: 'ไม่มีสิทธิ์เข้าถึงข้อมูลการตรวจของแผนกอื่น' });
-      }
       filter.equipment = req.query.equipmentId;
-    } else {
-      if (req.user.role === 'representative' && req.user.department) filter.department = req.user.department;
-      else if (req.query.department) filter.department = req.query.department;
+    } else if (!restrictToOwnDeptOrSelf && req.query.department) {
+      filter.department = req.query.department;
     }
     if (req.query.month) filter.inspectionMonth = req.query.month;
     if (req.query.result) filter.overallResult = req.query.result;
@@ -214,6 +218,13 @@ router.get('/', protect, async (req, res) => {
     ]);
 
     const filteredInspections = inspections.filter(i => {
+      if (restrictToOwnDeptOrSelf) {
+        const inspUserId = String(i.inspector?._id || i.inspector?.id || i.inspector || '');
+        const sameDept =
+          i.department === req.user.department ||
+          i.equipment?.department === req.user.department;
+        if (!sameDept && inspUserId !== currentUserId) return false;
+      }
       const freq = i.inspectionFrequency || (isDailyInspectionEquipment({ type: i.equipmentCategory || i.equipment?.type }, dailyTypes) ? 'daily' : 'monthly');
       if (req.query.frequency && freq !== req.query.frequency) return false;
       if (req.query.subDepartment && i.equipment?.subDepartment !== req.query.subDepartment) return false;
@@ -245,10 +256,11 @@ router.get('/', protect, async (req, res) => {
 router.get('/daily-monthly-summary', protect, async (req, res) => {
   try {
     const month = req.query.month || getBangkokDateString().slice(0, 7);
+    const forInspection = req.query.forInspection === '1' || req.query.forInspection === 'true';
     const equipFilter = { isActive: true };
     const inspFilter = { inspectionMonth: month };
 
-    if (req.user.role === 'representative' && req.user.department) {
+    if (req.user.role === 'representative' && req.user.department && !forInspection) {
       equipFilter.department = req.user.department;
       inspFilter.department = req.user.department;
     } else if (req.query.department) {
@@ -329,11 +341,14 @@ router.get('/:id', protect, async (req, res) => {
       .populate('equipment')
       .populate('inspector', 'name employeeId department responsibleArea');
     if (!inspection) return res.status(404).json({ success: false, message: 'ไม่พบข้อมูลการตรวจ' });
+    const currentUserId = String(req.user._id || req.user.id || '');
+    const inspUserId = String(inspection.inspector?._id || inspection.inspector?.id || inspection.inspector || '');
     if (
       req.user.role === 'representative' &&
       req.user.department &&
       inspection.department !== req.user.department &&
-      inspection.equipment?.department !== req.user.department
+      inspection.equipment?.department !== req.user.department &&
+      inspUserId !== currentUserId
     ) {
       return res.status(403).json({ success: false, message: 'ไม่มีสิทธิ์เข้าถึงข้อมูลการตรวจของแผนกอื่น' });
     }
@@ -350,7 +365,8 @@ router.post('/', protect, upload.fields([
 ]), async (req, res) => {
   try {
     const { equipmentId, checklist, overallResult, hasDefect,
-            defectDescription, notes, inspectionMonth, inspectionDate, responsibleArea } = req.body;
+            defectDescription, notes, inspectionMonth, inspectionDate, responsibleArea,
+            crossDepartmentConfirmed, crossDepartmentReason } = req.body;
 
     const equipment = await DB.Equipment.findById(equipmentId);
     if (!equipment || equipment.isActive === false) {
@@ -363,8 +379,21 @@ router.post('/', protect, upload.fields([
       });
     }
 
-    if (req.user.role === 'representative' && req.user.department && equipment.department !== req.user.department) {
-      return res.status(403).json({ success: false, message: 'ไม่มีสิทธิ์ตรวจเครื่องของแผนกอื่น' });
+    const userDept = req.user.department ? String(req.user.department).trim().toUpperCase() : '';
+    const equipDept = String(equipment.department || '').trim().toUpperCase();
+    const isCrossDepartment = Boolean(userDept && equipDept && userDept !== equipDept);
+    const isCrossConfirmed =
+      crossDepartmentConfirmed === true ||
+      crossDepartmentConfirmed === 'true' ||
+      crossDepartmentConfirmed === '1' ||
+      crossDepartmentConfirmed === 1;
+
+    if (req.user.role === 'representative' && isCrossDepartment && !isCrossConfirmed) {
+      return res.status(403).json({
+        success: false,
+        code: 'CROSS_DEPARTMENT_CONFIRM_REQUIRED',
+        message: `คุณอยู่แผนก ${userDept} หากจำเป็นต้องตรวจเช็คอุปกรณ์ของแผนก ${equipDept} กรุณายืนยันการตรวจแทนแผนกอื่นก่อนบันทึก`
+      });
     }
 
     const dailyTypes = await getDailyTypeSet();
@@ -421,6 +450,9 @@ router.post('/', protect, upload.fields([
       responsibleArea: area,                                    // พื้นที่รับผิดชอบ
       inspector: req.user._id || req.user.id,
       inspectorName: req.user.name,                            // ชื่อผู้ตรวจ
+      inspectorDepartment: userDept,
+      isCrossDepartment,
+      crossDepartmentReason: isCrossDepartment ? String(crossDepartmentReason || '').trim() : '',
       inspectionMonth: month,
       inspectionFrequency: frequency,
       inspectionDate: resolvedDate,
@@ -458,7 +490,14 @@ router.put('/:id/repair', protect, async (req, res) => {
     const { repairedBy, notes } = req.body;
     const inspection = await DB.Inspection.findById(req.params.id);
     if (!inspection) return res.status(404).json({ success: false, message: 'ไม่พบข้อมูลการตรวจ' });
-    if (req.user.role === 'representative' && req.user.department && inspection.department !== req.user.department) {
+    const currentUserId = String(req.user._id || req.user.id || '');
+    const inspUserId = String(inspection.inspector?._id || inspection.inspector?.id || inspection.inspector || '');
+    if (
+      req.user.role === 'representative' &&
+      req.user.department &&
+      inspection.department !== req.user.department &&
+      inspUserId !== currentUserId
+    ) {
       return res.status(403).json({ success: false, message: 'ไม่มีสิทธิ์บันทึกการซ่อมของแผนกอื่น' });
     }
 

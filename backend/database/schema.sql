@@ -105,6 +105,9 @@ BEGIN
         responsible_area NVARCHAR(255) NULL CONSTRAINT DF_inspections_area DEFAULT N'',
         inspector_id NVARCHAR(50) NOT NULL,
         inspector_name NVARCHAR(150) NOT NULL,
+        inspector_department NVARCHAR(20) NULL CONSTRAINT DF_inspections_insp_dept DEFAULT N'',
+        is_cross_department BIT NOT NULL CONSTRAINT DF_inspections_cross_dept DEFAULT 0,
+        cross_department_reason NVARCHAR(255) NULL CONSTRAINT DF_inspections_cross_reason DEFAULT N'',
         inspection_month NVARCHAR(10) NOT NULL,
         inspection_frequency NVARCHAR(20) NOT NULL CONSTRAINT DF_inspections_freq DEFAULT N'monthly',
         inspection_date NVARCHAR(10) NULL CONSTRAINT DF_inspections_date DEFAULT N'',
@@ -140,6 +143,15 @@ IF COL_LENGTH(N'dbo.inspections', N'inspection_date') IS NULL
 
 IF COL_LENGTH(N'dbo.inspections', N'edit_history') IS NULL
     ALTER TABLE dbo.inspections ADD edit_history NVARCHAR(MAX) NULL CONSTRAINT DF_inspections_edit_history DEFAULT N'[]';
+
+IF COL_LENGTH(N'dbo.inspections', N'inspector_department') IS NULL
+    ALTER TABLE dbo.inspections ADD inspector_department NVARCHAR(20) NULL CONSTRAINT DF_inspections_insp_dept DEFAULT N'';
+
+IF COL_LENGTH(N'dbo.inspections', N'is_cross_department') IS NULL
+    ALTER TABLE dbo.inspections ADD is_cross_department BIT NOT NULL CONSTRAINT DF_inspections_cross_dept DEFAULT 0;
+
+IF COL_LENGTH(N'dbo.inspections', N'cross_department_reason') IS NULL
+    ALTER TABLE dbo.inspections ADD cross_department_reason NVARCHAR(255) NULL CONSTRAINT DF_inspections_cross_reason DEFAULT N'';
 
 -- 4. ตารางประวัติการขอเบิกและควบคุมสติกเกอร์ประจำเดือน (Safety Stickers)
 IF OBJECT_ID(N'dbo.stickers', N'U') IS NULL

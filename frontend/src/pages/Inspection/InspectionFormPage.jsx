@@ -4,6 +4,7 @@ import api, { resolveAssetUrl } from '../../utils/api'
 import { useAuth } from '../../contexts/AuthContext'
 import EquipmentPhotoViewerModal from '../../components/EquipmentPhotoViewerModal'
 import PhotoAttachmentField, { MAX_UPLOAD_PHOTOS, prepareValidCompressedImages } from '../../components/PhotoAttachmentField'
+import CrossDeptInspectModal, { isCrossDeptEquipment } from '../../components/CrossDeptInspectModal'
 import toast from 'react-hot-toast'
 import {
   Camera, CheckCircle, ArrowLeft, Image as ImageIcon,
@@ -43,6 +44,8 @@ export default function InspectionFormPage() {
   const photosAfterRef = useRef([])
   const [photoViewerIndex, setPhotoViewerIndex] = useState(null)
   const [submitting, setSubmitting] = useState(false)
+  const [crossDeptConfirmed, setCrossDeptConfirmed] = useState(() => Boolean(location.state?.confirmedCrossDept))
+  const [crossDeptReason, setCrossDeptReason] = useState(() => location.state?.crossDepartmentReason || '')
 
   useEffect(() => {
     return () => {
@@ -84,6 +87,7 @@ export default function InspectionFormPage() {
   }, [equipmentId])
 
   const isDaily = checklistTemplate?.frequency === 'daily' || isDailyEquipment(equipment)
+  const isCrossDept = isCrossDeptEquipment(user, equipment)
   const optionStyle = checklistTemplate?.optionStyle === 'normal_abnormal' ? 'normal_abnormal' : 'pass_fail'
   const allowNa = checklistTemplate ? checklistTemplate.allowNa !== false : true
   const requirePhoto = checklistTemplate ? checklistTemplate.requirePhoto !== false : true
@@ -170,6 +174,11 @@ export default function InspectionFormPage() {
       return
     }
 
+    if (isCrossDept && !crossDeptConfirmed) {
+      toast.error('กรุณายืนยันการตรวจเช็คอุปกรณ์ของแผนกอื่นก่อนบันทึก')
+      return
+    }
+
     // ตรวจสอบว่าเลือกครบทุกข้อหรือยัง (ผ่าน / ไม่ผ่าน / N/A)
     if (!isAllChecked) {
       toast.error(`⚠️ กรุณาตรวจเช็คและเลือกผล (ผ่าน / ไม่ผ่าน / N/A) ให้ครบทั้ง ${checklist.length} ข้อ (ขณะนี้เลือกแล้ว ${checkedCount}/${checklist.length} ข้อ)`)
@@ -212,6 +221,10 @@ export default function InspectionFormPage() {
       fd.append('responsibleArea', responsibleAreaInput)
       fd.append('inspectionDate', inspectionDate)
       fd.append('inspectionMonth', selectedMonth)
+      if (isCrossDept) {
+        fd.append('crossDepartmentConfirmed', 'true')
+        if (crossDeptReason) fd.append('crossDepartmentReason', crossDeptReason)
+      }
 
       filesToSend.forEach(f => fd.append('photosAfter', f))
 
@@ -248,6 +261,18 @@ export default function InspectionFormPage() {
 
   return (
     <div className="max-w-3xl mx-auto space-y-5 pb-16">
+      {isCrossDept && !crossDeptConfirmed && (
+        <CrossDeptInspectModal
+          target={{ equipment }}
+          user={user}
+          onCancel={() => navigate(-1)}
+          onConfirm={(confirmed) => {
+            setCrossDeptConfirmed(true)
+            setCrossDeptReason(confirmed?.crossDepartmentReason || '')
+          }}
+        />
+      )}
+
       {/* Top Header */}
       <div className="flex items-center gap-3">
         <button
@@ -265,6 +290,21 @@ export default function InspectionFormPage() {
           </p>
         </div>
       </div>
+
+      {isCrossDept && crossDeptConfirmed && (
+        <div className="p-4 rounded-2xl bg-amber-50 border-2 border-amber-300 text-amber-950 text-xs sm:text-sm flex items-start gap-3">
+          <AlertTriangle className="w-5 h-5 text-amber-600 flex-shrink-0 mt-0.5" />
+          <div className="space-y-0.5">
+            <div className="font-bold">
+              โหมดตรวจเช็คข้ามแผนก (กรณีจำเป็น) — คุณอยู่แผนก {user?.department} · กำลังตรวจอุปกรณ์แผนก {equipment.department}
+            </div>
+            <div className="text-xs text-amber-800">
+              ผลตรวจจะถูกบันทึกเข้าสู่ทะเบียนของแผนก {equipment.department} พร้อมระบุชื่อคุณเป็นผู้ตรวจแทน
+              {crossDeptReason ? ` · เหตุผล: ${crossDeptReason}` : ''}
+            </div>
+          </div>
+        </div>
+      )}
 
       {isDaily && (
         <div className="p-4 rounded-2xl bg-sky-50 border border-sky-200 text-sky-950 text-xs sm:text-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">

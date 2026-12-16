@@ -43,6 +43,9 @@ const inspectionSchema = new mongoose.Schema({
     required: true
   },
   inspectorName: { type: String },      // snapshot ชื่อผู้ตรวจ
+  inspectorDepartment: { type: String, trim: true, uppercase: true, default: '' },
+  isCrossDepartment: { type: Boolean, default: false },
+  crossDepartmentReason: { type: String, default: '' },
 
   checklist: [checklistItemSchema],
 

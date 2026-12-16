@@ -149,8 +149,11 @@ class SqlTable {
     if (this.name === 'equipments' && !Array.isArray(cloned.photos)) {
       cloned.photos = [];
     }
-    if (this.name === 'inspections' && !Array.isArray(cloned.editHistory)) {
-      cloned.editHistory = [];
+    if (this.name === 'inspections') {
+      if (!Array.isArray(cloned.editHistory)) cloned.editHistory = [];
+      if (cloned.inspectorDepartment === undefined) cloned.inspectorDepartment = '';
+      if (cloned.isCrossDepartment === undefined) cloned.isCrossDepartment = false;
+      if (cloned.crossDepartmentReason === undefined) cloned.crossDepartmentReason = '';
     }
     if (this.name === 'equipment_types') {
       if (!Array.isArray(cloned.items)) cloned.items = [];
@@ -266,6 +269,9 @@ class SqlTable {
       }
       if (!newDoc.inspectionFrequency) newDoc.inspectionFrequency = 'monthly';
       if (newDoc.inspectionDate === undefined) newDoc.inspectionDate = '';
+      if (newDoc.inspectorDepartment === undefined) newDoc.inspectorDepartment = '';
+      if (newDoc.isCrossDepartment === undefined) newDoc.isCrossDepartment = false;
+      if (newDoc.crossDepartmentReason === undefined) newDoc.crossDepartmentReason = '';
       if (newDoc.hasDefect === undefined) newDoc.hasDefect = false;
       if (newDoc.stickerIssued === undefined) newDoc.stickerIssued = false;
       if (newDoc.stickerAffixed === undefined) newDoc.stickerAffixed = false;

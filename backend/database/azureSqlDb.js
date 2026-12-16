@@ -72,8 +72,11 @@ const TABLE_SPECS = {
       department:        { col: 'department',         type: 'nvarchar', max: 20 },
       responsibleArea:   { col: 'responsible_area',   type: 'nvarchar', max: 255 },
       inspector:           { col: 'inspector_id',        type: 'nvarchar', max: 50 },
-      inspectorName:       { col: 'inspector_name',      type: 'nvarchar', max: 150 },
-      inspectionMonth:     { col: 'inspection_month',    type: 'nvarchar', max: 10 },
+      inspectorName:         { col: 'inspector_name',          type: 'nvarchar', max: 150 },
+      inspectorDepartment:   { col: 'inspector_department',    type: 'nvarchar', max: 20 },
+      isCrossDepartment:     { col: 'is_cross_department',     type: 'bit' },
+      crossDepartmentReason: { col: 'cross_department_reason', type: 'nvarchar', max: 255 },
+      inspectionMonth:       { col: 'inspection_month',        type: 'nvarchar', max: 10 },
       inspectionFrequency: { col: 'inspection_frequency', type: 'nvarchar', max: 20 },
       inspectionDate:      { col: 'inspection_date',     type: 'nvarchar', max: 10 },
       overallResult:       { col: 'overall_result',      type: 'nvarchar', max: 20 },
@@ -516,6 +519,9 @@ class AzureSqlTable {
       }
       if (!data.inspectionFrequency) data.inspectionFrequency = 'monthly';
       if (data.inspectionDate === undefined) data.inspectionDate = '';
+      if (data.inspectorDepartment === undefined) data.inspectorDepartment = '';
+      if (data.isCrossDepartment === undefined) data.isCrossDepartment = false;
+      if (data.crossDepartmentReason === undefined) data.crossDepartmentReason = '';
       if (data.hasDefect === undefined) data.hasDefect = false;
       if (data.stickerIssued === undefined) data.stickerIssued = false;
       if (data.stickerAffixed === undefined) data.stickerAffixed = false;

@@ -7,6 +7,7 @@ import PhotoAttachmentField, { MAX_UPLOAD_PHOTOS, prepareValidCompressedImages }
 import InspectionEditModal, { confirmAndDeleteInspection } from '../../components/InspectionEditModal'
 import InspectionEditHistoryBox from '../../components/InspectionEditHistoryBox'
 import ReinspectConfirmModal from '../../components/ReinspectConfirmModal'
+import CrossDeptInspectModal, { isCrossDeptEquipment } from '../../components/CrossDeptInspectModal'
 import { buildMonthlyInspectionMap } from '../../utils/inspectionStatus'
 import { formatDate, getCurrentMonth } from '../../utils/constants'
 import { useDepartments } from '../../contexts/DepartmentContext'
@@ -29,7 +30,7 @@ import toast from 'react-hot-toast'
 import {
   Plus, Search, Pencil, Trash2, ClipboardCheck, Zap, Building, Filter,
   CheckCircle2, AlertCircle, RefreshCw, History, ArrowRightLeft,
-  PauseCircle, PlayCircle, Layers, Calendar, Image as ImageIcon, RotateCcw, ListChecks
+  PauseCircle, PlayCircle, Layers, Calendar, Image as ImageIcon, RotateCcw, ListChecks, ShieldAlert
 } from 'lucide-react'
 
 const EQUIPMENT_TYPES = ALL_32_EQUIPMENT_TYPES
@@ -929,21 +930,32 @@ export default function EquipmentPage() {
   const [currentMonthInsps, setCurrentMonthInsps] = useState([])
   const [equipmentTypes, setEquipmentTypes] = useState([])
   const [reinspectTarget, setReinspectTarget] = useState(null)
+  const [crossDeptTarget, setCrossDeptTarget] = useState(null)
+  const [showCrossDeptEquip, setShowCrossDeptEquip] = useState(false)
 
   const equipPerms = getUserEquipmentPermissions(user)
   const canAddEquipment = equipPerms.canAddEquipment
   const canEditEquipment = equipPerms.canEditEquipment
   const canDeleteEquipment = equipPerms.canDeleteEquipment
   const isAdmin = user.role === 'admin'
+  const isDeptScopedRep = Boolean(user?.role === 'representative' && user?.department)
 
   const load = async () => {
     setLoading(true)
     try {
       const currentMonth = getCurrentMonth()
+      const eqParams = {}
       const inspParams = { month: currentMonth }
-      if (deptFilter) inspParams.department = deptFilter
+      if (deptFilter) {
+        eqParams.department = deptFilter
+        inspParams.department = deptFilter
+      }
+      if (isDeptScopedRep && showCrossDeptEquip) {
+        eqParams.forInspection = '1'
+        inspParams.forInspection = '1'
+      }
       const [res, inspRes, typesRes] = await Promise.all([
-        api.get(`/equipment${deptFilter ? `?department=${deptFilter}` : ''}`),
+        api.get('/equipment', { params: eqParams }),
         api.get('/inspections', { params: inspParams }).catch(() => ({ data: { data: [] } })),
         api.get('/equipment-types').catch(() => null)
       ])
@@ -969,7 +981,7 @@ export default function EquipmentPage() {
 
   useEffect(() => {
     load()
-  }, [deptFilter])
+  }, [deptFilter, showCrossDeptEquip])
 
   const handleToggleStatus = async (eq) => {
     try {
@@ -1114,19 +1126,49 @@ export default function EquipmentPage() {
 
       {/* DEPARTMENTS FILTER BAR */}
       <div className="bg-white p-4 rounded-2xl border border-gray-200/80 shadow-sm space-y-3">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="text-xs font-bold text-gray-700 flex items-center gap-1.5">
             <Building className="w-3.5 h-3.5 text-blue-600" /> แผนกเป้าหมายทั้ง {departments.length} แผนก:
           </span>
-          {deptFilter && (
-            <button
-              onClick={() => { setDeptFilter(''); setPdGroupFilter(''); setQaqcGroupFilter(''); }}
-              className="text-xs text-blue-600 hover:underline font-semibold"
-            >
-              แสดงทุกแผนก ({items.length})
-            </button>
-          )}
+          <div className="flex flex-wrap items-center gap-2">
+            {isDeptScopedRep && (
+              <button
+                type="button"
+                onClick={() => {
+                  setShowCrossDeptEquip(v => !v)
+                  setDeptFilter('')
+                  setPdGroupFilter('')
+                  setQaqcGroupFilter('')
+                }}
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-colors flex items-center gap-1.5 ${
+                  showCrossDeptEquip
+                    ? 'bg-amber-600 text-white border-amber-600 hover:bg-amber-700'
+                    : 'bg-amber-50 text-amber-800 border-amber-200 hover:bg-amber-100'
+                }`}
+              >
+                <ShieldAlert className="w-3.5 h-3.5" />
+                {showCrossDeptEquip ? 'กลับไปดูเฉพาะแผนกฉัน' : 'กรณีจำเป็น: ดูเครื่องแผนกอื่นเพื่อตรวจแทน'}
+              </button>
+            )}
+            {deptFilter && (
+              <button
+                onClick={() => { setDeptFilter(''); setPdGroupFilter(''); setQaqcGroupFilter(''); }}
+                className="text-xs text-blue-600 hover:underline font-semibold"
+              >
+                แสดงทุกแผนก ({items.length})
+              </button>
+            )}
+          </div>
         </div>
+
+        {isDeptScopedRep && showCrossDeptEquip && (
+          <div className="px-3 py-2 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 flex items-center gap-2">
+            <ShieldAlert className="w-4 h-4 text-amber-600 flex-shrink-0" />
+            <span>
+              โหมดกรณีจำเป็น: สามารถเลือกดูและกด <strong>"ตรวจเช็คเครื่องนี้"</strong> ให้แผนกอื่นได้ (ระบบจะแจ้งเตือนยืนยันก่อนเข้าตรวจ)
+            </span>
+          </div>
+        )}
 
         <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2 text-xs">
           {departments.map(deptObj => {
@@ -1388,6 +1430,7 @@ export default function EquipmentPage() {
               ? Boolean(monthEntry?.datesSet?.has(todayDateStr))
               : Boolean(latestInsp)
             const isPassChecked = latestInsp?.overallResult !== 'fail'
+            const isCrossDept = isCrossDeptEquipment(user, eq)
 
             return (
             <div
@@ -1432,6 +1475,11 @@ export default function EquipmentPage() {
                     <span className="text-[11px] font-bold px-2 py-0.5 bg-gray-100 text-gray-700 rounded-md whitespace-nowrap">
                       {eq.department} · {getDeptShortName(eq.department)}
                     </span>
+                    {isCrossDept && (
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-md border bg-amber-100 text-amber-800 border-amber-300 whitespace-nowrap">
+                        ข้ามแผนก ({eq.department})
+                      </span>
+                    )}
                     {formatSubUnitLabel(eq) && (
                       <span className={`text-[10px] font-bold px-2 py-0.5 border rounded-md whitespace-nowrap ${
                         eq.department === 'QAQC'
@@ -1502,6 +1550,14 @@ export default function EquipmentPage() {
                     disabled={!!eq.isSuspended}
                     onClick={() => {
                       if (eq.isSuspended) return
+                      if (isCrossDept) {
+                        setCrossDeptTarget({
+                          equipment: eq,
+                          latestInspection: alreadyChecked ? latestInsp : null,
+                          alreadyChecked
+                        })
+                        return
+                      }
                       if (alreadyChecked) {
                         setReinspectTarget({ equipment: eq, latestInspection: latestInsp })
                         return
@@ -1538,7 +1594,7 @@ export default function EquipmentPage() {
                   </button>
                 </div>
 
-                {(canEditEquipment || canDeleteEquipment) && (
+                {!isCrossDept && (canEditEquipment || canDeleteEquipment) && (
                   <div className="flex items-center gap-1">
                     {canEditEquipment && (
                       <>
@@ -1618,6 +1674,27 @@ export default function EquipmentPage() {
         />
       )}
 
+      {/* Cross-department Emergency Inspection Warning Modal */}
+      <CrossDeptInspectModal
+        target={crossDeptTarget}
+        user={user}
+        onCancel={() => setCrossDeptTarget(null)}
+        onConfirm={(target) => {
+          const id = target.equipment._id || target.equipment.id
+          setCrossDeptTarget(null)
+          if (target.alreadyChecked) {
+            setReinspectTarget({ ...target, confirmedCrossDept: true })
+            return
+          }
+          navigate(`/inspection/new/${id}`, {
+            state: {
+              confirmedCrossDept: true,
+              crossDepartmentReason: target.crossDepartmentReason || ''
+            }
+          })
+        }}
+      />
+
       {/* Re-inspection Confirmation Modal */}
       <ReinspectConfirmModal
         target={reinspectTarget}
@@ -1625,7 +1702,13 @@ export default function EquipmentPage() {
         onConfirm={(target) => {
           const id = target.equipment._id || target.equipment.id
           setReinspectTarget(null)
-          navigate(`/inspection/new/${id}`, { state: { confirmedReinspect: true } })
+          navigate(`/inspection/new/${id}`, {
+            state: {
+              confirmedReinspect: true,
+              confirmedCrossDept: Boolean(target.confirmedCrossDept),
+              crossDepartmentReason: target.crossDepartmentReason || ''
+            }
+          })
         }}
       />
     </div>

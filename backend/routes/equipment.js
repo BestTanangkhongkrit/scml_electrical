@@ -105,7 +105,8 @@ async function releaseInactiveAssetIdCollision(targetAssetId) {
 router.get('/', protect, async (req, res) => {
   try {
     const filter = { isActive: true };
-    if (req.user.role === 'representative' && req.user.department) {
+    const forInspection = req.query.forInspection === '1' || req.query.forInspection === 'true';
+    if (req.user.role === 'representative' && req.user.department && !forInspection) {
       filter.department = req.user.department;
     } else if (req.query.department) {
       filter.department = req.query.department;

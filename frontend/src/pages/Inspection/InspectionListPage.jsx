@@ -6,6 +6,7 @@ import toast from 'react-hot-toast'
 import InspectionEditModal, { confirmAndDeleteInspection } from '../../components/InspectionEditModal'
 import InspectionEditHistoryBox from '../../components/InspectionEditHistoryBox'
 import ReinspectConfirmModal from '../../components/ReinspectConfirmModal'
+import CrossDeptInspectModal, { isCrossDeptEquipment } from '../../components/CrossDeptInspectModal'
 import EquipmentPhotoViewerModal from '../../components/EquipmentPhotoViewerModal'
 import { buildMonthlyInspectionMap } from '../../utils/inspectionStatus'
 import { formatDate, getCurrentMonth, formatMonth } from '../../utils/constants'
@@ -20,7 +21,7 @@ import {
   formatPdLocationLabel
 } from '../../utils/pdGroups'
 import {
-  Search, Eye, Image, Plus, CheckCircle, AlertTriangle, ZoomIn,
+  Search, Eye, Image, Plus, CheckCircle, AlertTriangle, ZoomIn, ShieldAlert,
   User, Building, MapPin, Zap, Tag, Cloud, Filter, Calendar, Layers, Check, XCircle, Pencil, Trash2, History, RotateCcw
 } from 'lucide-react'
 
@@ -85,6 +86,11 @@ function InspectionDetailModal({ item, isAdmin, onEdit, onDelete, onClose }) {
                   {item.department} ({getDeptName(item.department)})
                   {formatPdLocationLabel(item.equipment) ? ` · ${formatPdLocationLabel(item.equipment)}` : ''}
                 </span>
+                {item.isCrossDepartment && (
+                  <span className="ml-1.5 inline-block px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-300 text-[10px] font-bold">
+                    ตรวจแทนข้ามแผนก{item.inspectorDepartment ? ` (ผู้ตรวจ: ${item.inspectorDepartment})` : ''}
+                  </span>
+                )}
               </div>
               <div><span className="text-gray-500">3. พื้นที่รับผิดชอบ:</span> <span className="font-semibold text-gray-800">{area}</span></div>
               <div>
@@ -215,6 +221,7 @@ export default function InspectionListPage() {
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
   const isAdmin = user?.role === 'admin'
+  const isDeptScopedRep = Boolean(user?.role === 'representative' && user?.department)
 
   const [activeTab, setActiveTab] = useState(() => (searchParams.get('tab') === 'daily' ? 'daily' : 'list'))
   const [items, setItems] = useState([])
@@ -234,9 +241,12 @@ export default function InspectionListPage() {
   const [showEquipPicker, setShowEquipPicker] = useState(false)
   const [equipSearch, setEquipSearch] = useState('')
   const [pickerStatusFilter, setPickerStatusFilter] = useState('all')
+  const [allowCrossDeptPicker, setAllowCrossDeptPicker] = useState(false)
+  const [pickerDeptFilter, setPickerDeptFilter] = useState('')
   const [currentMonthInsps, setCurrentMonthInsps] = useState([])
   const [dailyTypeNames, setDailyTypeNames] = useState(['เครนและรอก'])
   const [reinspectTarget, setReinspectTarget] = useState(null)
+  const [crossDeptTarget, setCrossDeptTarget] = useState(null)
   const [photoViewer, setPhotoViewer] = useState(null) // { equipment, initialIndex }
 
   const handleTabChange = (tab) => {
@@ -270,6 +280,7 @@ export default function InspectionListPage() {
       const params = new URLSearchParams({ month })
       if (deptFilter) params.set('department', deptFilter)
       if (pdSubFilter) params.set('subDepartment', pdSubFilter)
+      if (isDeptScopedRep && allowCrossDeptPicker) params.set('forInspection', '1')
       const res = await api.get(`/inspections/daily-monthly-summary?${params}`)
       setDailySummary(res.data)
     } catch {
@@ -282,9 +293,15 @@ export default function InspectionListPage() {
   const loadEquipment = async () => {
     try {
       const currentMonth = getCurrentMonth()
+      const eqParams = {}
+      const inspParams = { month: currentMonth }
+      if (isDeptScopedRep && allowCrossDeptPicker) {
+        eqParams.forInspection = '1'
+        inspParams.forInspection = '1'
+      }
       const [eqRes, inspRes, typesRes] = await Promise.all([
-        api.get('/equipment'),
-        api.get('/inspections', { params: { month: currentMonth } }),
+        api.get('/equipment', { params: eqParams }),
+        api.get('/inspections', { params: inspParams }),
         api.get('/equipment-types').catch(() => null)
       ])
       setEquipmentList(eqRes.data.data || [])
@@ -299,13 +316,13 @@ export default function InspectionListPage() {
   useEffect(() => {
     load()
     loadEquipment()
-  }, [month, deptFilter, resultFilter, freqFilter, pdSubFilter, pdZoneFilter])
+  }, [month, deptFilter, resultFilter, freqFilter, pdSubFilter, pdZoneFilter, allowCrossDeptPicker])
 
   useEffect(() => {
     if (activeTab === 'daily') {
       loadDailySummary()
     }
-  }, [activeTab, month, deptFilter, pdSubFilter])
+  }, [activeTab, month, deptFilter, pdSubFilter, allowCrossDeptPicker])
 
   const filtered = items.filter(i => {
     const asset = i.equipmentAssetId || i.equipment?.assetId || ''
@@ -331,9 +348,12 @@ export default function InspectionListPage() {
       : Boolean(entry.latest)
   }
 
-  // Equipment available for inspection (filtered by user department if representative)
+  // Equipment available for inspection (scoped to own dept by default unless cross-dept mode is toggled ON)
   const baseSelectableEquip = equipmentList.filter(eq => {
-    if (user?.role === 'representative' && user.department && eq.department !== user.department) {
+    if (isDeptScopedRep && !allowCrossDeptPicker && eq.department !== user.department) {
+      return false
+    }
+    if (allowCrossDeptPicker && pickerDeptFilter && eq.department !== pickerDeptFilter) {
       return false
     }
     const q = equipSearch.trim().toLowerCase()
@@ -398,7 +418,7 @@ export default function InspectionListPage() {
           className="input w-auto text-xs sm:text-sm py-2"
         />
 
-        {(user?.role !== 'representative' || !user?.department) && (
+        {(user?.role !== 'representative' || !user?.department || (activeTab === 'daily' && allowCrossDeptPicker)) && (
           <select
             className="input w-auto text-xs sm:text-sm py-2"
             value={deptFilter}
@@ -414,6 +434,25 @@ export default function InspectionListPage() {
               <option key={d.code} value={d.code}>{d.code} — {d.name}</option>
             ))}
           </select>
+        )}
+
+        {activeTab === 'daily' && isDeptScopedRep && (
+          <button
+            type="button"
+            onClick={() => {
+              setAllowCrossDeptPicker(v => !v)
+              setDeptFilter('')
+              setPdSubFilter('')
+            }}
+            className={`px-3 py-2 rounded-xl text-xs font-bold border transition-all flex items-center gap-1.5 ${
+              allowCrossDeptPicker
+                ? 'bg-amber-100 text-amber-900 border-amber-300 shadow-xs'
+                : 'bg-gray-50 text-gray-700 border-gray-200 hover:bg-amber-50 hover:text-amber-800'
+            }`}
+          >
+            <ShieldAlert className="w-3.5 h-3.5 text-amber-600" />
+            {allowCrossDeptPicker ? 'โหมดตรวจแทนแผนกอื่น (เปิดอยู่)' : 'กรณีจำเป็น: ตรวจแทนแผนกอื่น'}
+          </button>
         )}
 
         {(deptFilter === 'PD' || user?.department === 'PD') && (
@@ -635,7 +674,25 @@ export default function InspectionListPage() {
                               <button
                                 type="button"
                                 disabled={row.isSuspended}
-                                onClick={() => navigate(`/inspection/new/${row.equipmentId}?date=${todayStr}`)}
+                                onClick={() => {
+                                  if (row.isSuspended) return
+                                  const rowEquip = {
+                                    _id: row.equipmentId,
+                                    id: row.equipmentId,
+                                    assetId: row.assetId,
+                                    name: row.name,
+                                    department: row.department
+                                  }
+                                  if (isCrossDeptEquipment(user, rowEquip)) {
+                                    setCrossDeptTarget({
+                                      equipment: rowEquip,
+                                      alreadyChecked: false,
+                                      dateKey: todayStr
+                                    })
+                                    return
+                                  }
+                                  navigate(`/inspection/new/${row.equipmentId}?date=${todayStr}`)
+                                }}
                                 className={`text-xs font-bold py-2 px-3.5 rounded-xl whitespace-nowrap flex items-center gap-1.5 self-start sm:self-auto ${
                                   row.isSuspended
                                     ? 'bg-gray-100 text-gray-400 border border-gray-200 cursor-not-allowed'
@@ -669,19 +726,32 @@ export default function InspectionListPage() {
                                       disabled={row.isSuspended}
                                       onClick={() => {
                                         if (row.isSuspended) return
+                                        const rowEquip = {
+                                          _id: row.equipmentId,
+                                          id: row.equipmentId,
+                                          assetId: row.assetId,
+                                          name: row.name,
+                                          department: row.department
+                                        }
+                                        const latestInspObj = log ? {
+                                          overallResult: log.status === 'fail' ? 'fail' : 'pass',
+                                          submittedAt: row.latestSubmittedAt || `${dateKey}T00:00:00`,
+                                          inspectorName: log.inspectorName || ''
+                                        } : null
+                                        if (isCrossDeptEquipment(user, rowEquip)) {
+                                          setCrossDeptTarget({
+                                            equipment: rowEquip,
+                                            latestInspection: latestInspObj,
+                                            alreadyChecked: Boolean(log),
+                                            dateKey,
+                                            dateLabel: dateKey
+                                          })
+                                          return
+                                        }
                                         if (log) {
                                           setReinspectTarget({
-                                            equipment: {
-                                              _id: row.equipmentId,
-                                              id: row.equipmentId,
-                                              assetId: row.assetId,
-                                              name: row.name
-                                            },
-                                            latestInspection: {
-                                              overallResult: log.status === 'fail' ? 'fail' : 'pass',
-                                              submittedAt: row.latestSubmittedAt || `${dateKey}T00:00:00`,
-                                              inspectorName: log.inspectorName || ''
-                                            },
+                                            equipment: rowEquip,
+                                            latestInspection: latestInspObj,
                                             dateKey,
                                             dateLabel: dateKey
                                           })
@@ -903,6 +973,13 @@ export default function InspectionListPage() {
                           <span className="px-2 py-0.5 bg-blue-50 text-blue-700 font-semibold text-xs rounded-md border border-blue-200">
                             {item.department}
                           </span>
+                          {item.isCrossDepartment && (
+                            <div className="mt-1">
+                              <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 border border-amber-300 whitespace-nowrap">
+                                ข้ามแผนก ({item.inspectorDepartment || 'แผนกอื่น'})
+                              </span>
+                            </div>
+                          )}
                           {formatPdLocationLabel(item.equipment) && (
                             <div className="text-[10px] font-semibold text-indigo-700 mt-0.5">
                               {formatPdLocationLabel(item.equipment)}
@@ -995,14 +1072,60 @@ export default function InspectionListPage() {
             </div>
 
             <div className="p-4 border-b border-gray-100 space-y-2.5">
-              <input
-                type="text"
-                placeholder="ค้นหาตามรหัสเครื่อง (เช่น HR-001), หมายเลขเครื่อง, ชื่อ, พื้นที่, ผู้ดูแล..."
-                className="input text-sm"
-                autoFocus
-                value={equipSearch}
-                onChange={e => setEquipSearch(e.target.value)}
-              />
+              {isDeptScopedRep && (
+                <div className={`p-2.5 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs ${
+                  allowCrossDeptPicker
+                    ? 'bg-amber-50 border-amber-300 text-amber-950'
+                    : 'bg-slate-50 border-gray-200 text-gray-700'
+                }`}>
+                  <div className="flex items-center gap-2">
+                    <ShieldAlert className={`w-4 h-4 flex-shrink-0 ${allowCrossDeptPicker ? 'text-amber-600' : 'text-gray-500'}`} />
+                    <span>
+                      {allowCrossDeptPicker
+                        ? `กำลังแสดงอุปกรณ์ทุกแผนก (ตรวจแทนในกรณีจำเป็น — ระบบจะเตือนยืนยันก่อนเข้าตรวจ)`
+                        : `ปกติจะแสดงเฉพาะอุปกรณ์แผนก ${user.department}`}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAllowCrossDeptPicker(v => !v)
+                      setPickerDeptFilter('')
+                    }}
+                    className={`px-3 py-1.5 rounded-xl font-bold border whitespace-nowrap transition-colors ${
+                      allowCrossDeptPicker
+                        ? 'bg-amber-600 text-white border-amber-600 hover:bg-amber-700'
+                        : 'bg-white text-amber-800 border-amber-300 hover:bg-amber-50'
+                    }`}
+                  >
+                    {allowCrossDeptPicker ? 'กลับไปดูเฉพาะแผนกฉัน' : 'กรณีจำเป็น: ตรวจแทนแผนกอื่น'}
+                  </button>
+                </div>
+              )}
+
+              <div className="flex flex-col sm:flex-row gap-2">
+                <input
+                  type="text"
+                  placeholder="ค้นหาตามรหัสเครื่อง (เช่น HR-001), หมายเลขเครื่อง, ชื่อ, พื้นที่, ผู้ดูแล..."
+                  className="input text-sm flex-1"
+                  autoFocus
+                  value={equipSearch}
+                  onChange={e => setEquipSearch(e.target.value)}
+                />
+                {allowCrossDeptPicker && (
+                  <select
+                    className="input text-xs sm:text-sm sm:w-52 bg-amber-50/40 border-amber-200"
+                    value={pickerDeptFilter}
+                    onChange={e => setPickerDeptFilter(e.target.value)}
+                  >
+                    <option value="">ทุกแผนก ({departments.length} แผนก)</option>
+                    {departments.map(d => (
+                      <option key={d.code} value={d.code}>{d.code} — {d.name}</option>
+                    ))}
+                  </select>
+                )}
+              </div>
+
               <div className="flex flex-wrap items-center gap-1.5 text-xs">
                 {[
                   { key: 'all', label: `ทั้งหมด (${baseSelectableEquip.length})` },
@@ -1041,12 +1164,21 @@ export default function InspectionListPage() {
                 const isDaily = isDailyEquipment(eq, dailyTypeNames)
                 const alreadyChecked = isEquipCheckedForCurrentPeriod(eq)
                 const isPassChecked = latestInsp?.overallResult !== 'fail'
+                const isCrossDept = isCrossDeptEquipment(user, eq)
 
                 return (
                 <div
                   key={eqId}
                   onClick={() => {
                     if (eq.isSuspended) return
+                    if (isCrossDept) {
+                      setCrossDeptTarget({
+                        equipment: eq,
+                        latestInspection: alreadyChecked ? latestInsp : null,
+                        alreadyChecked
+                      })
+                      return
+                    }
                     if (alreadyChecked) {
                       setReinspectTarget({ equipment: eq, latestInspection: latestInsp })
                       return
@@ -1130,6 +1262,11 @@ export default function InspectionListPage() {
                         <span>ประเภท: {eq.type}</span>
                         <span>·</span>
                         <span>แผนก: {eq.department}{formatPdLocationLabel(eq) ? ` · ${formatPdLocationLabel(eq)}` : ''}</span>
+                        {isCrossDept && (
+                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-300">
+                            ข้ามแผนก ({eq.department})
+                          </span>
+                        )}
                         {isDaily && (
                           <>
                             <span>·</span>
@@ -1197,6 +1334,29 @@ export default function InspectionListPage() {
         />
       )}
 
+      {/* Cross-department Emergency Inspection Warning Modal */}
+      <CrossDeptInspectModal
+        target={crossDeptTarget}
+        user={user}
+        onCancel={() => setCrossDeptTarget(null)}
+        onConfirm={(target) => {
+          const id = target.equipment._id || target.equipment.id
+          const url = target.dateKey ? `/inspection/new/${id}?date=${target.dateKey}` : `/inspection/new/${id}`
+          setCrossDeptTarget(null)
+          if (target.alreadyChecked) {
+            setReinspectTarget({ ...target, confirmedCrossDept: true })
+            return
+          }
+          setShowEquipPicker(false)
+          navigate(url, {
+            state: {
+              confirmedCrossDept: true,
+              crossDepartmentReason: target.crossDepartmentReason || ''
+            }
+          })
+        }}
+      />
+
       {/* Re-inspection Confirmation Modal */}
       <ReinspectConfirmModal
         target={reinspectTarget}
@@ -1206,7 +1366,13 @@ export default function InspectionListPage() {
           const url = target.dateKey ? `/inspection/new/${id}?date=${target.dateKey}` : `/inspection/new/${id}`
           setReinspectTarget(null)
           setShowEquipPicker(false)
-          navigate(url, { state: { confirmedReinspect: true } })
+          navigate(url, {
+            state: {
+              confirmedReinspect: true,
+              confirmedCrossDept: Boolean(target.confirmedCrossDept),
+              crossDepartmentReason: target.crossDepartmentReason || ''
+            }
+          })
         }}
       />
 
