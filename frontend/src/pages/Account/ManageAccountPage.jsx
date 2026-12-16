@@ -8,7 +8,7 @@ import { getDefaultEquipmentPermissions, getUserEquipmentPermissions } from '../
 import toast from 'react-hot-toast'
 import {
   User, Shield, KeyRound, Save, Plus, Pencil, UserX, UserCheck,
-  Building, MapPin, Phone, Hash, Database, Cloud, RefreshCw, ListChecks, Briefcase
+  Building, MapPin, Phone, Hash, Database, Cloud, ListChecks, Briefcase, LogOut
 } from 'lucide-react'
 
 const ROLE_LABELS = { admin: 'ผู้ดูแลระบบ (Admin)', she: 'เจ้าหน้าที่ จป. (SHE)', representative: 'ตัวแทนตรวจเช็คประจำแผนก' }
@@ -19,7 +19,7 @@ const ROLE_BADGES = {
 }
 
 export default function ManageAccountPage() {
-  const { user, updateProfile } = useAuth()
+  const { user, updateProfile, logout } = useAuth()
   const { departments, getDeptName } = useDepartments()
   const navigate = useNavigate()
   const isAdminOrShe = user?.role === 'admin' || user?.role === 'she'
@@ -284,6 +284,20 @@ export default function ManageAccountPage() {
                 <span className="text-gray-500">เบอร์โทรศัพท์:</span>
                 <span className="font-semibold text-gray-800 ml-auto">{user?.phone || '-'}</span>
               </div>
+            </div>
+
+            <div className="pt-3 border-t border-gray-100">
+              <button
+                type="button"
+                onClick={() => {
+                  logout()
+                  navigate('/login')
+                }}
+                className="w-full py-2.5 px-4 rounded-xl border border-red-200 bg-red-50/70 hover:bg-red-100 text-red-700 text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition-colors"
+              >
+                <LogOut className="w-4 h-4" />
+                <span>ออกจากระบบ</span>
+              </button>
             </div>
           </div>
 
