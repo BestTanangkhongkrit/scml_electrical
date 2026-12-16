@@ -866,7 +866,7 @@ export default function InspectionListPage() {
         )}
       </div>
 
-      {/* Main Content: Daily-to-Monthly Crane Summary OR Equipment Inspection Cards OR Audit History */}
+      {/* Main Content: Daily-to-Monthly Crane Summary OR Equipment Inspection Cards */}
       {activeTab === 'daily' ? (
         <div className="space-y-4">
           {loadingDaily ? (
@@ -1082,7 +1082,7 @@ export default function InspectionListPage() {
             </>
           )}
         </div>
-      ) : activeTab === 'list' ? (
+      ) : (
         loading && equipmentList.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-20 bg-white rounded-3xl border border-slate-200/80">
             <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-blue-600 mb-3" />
