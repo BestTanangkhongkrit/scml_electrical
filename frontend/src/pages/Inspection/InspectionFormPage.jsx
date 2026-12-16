@@ -629,34 +629,6 @@ export default function InspectionFormPage() {
               )
             })}
           </div>
-
-          {/* OVERALL RESULT BANNER */}
-          <div
-            className={`p-4 rounded-2xl text-center font-bold text-sm sm:text-base transition-all ${
-              !isAllChecked
-                ? 'bg-amber-50 text-amber-900 border-2 border-amber-200'
-                : overallResult === 'pass'
-                ? 'bg-green-100 text-green-900 border-2 border-green-300 shadow-sm'
-                : 'bg-red-100 text-red-900 border-2 border-red-300 shadow-sm'
-            }`}
-          >
-            {!isAllChecked ? (
-              <span className="flex items-center justify-center gap-2">
-                <Clock className="w-5 h-5 text-amber-600" />
-                สถานะ: อยู่ระหว่างการตรวจเช็ค (เลือกแล้ว {checkedCount}/{checklist.length} ข้อ — กรุณาเลือกให้ครบ)
-              </span>
-            ) : overallResult === 'pass' ? (
-              <span className="flex items-center justify-center gap-2">
-                <CheckCircle className="w-5 h-5 text-green-600" />
-                ผลการตรวจรวม: ผ่านเกณฑ์ความปลอดภัยทุกข้อ (Sticker Eligible)
-              </span>
-            ) : (
-              <span className="flex items-center justify-center gap-2">
-                <AlertTriangle className="w-5 h-5 text-red-600" />
-                ผลการตรวจรวม: ไม่ผ่านเกณฑ์ (พบข้อบกพร่อง ต้องส่งซ่อมบำรุง)
-              </span>
-            )}
-          </div>
         </div>
 
         {/* DEFECT DETAILS (IF FAILED) */}
