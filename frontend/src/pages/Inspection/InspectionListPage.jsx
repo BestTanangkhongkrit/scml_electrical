@@ -1204,7 +1204,7 @@ export default function InspectionListPage() {
                   : (latestPhotoByEquip.get(status.eqId) || [])
                 const subLabel = formatPdLocationLabel(eq)
                 const locationText =
-                  [eq.location || eq.responsibleArea, subLabel].filter(Boolean).join(' · ') || eq.name || '-'
+                  [eq.location || eq.responsibleArea, subLabel].filter(Boolean).join(' · ') || '-'
                 const deptDisplay = getDeptName(eq.department)
                   ? `${eq.department} (${getDeptName(eq.department)})`
                   : (eq.department || '-')
@@ -1301,11 +1301,11 @@ export default function InspectionListPage() {
                         )}
                       </div>
 
-                      {/* Location Row */}
+                      {/* Equipment Name Row */}
                       <div className="flex items-start gap-1.5 text-sm">
-                        <MapPin className="w-4 h-4 text-blue-600 mt-0.5 flex-shrink-0" />
-                        <span className="text-slate-500 flex-shrink-0">สถานที่:</span>
-                        <span className="font-semibold text-slate-800 break-words">{locationText}</span>
+                        <Zap className="w-4 h-4 text-blue-600 mt-0.5 flex-shrink-0" />
+                        <span className="text-slate-500 flex-shrink-0">ชื่ออุปกรณ์:</span>
+                        <span className="font-semibold text-slate-800 break-words">{eq.name || '-'}</span>
                       </div>
 
                       {/* Inner Spec Box */}
@@ -1315,8 +1315,10 @@ export default function InspectionListPage() {
                           <p className="font-bold text-slate-800 mt-0.5 truncate">{eq.type || '-'}</p>
                         </div>
                         <div className="min-w-0">
-                          <span className="text-slate-400">ชื่ออุปกรณ์:</span>
-                          <p className="font-bold text-slate-800 mt-0.5 truncate">{eq.name || '-'}</p>
+                          <span className="text-slate-400 inline-flex items-center gap-1">
+                            <MapPin className="w-3 h-3 text-slate-400 flex-shrink-0" /> สถานที่:
+                          </span>
+                          <p className="font-bold text-slate-800 mt-0.5 truncate" title={locationText}>{locationText}</p>
                         </div>
                         <div className="min-w-0">
                           <span className="text-slate-400">แผนก:</span>
