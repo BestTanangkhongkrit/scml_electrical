@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import api, { resolveAssetUrl } from '../../utils/api'
 import { useAuth } from '../../contexts/AuthContext'
@@ -24,7 +24,8 @@ import {
 import {
   Search, Eye, Image, Plus, CheckCircle, AlertTriangle, ZoomIn, ShieldAlert,
   MapPin, Zap, Filter, Calendar, Layers, Check, XCircle,
-  Pencil, Trash2, History, RotateCcw, Clock, Wrench, PowerOff
+  Pencil, Trash2, RotateCcw, Clock, Wrench, PowerOff,
+  ChevronLeft, ChevronRight
 } from 'lucide-react'
 
 function InspectionDetailModal({ item, latestInspectPhotos = null, isAdmin, onPreviewPhoto, onEdit, onDelete, onClose }) {
@@ -255,8 +256,28 @@ export default function InspectionListPage() {
   const [reinspectTarget, setReinspectTarget] = useState(null)
   const [crossDeptTarget, setCrossDeptTarget] = useState(null)
   const [photoViewer, setPhotoViewer] = useState(null) // { equipment, initialIndex }
+  const typeTabStripRef = useRef(null)
+  const [tabScrollState, setTabScrollState] = useState({ canScrollLeft: false, canScrollRight: false })
 
-  const handleTabChange = (tab, typeTab = '') => {
+  const updateTabScrollState = () => {
+    const el = typeTabStripRef.current
+    if (!el) return
+    const canScrollLeft = el.scrollLeft > 4
+    const canScrollRight = el.scrollLeft + el.clientWidth < el.scrollWidth - 4
+    setTabScrollState(prev =>
+      prev.canScrollLeft === canScrollLeft && prev.canScrollRight === canScrollRight
+        ? prev
+        : { canScrollLeft, canScrollRight }
+    )
+  }
+
+  const scrollTypeTabs = (deltaX) => {
+    const el = typeTabStripRef.current
+    if (!el) return
+    el.scrollBy({ left: deltaX, behavior: 'smooth' })
+  }
+
+  const handleTabChange = (tab, typeTab = '', btnEl = null) => {
     setActiveTab(tab)
     if (tab === 'list') {
       setSelectedTypeTab(typeTab)
@@ -264,6 +285,9 @@ export default function InspectionListPage() {
     } else {
       setSelectedTypeTab('')
       setSearchParams({ tab: 'daily' })
+    }
+    if (btnEl?.scrollIntoView) {
+      btnEl.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' })
     }
   }
 
@@ -321,6 +345,25 @@ export default function InspectionListPage() {
       loadDailySummary()
     }
   }, [activeTab, month, deptFilter, pdSubFilter, allowCrossDeptPicker])
+
+  useEffect(() => {
+    const el = typeTabStripRef.current
+    const handleWheel = (e) => {
+      if (!el || el.scrollWidth <= el.clientWidth) return
+      if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+        e.preventDefault()
+        el.scrollLeft += e.deltaY
+      }
+    }
+    const rafId = window.requestAnimationFrame(updateTabScrollState)
+    window.addEventListener('resize', updateTabScrollState)
+    if (el) el.addEventListener('wheel', handleWheel, { passive: false })
+    return () => {
+      window.cancelAnimationFrame(rafId)
+      window.removeEventListener('resize', updateTabScrollState)
+      if (el) el.removeEventListener('wheel', handleWheel)
+    }
+  }, [equipmentList.length, deptFilter, pdSubFilter, pdZoneFilter, allowCrossDeptPicker])
 
   const currentMonthMap = buildMonthlyInspectionMap(currentMonthInsps)
 
@@ -565,14 +608,30 @@ export default function InspectionListPage() {
   ]
 
   return (
-    <div className="space-y-4 max-w-6xl mx-auto pb-16">
+    <div className="space-y-4 max-w-6xl mx-auto pb-8">
       {/* Top Horizontal Underline Tabs: 1. All -> 2..N Department Types -> Last: Daily Cranes & Hoists */}
-      <div className="border-b border-slate-200 bg-white/95 rounded-t-2xl px-3 sm:px-4">
-        <div className="flex items-center gap-5 sm:gap-7 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <div className="relative border-b border-slate-200 bg-white/95 rounded-t-2xl flex items-center">
+        {tabScrollState.canScrollLeft && (
           <button
             type="button"
-            onClick={() => handleTabChange('list', '')}
-            className={`relative py-3.5 px-0.5 text-sm font-bold whitespace-nowrap flex items-center gap-2 transition-colors border-b-2 -mb-px flex-shrink-0 ${
+            onClick={() => scrollTypeTabs(-240)}
+            className="hidden sm:flex items-center justify-center w-8 h-8 ml-1.5 rounded-full bg-white border border-slate-200 text-slate-600 hover:text-slate-900 hover:bg-slate-50 shadow-xs flex-shrink-0 z-10 transition-colors"
+            title="เลื่อนดูแท็บด้านซ้าย"
+            aria-label="เลื่อนแท็บไปทางซ้าย"
+          >
+            <ChevronLeft className="w-4 h-4" />
+          </button>
+        )}
+
+        <div
+          ref={typeTabStripRef}
+          onScroll={updateTabScrollState}
+          className="flex-1 min-w-0 flex items-center gap-5 sm:gap-6 px-3 sm:px-4 overflow-x-auto overflow-y-hidden touch-pan-x overscroll-x-contain scroll-smooth [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        >
+          <button
+            type="button"
+            onClick={(e) => handleTabChange('list', '', e.currentTarget)}
+            className={`relative py-3.5 px-0.5 text-sm font-bold whitespace-nowrap flex items-center gap-2 transition-colors border-b-2 flex-shrink-0 ${
               activeTab === 'list' && !effectiveTypeTab
                 ? 'border-blue-600 text-slate-900'
                 : 'border-transparent text-slate-500 hover:text-slate-800'
@@ -596,8 +655,8 @@ export default function InspectionListPage() {
               <button
                 key={tab.type}
                 type="button"
-                onClick={() => handleTabChange('list', tab.type)}
-                className={`relative py-3.5 px-0.5 text-sm font-bold whitespace-nowrap flex items-center gap-2 transition-colors border-b-2 -mb-px flex-shrink-0 ${
+                onClick={(e) => handleTabChange('list', tab.type, e.currentTarget)}
+                className={`relative py-3.5 px-0.5 text-sm font-bold whitespace-nowrap flex items-center gap-2 transition-colors border-b-2 flex-shrink-0 ${
                   isActive
                     ? 'border-blue-600 text-slate-900'
                     : 'border-transparent text-slate-500 hover:text-slate-800'
@@ -617,8 +676,8 @@ export default function InspectionListPage() {
 
           <button
             type="button"
-            onClick={() => handleTabChange('daily')}
-            className={`relative py-3.5 px-0.5 text-sm font-bold whitespace-nowrap flex items-center gap-2 transition-colors border-b-2 -mb-px flex-shrink-0 ${
+            onClick={(e) => handleTabChange('daily', '', e.currentTarget)}
+            className={`relative py-3.5 px-0.5 text-sm font-bold whitespace-nowrap flex items-center gap-2 transition-colors border-b-2 flex-shrink-0 ${
               activeTab === 'daily'
                 ? 'border-blue-600 text-slate-900'
                 : 'border-transparent text-slate-500 hover:text-slate-800'
@@ -634,6 +693,18 @@ export default function InspectionListPage() {
             </span>
           </button>
         </div>
+
+        {tabScrollState.canScrollRight && (
+          <button
+            type="button"
+            onClick={() => scrollTypeTabs(240)}
+            className="hidden sm:flex items-center justify-center w-8 h-8 mr-1.5 rounded-full bg-white border border-slate-200 text-slate-600 hover:text-slate-900 hover:bg-slate-50 shadow-xs flex-shrink-0 z-10 transition-colors"
+            title="เลื่อนดูแท็บด้านขวา"
+            aria-label="เลื่อนแท็บไปทางขวา"
+          >
+            <ChevronRight className="w-4 h-4" />
+          </button>
+        )}
       </div>
 
       {/* KPI Summary Cards (Equipment Check View — synced order & active dark state with pill bar) */}
@@ -836,7 +907,7 @@ export default function InspectionListPage() {
 
         {/* Segmented Status Pill Filter Strip */}
         {activeTab === 'list' && (
-          <div className="bg-slate-100/95 border border-slate-200/80 p-1 rounded-2xl flex items-center gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <div className="bg-slate-100/95 border border-slate-200/80 p-1 rounded-2xl flex items-center gap-1 overflow-x-auto overflow-y-hidden touch-pan-x overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {statusFilterOptions.map(opt => {
               const Icon = opt.icon
               const active = pickerStatusFilter === opt.key
