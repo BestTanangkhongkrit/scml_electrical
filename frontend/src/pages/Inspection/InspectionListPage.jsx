@@ -235,12 +235,8 @@ export default function InspectionListPage() {
   const isAdmin = user?.role === 'admin'
   const isDeptScopedRep = Boolean(user?.role === 'representative' && user?.department)
 
-  const [activeTab, setActiveTab] = useState(() => {
-    const t = searchParams.get('tab')
-    if (t === 'daily' || t === 'history') return t
-    return 'list'
-  })
-  const [items, setItems] = useState([])
+  const [activeTab, setActiveTab] = useState(() => (searchParams.get('tab') === 'daily' ? 'daily' : 'list'))
+  const [selectedTypeTab, setSelectedTypeTab] = useState('')
   const [dailySummary, setDailySummary] = useState(null)
   const [loadingDaily, setLoadingDaily] = useState(false)
   const [equipmentList, setEquipmentList] = useState([])
@@ -249,8 +245,6 @@ export default function InspectionListPage() {
   const [deptFilter, setDeptFilter] = useState('')
   const [pdSubFilter, setPdSubFilter] = useState('')
   const [pdZoneFilter, setPdZoneFilter] = useState('')
-  const [freqFilter, setFreqFilter] = useState('')
-  const [resultFilter, setResultFilter] = useState('')
   const [search, setSearch] = useState('')
   const [selected, setSelected] = useState(null)
   const [editingItem, setEditingItem] = useState(null)
@@ -262,31 +256,18 @@ export default function InspectionListPage() {
   const [crossDeptTarget, setCrossDeptTarget] = useState(null)
   const [photoViewer, setPhotoViewer] = useState(null) // { equipment, initialIndex }
 
-  const handleTabChange = (tab) => {
+  const handleTabChange = (tab, typeTab = '') => {
     setActiveTab(tab)
-    if (tab === 'daily' || tab === 'history') {
-      setSearchParams({ tab })
-    } else {
+    if (tab === 'list') {
+      setSelectedTypeTab(typeTab)
       setSearchParams({})
+    } else {
+      setSelectedTypeTab('')
+      setSearchParams({ tab: 'daily' })
     }
   }
 
-  const load = async () => {
-    setLoading(true)
-    try {
-      const params = new URLSearchParams({ month })
-      if (deptFilter) params.set('department', deptFilter)
-      if (resultFilter) params.set('result', resultFilter)
-      if (freqFilter) params.set('frequency', freqFilter)
-      if (pdSubFilter) params.set('subDepartment', pdSubFilter)
-      if (pdZoneFilter) params.set('workZone', pdZoneFilter)
-      if (isDeptScopedRep && allowCrossDeptPicker) params.set('forInspection', '1')
-      const res = await api.get(`/inspections?${params}`)
-      setItems(res.data.data || [])
-    } finally {
-      setLoading(false)
-    }
-  }
+  const load = () => loadEquipment()
 
   const loadDailySummary = async () => {
     setLoadingDaily(true)
@@ -305,6 +286,7 @@ export default function InspectionListPage() {
   }
 
   const loadEquipment = async () => {
+    setLoading(true)
     try {
       const eqParams = {}
       const inspParams = { month }
@@ -323,13 +305,16 @@ export default function InspectionListPage() {
       if (Array.isArray(typesData) && typesData.length > 0) {
         setDailyTypeNames(typesData.filter(t => t.frequency === 'daily').map(t => t.name))
       }
-    } catch {}
+    } catch {
+      // ignore transient errors
+    } finally {
+      setLoading(false)
+    }
   }
 
   useEffect(() => {
-    load()
     loadEquipment()
-  }, [month, deptFilter, resultFilter, freqFilter, pdSubFilter, pdZoneFilter, allowCrossDeptPicker])
+  }, [month, deptFilter, pdSubFilter, pdZoneFilter, allowCrossDeptPicker])
 
   useEffect(() => {
     if (activeTab === 'daily') {
@@ -337,25 +322,11 @@ export default function InspectionListPage() {
     }
   }, [activeTab, month, deptFilter, pdSubFilter, allowCrossDeptPicker])
 
-  const filtered = items.filter(i => {
-    const asset = i.equipmentAssetId || i.equipment?.assetId || ''
-    const currentAsset = i.equipment?.assetId || ''
-    const currentDept = i.equipment?.department || ''
-    const subDept = i.equipment?.subDepartment || ''
-    const zone = i.equipment?.workZone || ''
-    const name = i.equipmentName || i.equipment?.name || ''
-    const inspector = i.inspectorName || ''
-    const area = i.responsibleArea || ''
-    const type = i.equipmentCategory || i.equipment?.type || ''
-    const text = `${asset} ${currentAsset} ${i.department || ''} ${currentDept} ${subDept} ${zone} ${name} ${inspector} ${area} ${type}`.toLowerCase()
-    return text.includes(search.toLowerCase())
-  })
-
   const currentMonthMap = buildMonthlyInspectionMap(currentMonthInsps)
 
   // Latest inspection photo map per equipment (prioritizing newest photosAfter, fallback legacy photosBefore)
   const latestPhotoByEquip = new Map()
-  const sortedPhotoCandidates = [...items, ...currentMonthInsps].sort(
+  const sortedPhotoCandidates = [...currentMonthInsps].sort(
     (a, b) => getInspectionActivityMs(b) - getInspectionActivityMs(a)
   )
   for (const log of sortedPhotoCandidates) {
@@ -413,8 +384,8 @@ export default function InspectionListPage() {
 
   const isEquipCheckedForCurrentPeriod = (eq) => getEquipStatusInfo(eq).checkedInPeriod
 
-  // Equipment scoped by department, sub-unit, and frequency (used for KPI cards & segmented counts)
-  const baseSelectableEquip = equipmentList.filter(eq => {
+  // Equipment scoped by department & sub-unit (drives tab 1 total, per-type tabs 2..N, and daily count)
+  const baseScopeEquip = equipmentList.filter(eq => {
     if (isDeptScopedRep && !allowCrossDeptPicker && eq.department !== user.department) {
       return false
     }
@@ -427,17 +398,34 @@ export default function InspectionListPage() {
     if (pdZoneFilter && eq.workZone !== pdZoneFilter) {
       return false
     }
-    if (freqFilter === 'daily' && !isDailyEquipment(eq, dailyTypeNames)) {
-      return false
-    }
-    if (freqFilter === 'monthly' && isDailyEquipment(eq, dailyTypeNames)) {
-      return false
-    }
     return true
   })
 
+  // Group equipment types present inside current department/scope only (for tabs 2, 3, 4...)
+  const typeCountMap = new Map()
+  for (const eq of baseScopeEquip) {
+    const typeName = String(eq.type || eq.equipmentCategory || '').trim() || 'ไม่ระบุประเภท'
+    typeCountMap.set(typeName, (typeCountMap.get(typeName) || 0) + 1)
+  }
+  const equipmentTypeTabs = [...typeCountMap.entries()]
+    .sort((a, b) => a[0].localeCompare(b[0], 'th'))
+    .map(([type, count], idx) => ({
+      number: idx + 2,
+      type,
+      count
+    }))
+  const effectiveTypeTab = equipmentTypeTabs.some(t => t.type === selectedTypeTab) ? selectedTypeTab : ''
+
+  const baseTotalEquipCount = baseScopeEquip.length
+  const dailyEquipCount = baseScopeEquip.filter(eq => isDailyEquipment(eq, dailyTypeNames)).length
+  const dailyTabNumber = equipmentTypeTabs.length + 2
+
+  // Equipment filtered by selected type tab (used for KPI cards, segmented pills & cards)
+  const baseSelectableEquip = effectiveTypeTab
+    ? baseScopeEquip.filter(eq => (String(eq.type || eq.equipmentCategory || '').trim() || 'ไม่ระบุประเภท') === effectiveTypeTab)
+    : baseScopeEquip
+
   const totalEquipCount = baseSelectableEquip.length
-  const dailyEquipCount = baseSelectableEquip.filter(eq => isDailyEquipment(eq, dailyTypeNames)).length
   const pickerInspectedCount = baseSelectableEquip.filter(eq => {
     const s = getEquipStatusInfo(eq)
     return !s.isSuspended && s.isPassed
@@ -522,65 +510,78 @@ export default function InspectionListPage() {
     { key: 'suspended', label: `งดใช้งาน (${pickerSuspendedCount})`, icon: PowerOff }
   ]
 
+  const activeScopeLabel =
+    effectiveTypeTab ||
+    deptFilter ||
+    (isDeptScopedRep && !allowCrossDeptPicker ? user?.department : 'ทุกแผนก')
+
   return (
     <div className="space-y-4 max-w-6xl mx-auto pb-16">
-      {/* Top Horizontal Underline Tabs */}
+      {/* Top Horizontal Underline Tabs: 1. All -> 2..N Department Types -> Last: Daily Cranes & Hoists */}
       <div className="border-b border-slate-200 bg-white/95 rounded-t-2xl px-3 sm:px-4">
         <div className="flex items-center gap-5 sm:gap-7 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           <button
             type="button"
-            onClick={() => handleTabChange('list')}
-            className={`relative py-3.5 px-0.5 text-sm font-bold whitespace-nowrap flex items-center gap-2 transition-colors border-b-2 -mb-px ${
-              activeTab === 'list'
+            onClick={() => handleTabChange('list', '')}
+            className={`relative py-3.5 px-0.5 text-sm font-bold whitespace-nowrap flex items-center gap-2 transition-colors border-b-2 -mb-px flex-shrink-0 ${
+              activeTab === 'list' && !effectiveTypeTab
                 ? 'border-blue-600 text-slate-900'
                 : 'border-transparent text-slate-500 hover:text-slate-800'
             }`}
           >
-            <span>1. ตรวจเช็คอุปกรณ์</span>
+            <span>1. อุปกรณ์ทั้งหมด</span>
             <span
               className={`text-[11px] font-extrabold px-2 py-0.5 rounded-full ${
-                activeTab === 'list' ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-600'
+                activeTab === 'list' && !effectiveTypeTab
+                  ? 'bg-blue-600 text-white'
+                  : 'bg-slate-100 text-slate-600'
               }`}
             >
-              {totalEquipCount}
+              {baseTotalEquipCount}
             </span>
           </button>
+
+          {equipmentTypeTabs.map(tab => {
+            const isActive = activeTab === 'list' && effectiveTypeTab === tab.type
+            return (
+              <button
+                key={tab.type}
+                type="button"
+                onClick={() => handleTabChange('list', tab.type)}
+                className={`relative py-3.5 px-0.5 text-sm font-bold whitespace-nowrap flex items-center gap-2 transition-colors border-b-2 -mb-px flex-shrink-0 ${
+                  isActive
+                    ? 'border-blue-600 text-slate-900'
+                    : 'border-transparent text-slate-500 hover:text-slate-800'
+                }`}
+              >
+                <span>{tab.number}. {tab.type}</span>
+                <span
+                  className={`text-[11px] font-extrabold px-2 py-0.5 rounded-full ${
+                    isActive ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-600'
+                  }`}
+                >
+                  {tab.count}
+                </span>
+              </button>
+            )
+          })}
 
           <button
             type="button"
             onClick={() => handleTabChange('daily')}
-            className={`relative py-3.5 px-0.5 text-sm font-bold whitespace-nowrap flex items-center gap-2 transition-colors border-b-2 -mb-px ${
+            className={`relative py-3.5 px-0.5 text-sm font-bold whitespace-nowrap flex items-center gap-2 transition-colors border-b-2 -mb-px flex-shrink-0 ${
               activeTab === 'daily'
                 ? 'border-blue-600 text-slate-900'
                 : 'border-transparent text-slate-500 hover:text-slate-800'
             }`}
           >
-            <span>2. เครนและรอก รายวัน</span>
+            <span>{dailyTabNumber}. เครนและรอก รายวัน</span>
             <span
               className={`text-[11px] font-extrabold px-2 py-0.5 rounded-full ${
                 activeTab === 'daily' ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-600'
               }`}
             >
               {dailyEquipCount}
-            </span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => handleTabChange('history')}
-            className={`relative py-3.5 px-0.5 text-sm font-bold whitespace-nowrap flex items-center gap-2 transition-colors border-b-2 -mb-px ${
-              activeTab === 'history'
-                ? 'border-blue-600 text-slate-900'
-                : 'border-transparent text-slate-500 hover:text-slate-800'
-            }`}
-          >
-            <span>3. ประวัติการตรวจเช็ค</span>
-            <span
-              className={`text-[11px] font-extrabold px-2 py-0.5 rounded-full ${
-                activeTab === 'history' ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-600'
-              }`}
-            >
-              {filtered.length}
             </span>
           </button>
         </div>
@@ -597,7 +598,7 @@ export default function InspectionListPage() {
             }`}
           >
             <span className="text-xs font-medium text-slate-300 truncate block">
-              ทั้งหมด ({deptFilter || (isDeptScopedRep && !allowCrossDeptPicker ? user?.department : 'ทุกแผนก')})
+              ทั้งหมด ({activeScopeLabel})
             </span>
             <span className="text-2xl sm:text-3xl font-extrabold tracking-tight mt-1.5">{totalEquipCount}</span>
           </button>
@@ -710,6 +711,8 @@ export default function InspectionListPage() {
                   setDeptFilter(next)
                   setPdSubFilter('')
                   setPdZoneFilter('')
+                  setSelectedTypeTab('')
+                  setPickerStatusFilter('all')
                 }}
               >
                 <option value="">ทุกแผนก ({departments.length} แผนก)</option>
@@ -729,6 +732,8 @@ export default function InspectionListPage() {
                   setDeptFilter('')
                   setPdSubFilter('')
                   setPdZoneFilter('')
+                  setSelectedTypeTab('')
+                  setPickerStatusFilter('all')
                 }}
                 className={`w-full h-10 px-3.5 rounded-xl text-xs font-bold border transition-all flex items-center justify-center gap-1.5 whitespace-nowrap ${
                   allowCrossDeptPicker
@@ -812,33 +817,6 @@ export default function InspectionListPage() {
             </>
           )}
 
-          {activeTab === 'history' && (
-            <>
-              <div className="col-span-1 sm:w-36">
-                <select
-                  className={filterControlCls}
-                  value={resultFilter}
-                  onChange={e => setResultFilter(e.target.value)}
-                >
-                  <option value="">ผลตรวจทั้งหมด</option>
-                  <option value="pass">ผ่าน (Pass)</option>
-                  <option value="fail">ไม่ผ่าน (Fail)</option>
-                </select>
-              </div>
-
-              <div className="col-span-1 sm:w-48">
-                <select
-                  className={filterControlCls}
-                  value={freqFilter}
-                  onChange={e => setFreqFilter(e.target.value)}
-                >
-                  <option value="">ทุกรอบตรวจ (รายเดือน/รายวัน)</option>
-                  <option value="monthly">ตรวจรายเดือน</option>
-                  <option value="daily">ตรวจรายวัน (เครนและรอก)</option>
-                </select>
-              </div>
-            </>
-          )}
         </div>
 
         {/* Segmented Status Pill Filter Strip */}
@@ -1107,12 +1085,13 @@ export default function InspectionListPage() {
             <p className="text-xs text-slate-500 max-w-md mx-auto">
               ลองล้างคำค้นหาหรือเปลี่ยนตัวกรองสถานะเพื่อแสดงรายการทั้งหมดในขอบเขตแผนกของคุณ
             </p>
-            {(search || pickerStatusFilter !== 'all' || pdSubFilter || pdZoneFilter || deptFilter) && (
+            {(search || pickerStatusFilter !== 'all' || effectiveTypeTab || pdSubFilter || pdZoneFilter || deptFilter) && (
               <button
                 type="button"
                 onClick={() => {
                   setSearch('')
                   setPickerStatusFilter('all')
+                  setSelectedTypeTab('')
                   setPdSubFilter('')
                   setPdZoneFilter('')
                   setDeptFilter('')
@@ -1395,295 +1374,6 @@ export default function InspectionListPage() {
             </div>
           </div>
         )
-      ) : loading ? (
-        <div className="flex flex-col items-center justify-center py-20">
-          <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-blue-600 mb-3" />
-          <p className="text-gray-400 text-xs">กำลังโหลดประวัติการตรวจ...</p>
-        </div>
-      ) : filtered.length === 0 ? (
-        <div className="bg-white rounded-3xl p-12 text-center border border-gray-200 shadow-sm space-y-3">
-          <div className="w-16 h-16 bg-blue-50 text-blue-500 rounded-full flex items-center justify-center mx-auto">
-            <Zap className="w-8 h-8" />
-          </div>
-          <h3 className="font-bold text-gray-800 text-base">ไม่พบข้อมูลการตรวจเช็คในเดือนนี้</h3>
-          <p className="text-xs text-gray-500 max-w-md mx-auto">
-            ท่านสามารถกดไปที่แท็บ "1. ตรวจเช็คอุปกรณ์" เพื่อเลือกอุปกรณ์และบันทึกผลการตรวจเช็คพร้อมรูปภาพได้ทันที
-          </p>
-          <button
-            type="button"
-            onClick={() => handleTabChange('list')}
-            className="btn-primary text-xs py-2 px-4 rounded-xl inline-flex items-center gap-1.5 mt-2"
-          >
-            <Check className="w-4 h-4" /> ไปหน้าตรวจเช็คอุปกรณ์
-          </button>
-        </div>
-      ) : (
-        <>
-          {/* Mobile Cards (sm:hidden) */}
-          <div className="grid grid-cols-1 gap-3 sm:hidden">
-            {filtered.map(item => {
-              const assetId = item.equipmentAssetId || item.equipment?.assetId || '-'
-              const name = item.equipmentName || item.equipment?.name || '-'
-              const type = item.equipmentCategory || item.equipment?.type || '-'
-              const area = item.responsibleArea || item.equipment?.location || '-'
-              const inspector = item.inspectorName || '-'
-              const editHistory = Array.isArray(item.editHistory) ? item.editHistory : []
-              const latestEdit = editHistory.length > 0 ? editHistory[editHistory.length - 1] : null
-              const equipPhotos = Array.isArray(item.equipment?.photos) ? item.equipment.photos.filter(Boolean) : []
-              const latestInspPhotos = getLatestInspectPhotosForItem(item)
-
-              return (
-                <div
-                  key={item._id || item.id}
-                  onClick={() => setSelected(item)}
-                  className="bg-white p-4 rounded-2xl border border-gray-200 shadow-sm space-y-3 active:scale-[0.99] transition-transform"
-                >
-                  <div className="flex items-start justify-between">
-                    <div>
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="font-mono font-bold text-blue-700 text-sm">{assetId}</span>
-                        {item.equipment?.assetId && item.equipment.assetId !== assetId && (
-                          <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800">
-                            ปัจจุบัน: {item.equipment.assetId}
-                          </span>
-                        )}
-                      </div>
-                      <h4 className="font-semibold text-gray-900 text-sm leading-tight mt-0.5">{name}</h4>
-                    </div>
-                    <span className={`px-2.5 py-0.5 rounded-full text-xs font-bold ${
-                      item.overallResult === 'pass'
-                        ? 'bg-green-100 text-green-700'
-                        : 'bg-red-100 text-red-700'
-                    }`}>
-                      {item.overallResult === 'pass' ? '✓ ผ่าน' : '✗ ไม่ผ่าน'}
-                    </span>
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-1.5 text-xs text-gray-600 bg-gray-50 p-2.5 rounded-xl">
-                    <div><span className="text-gray-400">ประเภท:</span> <span className="font-medium text-gray-800">{type}</span></div>
-                    <div>
-                      <span className="text-gray-400">แผนก:</span>{' '}
-                      <span className="font-medium text-gray-800">
-                        {item.department}{formatPdLocationLabel(item.equipment) ? ` · ${formatPdLocationLabel(item.equipment)}` : ''}
-                      </span>
-                    </div>
-                    <div><span className="text-gray-400">พื้นที่:</span> <span className="font-medium text-gray-800">{area}</span></div>
-                    <div><span className="text-gray-400">ผู้ตรวจ:</span> <span className="font-medium text-gray-800">{inspector}</span></div>
-                  </div>
-
-                  <InspectionPhotoPair
-                    equipmentPhotos={equipPhotos}
-                    latestInspectionPhotos={latestInspPhotos}
-                    onPreview={(photos, label) =>
-                      setPhotoViewer({
-                        equipment: { assetId, name: `${name} (${label})`, photos },
-                        initialIndex: 0
-                      })
-                    }
-                  />
-
-                  {latestEdit && (
-                    <div className="text-[11px] font-medium text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-2.5 py-1 flex items-center gap-1.5">
-                      <History className="w-3 h-3 text-amber-600 flex-shrink-0" />
-                      <span>แก้ไขล่าสุด: {formatDate(latestEdit.editedAt)} ({editHistory.length} ครั้ง)</span>
-                    </div>
-                  )}
-
-                  <div className="flex items-center justify-between text-xs text-gray-400 pt-1">
-                    <span>
-                      {(item.inspectionFrequency === 'daily' || isDailyEquipment({ type }))
-                        ? `รายวัน (${item.inspectionDate || formatDate(item.submittedAt)})`
-                        : formatDate(item.submittedAt)}
-                    </span>
-                    <div className="flex items-center gap-2">
-                      {isAdmin && (
-                        <>
-                          <button
-                            type="button"
-                            onClick={(e) => { e.stopPropagation(); setEditingItem(item) }}
-                            className="p-1.5 text-amber-600 hover:bg-amber-50 rounded-lg transition-colors"
-                            title="แก้ไขผลการตรวจ"
-                            aria-label="แก้ไขผลการตรวจ"
-                          >
-                            <Pencil className="w-3.5 h-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation()
-                              confirmAndDeleteInspection(item, () => {
-                                load()
-                                loadEquipment()
-                                if (activeTab === 'daily') loadDailySummary()
-                              })
-                            }}
-                            className="p-1.5 text-red-600 hover:bg-red-50 rounded-lg transition-colors"
-                            title="ลบผลการตรวจ"
-                            aria-label="ลบผลการตรวจ"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        </>
-                      )}
-                      <span className="text-blue-600 font-semibold flex items-center gap-1">
-                        <Eye className="w-3.5 h-3.5" /> ดูผลตรวจ
-                      </span>
-                    </div>
-                  </div>
-                </div>
-              )
-            })}
-          </div>
-
-          {/* Desktop Table (hidden sm:block) */}
-          <div className="hidden sm:block bg-white rounded-3xl border border-gray-200/80 shadow-sm overflow-hidden">
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm">
-                <thead>
-                  <tr className="bg-gray-50/80 border-b border-gray-100 text-xs font-semibold text-gray-600">
-                    <th className="px-5 py-3.5">รหัส / ชื่ออุปกรณ์ (5 ตัวแปร)</th>
-                    <th className="px-4 py-3.5">ประเภทอุปกรณ์</th>
-                    <th className="px-4 py-3.5">แผนก</th>
-                    <th className="px-4 py-3.5">พื้นที่รับผิดชอบ</th>
-                    <th className="px-4 py-3.5">ผู้ตรวจ</th>
-                    <th className="px-4 py-3.5 text-center">ผลการตรวจ</th>
-                    <th className="px-4 py-3.5 text-center">ภาพถ่าย</th>
-                    <th className="px-4 py-3.5 text-right">จัดการ / ดูผล</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-gray-100">
-                  {filtered.map(item => {
-                    const assetId = item.equipmentAssetId || item.equipment?.assetId || '-'
-                    const name = item.equipmentName || item.equipment?.name || '-'
-                    const type = item.equipmentCategory || item.equipment?.type || '-'
-                    const area = item.responsibleArea || item.equipment?.location || '-'
-                    const inspector = item.inspectorName || '-'
-                    const editHistory = Array.isArray(item.editHistory) ? item.editHistory : []
-                    const latestEdit = editHistory.length > 0 ? editHistory[editHistory.length - 1] : null
-                    const equipPhotos = Array.isArray(item.equipment?.photos) ? item.equipment.photos.filter(Boolean) : []
-                    const latestInspPhotos = getLatestInspectPhotosForItem(item)
-
-                    return (
-                      <tr key={item._id || item.id} className="hover:bg-blue-50/30 transition-colors">
-                        <td className="px-5 py-3.5">
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <span className="font-mono font-bold text-blue-700 text-xs tracking-wider">{assetId}</span>
-                            {item.equipment?.assetId && item.equipment.assetId !== assetId && (
-                              <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800">
-                                ปัจจุบัน: {item.equipment.assetId}
-                              </span>
-                            )}
-                          </div>
-                          <div className="font-semibold text-gray-900 text-sm">{name}</div>
-                          {latestEdit && (
-                            <div
-                              className="inline-flex items-center gap-1 mt-1 px-2 py-0.5 rounded-md bg-amber-50 border border-amber-200 text-amber-800 text-[10px] font-semibold"
-                              title={`แก้ไขโดย ${latestEdit.editedBy || 'Admin'} (${editHistory.length} ครั้ง)`}
-                            >
-                              <History className="w-2.5 h-2.5 text-amber-600" />
-                              แก้ไขเมื่อ {formatDate(latestEdit.editedAt)}
-                            </div>
-                          )}
-                        </td>
-                        <td className="px-4 py-3.5 text-xs text-gray-700 font-medium">
-                          <div>{type}</div>
-                          {(item.inspectionFrequency === 'daily' || isDailyEquipment({ type })) && (
-                            <span className="inline-block mt-0.5 text-[10px] font-bold px-2 py-0.5 rounded-full bg-sky-50 text-sky-700 border border-sky-200">
-                              รายวัน {item.inspectionDate ? `· ${item.inspectionDate}` : ''}
-                            </span>
-                          )}
-                        </td>
-                        <td className="px-4 py-3.5">
-                          <span className="px-2 py-0.5 bg-blue-50 text-blue-700 font-semibold text-xs rounded-md border border-blue-200">
-                            {item.department}
-                          </span>
-                          {item.isCrossDepartment && (
-                            <div className="mt-1">
-                              <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 border border-amber-300 whitespace-nowrap">
-                                ข้ามแผนก ({item.inspectorDepartment || 'แผนกอื่น'})
-                              </span>
-                            </div>
-                          )}
-                          {formatPdLocationLabel(item.equipment) && (
-                            <div className="text-[10px] font-semibold text-indigo-700 mt-0.5">
-                              {formatPdLocationLabel(item.equipment)}
-                            </div>
-                          )}
-                        </td>
-                        <td className="px-4 py-3.5 text-xs text-gray-600">{area}</td>
-                        <td className="px-4 py-3.5 text-xs font-medium text-gray-800">{inspector}</td>
-                        <td className="px-4 py-3.5 text-center">
-                          <span className={`inline-block px-2.5 py-0.5 text-xs font-bold rounded-full ${
-                            item.overallResult === 'pass'
-                              ? 'bg-green-100 text-green-700 border border-green-200'
-                              : 'bg-red-100 text-red-700 border border-red-200'
-                          }`}>
-                            {item.overallResult === 'pass' ? '✓ ผ่าน' : '✗ ไม่ผ่าน'}
-                          </span>
-                        </td>
-                        <td className="px-4 py-3.5 text-center">
-                          <InspectionPhotoPair
-                            compact
-                            equipmentPhotos={equipPhotos}
-                            latestInspectionPhotos={latestInspPhotos}
-                            onPreview={(photos, label) =>
-                              setPhotoViewer({
-                                equipment: { assetId, name: `${name} (${label})`, photos },
-                                initialIndex: 0
-                              })
-                            }
-                          />
-                        </td>
-                        <td className="px-4 py-3.5 text-right whitespace-nowrap">
-                          <div className="inline-flex items-center gap-1">
-                            <button
-                              onClick={() => setSelected(item)}
-                              className="p-1.5 text-blue-600 hover:bg-blue-100/60 rounded-xl transition-colors"
-                              title="ดูรายละเอียด"
-                            >
-                              <Eye className="w-4 h-4" />
-                            </button>
-                            {isAdmin && (
-                              <>
-                                <button
-                                  type="button"
-                                  onClick={() => setEditingItem(item)}
-                                  className="p-1.5 text-amber-600 hover:bg-amber-50 rounded-xl transition-colors"
-                                  title="แก้ไขผลการตรวจ"
-                                  aria-label="แก้ไขผลการตรวจ"
-                                >
-                                  <Pencil className="w-4 h-4" />
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    confirmAndDeleteInspection(item, () => {
-                                      load()
-                                      loadEquipment()
-                                      if (activeTab === 'daily') loadDailySummary()
-                                    })
-                                  }
-                                  className="p-1.5 text-red-600 hover:bg-red-50 rounded-xl transition-colors"
-                                  title="ลบผลการตรวจ"
-                                  aria-label="ลบผลการตรวจ"
-                                >
-                                  <Trash2 className="w-4 h-4" />
-                                </button>
-                              </>
-                            )}
-                          </div>
-                        </td>
-                      </tr>
-                    )
-                  })}
-                </tbody>
-              </table>
-            </div>
-            <div className="px-5 py-3 text-xs text-gray-400 border-t border-gray-100">
-              แสดงข้อมูลทั้งหมด {filtered.length} รายการ
-            </div>
-          </div>
-        </>
       )}
 
       {/* Fullscreen Equipment Photo Viewer Modal */}
