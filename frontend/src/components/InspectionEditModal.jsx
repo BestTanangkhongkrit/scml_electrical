@@ -6,7 +6,7 @@ import { formatDate } from '../utils/constants'
 import { useDepartments } from '../contexts/DepartmentContext'
 import PhotoAttachmentField, { MAX_UPLOAD_PHOTOS, prepareValidCompressedImages } from './PhotoAttachmentField'
 import InspectionEditHistoryBox from './InspectionEditHistoryBox'
-import { AlertTriangle, Calendar, CheckCircle, Pencil, X } from 'lucide-react'
+import { AlertCircle, AlertTriangle, Calendar, CheckCircle, Pencil, X } from 'lucide-react'
 
 export async function confirmAndDeleteInspection(item, onDeleted) {
   if (!item) return false
@@ -281,25 +281,29 @@ export default function InspectionEditModal({ item, onClose, onSaved }) {
                 >
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                     <span className="text-xs font-semibold text-gray-800">{c.item}</span>
-                    <div className="flex gap-1.5 flex-shrink-0">
+                    <div className="grid grid-cols-3 gap-1.5 w-full sm:w-auto sm:min-w-[255px] flex-shrink-0">
                       {[
-                        { val: 'pass', label: '✓ ผ่าน', activeCls: 'bg-green-600 text-white border-green-600' },
-                        { val: 'fail', label: '✗ ไม่ผ่าน', activeCls: 'bg-red-600 text-white border-red-600' },
-                        { val: 'na', label: '— N/A', activeCls: 'bg-slate-600 text-white border-slate-600' }
-                      ].map(opt => (
-                        <button
-                          key={opt.val}
-                          type="button"
-                          onClick={() => setCheckStatus(idx, opt.val)}
-                          className={`px-2.5 py-1 rounded-xl text-[11px] font-bold border transition-all ${
-                            c.status === opt.val
-                              ? opt.activeCls
-                              : 'bg-white text-gray-600 border-gray-200 hover:bg-gray-100'
-                          }`}
-                        >
-                          {opt.label}
-                        </button>
-                      ))}
+                        { val: 'pass', label: 'ผ่าน', icon: CheckCircle, activeCls: 'bg-green-600 text-white border-green-600' },
+                        { val: 'fail', label: 'ไม่ผ่าน', icon: AlertCircle, activeCls: 'bg-red-600 text-white border-red-600' },
+                        { val: 'na', label: 'N/A', icon: null, activeCls: 'bg-slate-600 text-white border-slate-600' }
+                      ].map(opt => {
+                        const OptIcon = opt.icon
+                        return (
+                          <button
+                            key={opt.val}
+                            type="button"
+                            onClick={() => setCheckStatus(idx, opt.val)}
+                            className={`w-full h-9 px-2 rounded-full text-xs font-bold border-2 transition-all inline-flex items-center justify-center gap-1 whitespace-nowrap ${
+                              c.status === opt.val
+                                ? opt.activeCls
+                                : 'bg-white text-slate-700 border-slate-200 hover:bg-gray-100'
+                            }`}
+                          >
+                            {OptIcon && <OptIcon className="w-3.5 h-3.5 flex-shrink-0" />}
+                            <span>{opt.label}</span>
+                          </button>
+                        )
+                      })}
                     </div>
                   </div>
                   {c.status === 'fail' && (

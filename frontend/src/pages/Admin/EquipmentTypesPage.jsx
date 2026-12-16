@@ -3,7 +3,7 @@ import api from '../../utils/api'
 import toast from 'react-hot-toast'
 import {
   ListChecks, Plus, Search, Pencil, Trash2, RotateCcw, ArrowUp, ArrowDown,
-  X, CheckCircle2, Calendar, Sparkles, SlidersHorizontal, Eye, EyeOff, Camera
+  X, CheckCircle2, CheckCircle, AlertCircle, Calendar, Sparkles, SlidersHorizontal, Eye, EyeOff, Camera
 } from 'lucide-react'
 
 const FALLBACK_DEFAULT_ITEMS = [
@@ -127,8 +127,8 @@ function EquipmentTypeModal({ initialType, usageCount = 0, defaultItemsPreset = 
     }
   }
 
-  const passLabel = optionStyle === 'normal_abnormal' ? '✓ ปกติ' : '✓ ผ่าน (Pass)'
-  const failLabel = optionStyle === 'normal_abnormal' ? '✗ ผิดปกติ' : '✗ ไม่ผ่าน (Fail)'
+  const passLabel = optionStyle === 'normal_abnormal' ? 'ปกติ' : 'ผ่าน'
+  const failLabel = optionStyle === 'normal_abnormal' ? 'ผิดปกติ' : 'ไม่ผ่าน'
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/65 backdrop-blur-sm">
@@ -313,7 +313,7 @@ function EquipmentTypeModal({ initialType, usageCount = 0, defaultItemsPreset = 
                     className="mt-0.5 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
                   />
                   <div>
-                    <div className="font-bold text-gray-800">เปิดใช้ตัวเลือก "N/A (ไม่เกี่ยวข้อง)"</div>
+                    <div className="font-bold text-gray-800">เปิดใช้ตัวเลือก "N/A"</div>
                     <div className="text-[11px] text-gray-500">หากปิด ผู้ตรวจต้องเลือก 2 สถานะหลักให้ครบทุกข้อ</div>
                   </div>
                 </label>
@@ -345,11 +345,17 @@ function EquipmentTypeModal({ initialType, usageCount = 0, defaultItemsPreset = 
                 <span className="text-xs font-semibold text-gray-800">
                   1. {items[0]?.trim() || 'หัวข้อตรวจสอบตัวอย่าง'}
                 </span>
-                <div className="flex flex-wrap gap-1.5">
-                  <span className="px-2.5 py-1 rounded-lg bg-green-600 text-white text-[11px] font-bold">{passLabel}</span>
-                  <span className="px-2.5 py-1 rounded-lg bg-white border border-gray-200 text-gray-700 text-[11px] font-bold">{failLabel}</span>
+                <div className={`grid gap-1.5 w-full sm:w-auto flex-shrink-0 ${allowNa ? 'grid-cols-3 sm:min-w-[240px]' : 'grid-cols-2 sm:min-w-[160px]'}`}>
+                  <span className="h-9 px-2.5 rounded-full bg-green-600 text-white text-xs font-bold inline-flex items-center justify-center gap-1 whitespace-nowrap">
+                    <CheckCircle className="w-3.5 h-3.5 flex-shrink-0" /> {passLabel}
+                  </span>
+                  <span className="h-9 px-2.5 rounded-full bg-white border-2 border-slate-200 text-slate-700 text-xs font-bold inline-flex items-center justify-center gap-1 whitespace-nowrap">
+                    <AlertCircle className="w-3.5 h-3.5 flex-shrink-0" /> {failLabel}
+                  </span>
                   {allowNa && (
-                    <span className="px-2.5 py-1 rounded-lg bg-white border border-gray-200 text-gray-600 text-[11px] font-bold">— N/A (ไม่เกี่ยวข้อง)</span>
+                    <span className="h-9 px-2.5 rounded-full bg-white border-2 border-slate-200 text-slate-600 text-xs font-bold inline-flex items-center justify-center whitespace-nowrap">
+                      N/A
+                    </span>
                   )}
                 </div>
               </div>

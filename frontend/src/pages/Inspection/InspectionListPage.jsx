@@ -1108,7 +1108,6 @@ export default function InspectionListPage() {
                   type="text"
                   placeholder="ค้นหาตามรหัสเครื่อง (เช่น HR-001), หมายเลขเครื่อง, ชื่อ, พื้นที่, ผู้ดูแล..."
                   className="input text-sm flex-1"
-                  autoFocus
                   value={equipSearch}
                   onChange={e => setEquipSearch(e.target.value)}
                 />

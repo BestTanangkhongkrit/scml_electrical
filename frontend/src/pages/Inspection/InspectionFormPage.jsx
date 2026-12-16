@@ -8,7 +8,7 @@ import CrossDeptInspectModal, { isCrossDeptEquipment } from '../../components/Cr
 import toast from 'react-hot-toast'
 import {
   Camera, CheckCircle, ArrowLeft, Image as ImageIcon,
-  User, Building, MapPin, Zap, Tag, Cloud, AlertTriangle, Clock, Calendar, RotateCcw
+  User, Building, MapPin, Zap, Tag, Cloud, AlertTriangle, AlertCircle, Clock, Calendar, RotateCcw
 } from 'lucide-react'
 import { formatDate } from '../../utils/constants'
 import { useDepartments } from '../../contexts/DepartmentContext'
@@ -91,8 +91,8 @@ export default function InspectionFormPage() {
   const optionStyle = checklistTemplate?.optionStyle === 'normal_abnormal' ? 'normal_abnormal' : 'pass_fail'
   const allowNa = checklistTemplate ? checklistTemplate.allowNa !== false : true
   const requirePhoto = checklistTemplate ? checklistTemplate.requirePhoto !== false : true
-  const passOptionText = optionStyle === 'normal_abnormal' ? '✓ ปกติ' : '✓ ผ่าน (Pass)'
-  const failOptionText = optionStyle === 'normal_abnormal' ? '✗ ผิดปกติ' : '✗ ไม่ผ่าน (Fail)'
+  const passOptionText = optionStyle === 'normal_abnormal' ? 'ปกติ' : 'ผ่าน'
+  const failOptionText = optionStyle === 'normal_abnormal' ? 'ผิดปกติ' : 'ไม่ผ่าน'
   const selectedMonth = inspectionDate ? inspectionDate.slice(0, 7) : getBangkokTodayDate().slice(0, 7)
 
   useEffect(() => {
@@ -425,13 +425,9 @@ export default function InspectionFormPage() {
             <div className="flex items-center gap-1.5 text-blue-200 text-xs mb-1">
               <MapPin className="w-3.5 h-3.5" /> 3. พื้นที่รับผิดชอบ (Area)
             </div>
-            <input
-              type="text"
-              value={responsibleAreaInput}
-              onChange={e => setResponsibleAreaInput(e.target.value)}
-              className="w-full bg-white/20 text-white text-xs font-semibold px-2 py-1 rounded-lg border border-white/20 focus:outline-none focus:ring-1 focus:ring-blue-400"
-              placeholder="ระบุพื้นที่รับผิดชอบ..."
-            />
+            <div className="font-bold text-white text-sm">
+              {responsibleAreaInput || '-'}
+            </div>
           </div>
 
           {/* 4. ประเภทของอุปกรณ์ */}
@@ -448,30 +444,25 @@ export default function InspectionFormPage() {
             <div className="flex items-center gap-1.5 text-blue-200 text-xs mb-1">
               <Tag className="w-3.5 h-3.5" /> 5. รหัสอุปกรณ์เครื่องใช้ไฟฟ้า (Asset ID)
             </div>
-            <div className="flex items-center justify-between">
-              <div>
-                <span className="font-mono font-bold text-base text-yellow-300 tracking-wider">
-                  {equipment.assetId}
-                </span>
-                <span className="text-white text-xs ml-2 font-medium">({equipment.name})</span>
-                {(equipment.serialNumber || equipment.responsiblePerson || equipment.responsiblePosition) && (
-                  <div className="text-[11px] text-blue-200/90 mt-1 flex flex-wrap gap-x-3 gap-y-0.5">
-                    {equipment.serialNumber && <span>หมายเลขเครื่อง: <strong className="text-white font-mono">{equipment.serialNumber}</strong></span>}
-                    {equipment.responsiblePerson && (
-                      <span>
-                        ผู้ควบคุมดูแล: <strong className="text-white">{equipment.responsiblePerson}</strong>
-                        {equipment.responsiblePosition ? ` (${equipment.responsiblePosition})` : ''}
-                      </span>
-                    )}
-                    {!equipment.responsiblePerson && equipment.responsiblePosition && (
-                      <span>ตำแหน่ง: <strong className="text-white">{equipment.responsiblePosition}</strong></span>
-                    )}
-                  </div>
-                )}
-              </div>
-              <span className="text-[11px] bg-yellow-400/20 text-yellow-200 px-2 py-0.5 rounded-md border border-yellow-400/30 font-mono">
-                QR Tagged
+            <div>
+              <span className="font-mono font-bold text-base text-yellow-300 tracking-wider">
+                {equipment.assetId}
               </span>
+              <span className="text-white text-xs ml-2 font-medium">({equipment.name})</span>
+              {(equipment.serialNumber || equipment.responsiblePerson || equipment.responsiblePosition) && (
+                <div className="text-[11px] text-blue-200/90 mt-1 flex flex-wrap gap-x-3 gap-y-0.5">
+                  {equipment.serialNumber && <span>หมายเลขเครื่อง: <strong className="text-white font-mono">{equipment.serialNumber}</strong></span>}
+                  {equipment.responsiblePerson && (
+                    <span>
+                      ผู้ควบคุมดูแล: <strong className="text-white">{equipment.responsiblePerson}</strong>
+                      {equipment.responsiblePosition ? ` (${equipment.responsiblePosition})` : ''}
+                    </span>
+                  )}
+                  {!equipment.responsiblePerson && equipment.responsiblePosition && (
+                    <span>ตำแหน่ง: <strong className="text-white">{equipment.responsiblePosition}</strong></span>
+                  )}
+                </div>
+              )}
             </div>
           </div>
 
@@ -524,8 +515,8 @@ export default function InspectionFormPage() {
               </h2>
               <p className="text-xs text-gray-500 mt-0.5">
                 {checklistTemplate?.description ? `${checklistTemplate.description} · ` : ''}
-                ผู้ตรวจต้องพิจารณาและเลือกผล <strong className="text-green-700">{optionStyle === 'normal_abnormal' ? 'ปกติ' : 'ผ่าน'}</strong>, <strong className="text-red-700">{optionStyle === 'normal_abnormal' ? 'ผิดปกติ' : 'ไม่ผ่าน'}</strong>
-                {allowNa ? <> หรือ <strong className="text-slate-700">N/A (ไม่เกี่ยวข้อง)</strong></> : null} ด้วยตนเองให้ครบทุกข้อ ({checklist.length} ข้อ)
+                ผู้ตรวจต้องพิจารณาและเลือกผล <strong className="text-green-700">{passOptionText}</strong>, <strong className="text-red-700">{failOptionText}</strong>
+                {allowNa ? <> หรือ <strong className="text-slate-700">N/A</strong></> : null} ด้วยตนเองให้ครบทุกข้อ ({checklist.length} ข้อ)
               </p>
             </div>
 
@@ -568,42 +559,46 @@ export default function InspectionFormPage() {
                     </div>
 
                     {/* RESPONSE BUTTONS */}
-                    <div className="flex flex-wrap gap-2 self-end sm:self-auto flex-shrink-0">
+                    <div className={`grid gap-2 w-full sm:w-auto flex-shrink-0 ${
+                      allowNa ? 'grid-cols-3 sm:min-w-[285px]' : 'grid-cols-2 sm:min-w-[190px]'
+                    }`}>
                       <button
                         type="button"
                         onClick={() => setCheckItem(idx, 'pass')}
-                        className={`px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all flex items-center gap-1.5 ${
+                        className={`w-full h-10 px-2 sm:px-3.5 rounded-full text-xs sm:text-sm font-bold transition-all inline-flex items-center justify-center gap-1.5 whitespace-nowrap ${
                           c.status === 'pass'
-                            ? 'bg-green-600 text-white shadow-md shadow-green-600/30 scale-102 ring-2 ring-green-600/20'
-                            : 'bg-white border-2 border-gray-200 text-gray-700 hover:border-green-500 hover:text-green-700 hover:bg-green-50/30'
+                            ? 'bg-green-600 text-white border-2 border-green-600 shadow-md shadow-green-600/25'
+                            : 'bg-white border-2 border-slate-200 text-slate-700 hover:border-green-500 hover:text-green-700 hover:bg-green-50/30'
                         }`}
                       >
-                        {passOptionText}
+                        <CheckCircle className="w-4 h-4 flex-shrink-0" />
+                        <span>{passOptionText}</span>
                       </button>
 
                       <button
                         type="button"
                         onClick={() => setCheckItem(idx, 'fail')}
-                        className={`px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all flex items-center gap-1.5 ${
+                        className={`w-full h-10 px-2 sm:px-3.5 rounded-full text-xs sm:text-sm font-bold transition-all inline-flex items-center justify-center gap-1.5 whitespace-nowrap ${
                           c.status === 'fail'
-                            ? 'bg-red-600 text-white shadow-md shadow-red-600/30 scale-102 ring-2 ring-red-600/20'
-                            : 'bg-white border-2 border-gray-200 text-gray-700 hover:border-red-500 hover:text-red-700 hover:bg-red-50/30'
+                            ? 'bg-red-600 text-white border-2 border-red-600 shadow-md shadow-red-600/25'
+                            : 'bg-white border-2 border-slate-200 text-slate-700 hover:border-red-500 hover:text-red-700 hover:bg-red-50/30'
                         }`}
                       >
-                        {failOptionText}
+                        <AlertCircle className="w-4 h-4 flex-shrink-0" />
+                        <span>{failOptionText}</span>
                       </button>
 
                       {allowNa && (
                         <button
                           type="button"
                           onClick={() => setCheckItem(idx, 'na')}
-                          className={`px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all flex items-center gap-1.5 ${
+                          className={`w-full h-10 px-2 sm:px-3.5 rounded-full text-xs sm:text-sm font-bold transition-all inline-flex items-center justify-center whitespace-nowrap ${
                             c.status === 'na'
-                              ? 'bg-slate-600 text-white shadow-md shadow-slate-600/30 scale-102 ring-2 ring-slate-600/20'
-                              : 'bg-white border-2 border-gray-200 text-gray-600 hover:border-slate-500 hover:text-slate-800 hover:bg-slate-50/50'
+                              ? 'bg-slate-600 text-white border-2 border-slate-600 shadow-md shadow-slate-600/25'
+                              : 'bg-white border-2 border-slate-200 text-slate-600 hover:border-slate-500 hover:text-slate-800 hover:bg-slate-50/50'
                           }`}
                         >
-                          — N/A (ไม่เกี่ยวข้อง)
+                          <span>N/A</span>
                         </button>
                       )}
                     </div>
