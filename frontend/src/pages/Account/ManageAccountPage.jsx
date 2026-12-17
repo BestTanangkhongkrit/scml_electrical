@@ -4,11 +4,12 @@ import { useAuth } from '../../contexts/AuthContext'
 import { useDepartments } from '../../contexts/DepartmentContext'
 import api from '../../utils/api'
 import DepartmentManagerModal from '../../components/DepartmentManagerModal'
+import EquipmentDisplaySettingsModal from '../../components/EquipmentDisplaySettingsModal'
 import { getDefaultEquipmentPermissions, getUserEquipmentPermissions } from '../../utils/permissions'
 import toast from 'react-hot-toast'
 import {
   User, Shield, KeyRound, Save, Plus, Pencil, UserX, UserCheck,
-  Building, MapPin, Phone, Hash, Database, Cloud, ListChecks, Briefcase, LogOut
+  Building, MapPin, Phone, Hash, Database, Cloud, ListChecks, Briefcase, LogOut, SlidersHorizontal
 } from 'lucide-react'
 
 const ROLE_LABELS = { admin: 'ผู้ดูแลระบบ (Admin)', she: 'เจ้าหน้าที่ จป. (SHE)', representative: 'ตัวแทนตรวจเช็คประจำแผนก' }
@@ -52,6 +53,7 @@ export default function ManageAccountPage() {
   const [searchUser, setSearchUser] = useState('')
   const [deptFilter, setDeptFilter] = useState('')
   const [showDeptManager, setShowDeptManager] = useState(false)
+  const [showDisplaySettings, setShowDisplaySettings] = useState(false)
   const [createdDeptEvent, setCreatedDeptEvent] = useState(null)
 
   // System & Cloud Storage State
@@ -481,6 +483,13 @@ export default function ManageAccountPage() {
               <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
+                  onClick={() => setShowDisplaySettings(true)}
+                  className="btn-secondary flex items-center justify-center gap-1.5 text-sm"
+                >
+                  <SlidersHorizontal className="w-4 h-4 text-slate-600" /> ตั้งค่าแสดงข้อมูลอุปกรณ์
+                </button>
+                <button
+                  type="button"
                   onClick={() => setShowDeptManager(true)}
                   className="btn-secondary flex items-center justify-center gap-1.5 text-sm"
                 >
@@ -774,17 +783,23 @@ export default function ManageAccountPage() {
 
       {/* Modal Manage Departments (Admin Only) */}
       {isAdmin && (
-        <DepartmentManagerModal
-          isOpen={showDeptManager}
-          onClose={() => setShowDeptManager(false)}
-          onChanged={(code, action) => {
-            loadUsers()
-            loadSystemStatus()
-            if (action === 'create' && code) {
-              setCreatedDeptEvent({ code, ts: Date.now() })
-            }
-          }}
-        />
+        <>
+          <DepartmentManagerModal
+            isOpen={showDeptManager}
+            onClose={() => setShowDeptManager(false)}
+            onChanged={(code, action) => {
+              loadUsers()
+              loadSystemStatus()
+              if (action === 'create' && code) {
+                setCreatedDeptEvent({ code, ts: Date.now() })
+              }
+            }}
+          />
+          <EquipmentDisplaySettingsModal
+            isOpen={showDisplaySettings}
+            onClose={() => setShowDisplaySettings(false)}
+          />
+        </>
       )}
     </div>
   )

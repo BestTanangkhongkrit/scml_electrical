@@ -250,6 +250,19 @@ END;
 IF COL_LENGTH(N'dbo.departments', N'short_name') IS NULL
     ALTER TABLE dbo.departments ADD short_name NVARCHAR(100) NULL CONSTRAINT DF_departments_short DEFAULT N'';
 
+-- 8. ตารางตั้งค่าการแสดงผลและระบบสำหรับ Admin (App Settings)
+IF OBJECT_ID(N'dbo.app_settings', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.app_settings (
+        id NVARCHAR(50) NOT NULL PRIMARY KEY,
+        setting_key NVARCHAR(100) NOT NULL UNIQUE,
+        setting_value NVARCHAR(MAX) NOT NULL CONSTRAINT DF_app_settings_val DEFAULT N'[]',
+        updated_by NVARCHAR(150) NULL CONSTRAINT DF_app_settings_upd_by DEFAULT N'',
+        created_at DATETIME2 NOT NULL CONSTRAINT DF_app_settings_created DEFAULT SYSUTCDATETIME(),
+        updated_at DATETIME2 NOT NULL CONSTRAINT DF_app_settings_updated DEFAULT SYSUTCDATETIME()
+    );
+END;
+
 -- Indexes for high-performance dashboard and filtering queries
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'idx_equipments_dept' AND object_id = OBJECT_ID(N'dbo.equipments'))
     CREATE INDEX idx_equipments_dept ON dbo.equipments(department, is_active);

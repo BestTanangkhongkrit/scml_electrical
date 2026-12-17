@@ -172,6 +172,17 @@ const TABLE_SPECS = {
       createdAt: { col: 'created_at', type: 'datetime2' },
       updatedAt: { col: 'updated_at', type: 'datetime2' }
     }
+  },
+  app_settings: {
+    table: 'dbo.app_settings',
+    fields: {
+      id:           { col: 'id',            type: 'nvarchar', max: 50 },
+      settingKey:   { col: 'setting_key',   type: 'nvarchar', max: 100 },
+      settingValue: { col: 'setting_value', type: 'json' },
+      updatedBy:    { col: 'updated_by',    type: 'nvarchar', max: 150 },
+      createdAt:    { col: 'created_at',    type: 'datetime2' },
+      updatedAt:    { col: 'updated_at',    type: 'datetime2' }
+    }
   }
 };
 
@@ -333,7 +344,8 @@ class AzureSqlDatabase {
       stickers: new AzureSqlTable(this, 'stickers'),
       azure_blob_logs: new AzureSqlTable(this, 'azure_blob_logs'),
       equipment_types: new AzureSqlTable(this, 'equipment_types'),
-      departments: new AzureSqlTable(this, 'departments')
+      departments: new AzureSqlTable(this, 'departments'),
+      app_settings: new AzureSqlTable(this, 'app_settings')
     };
   }
 
@@ -555,6 +567,12 @@ class AzureSqlTable {
       if (data.isBuiltin === undefined) data.isBuiltin = false;
       if (data.sortOrder === undefined) data.sortOrder = 100;
       if (data.isActive === undefined) data.isActive = true;
+      if (data.updatedBy === undefined) data.updatedBy = '';
+    }
+
+    // Defaults for app_settings
+    if (this.name === 'app_settings') {
+      if (data.settingValue === undefined) data.settingValue = [];
       if (data.updatedBy === undefined) data.updatedBy = '';
     }
 
@@ -792,6 +810,7 @@ module.exports = {
     StickerRecord: azureSqlInstance.tables.stickers,
     AzureBlobLog: azureSqlInstance.tables.azure_blob_logs,
     EquipmentType: azureSqlInstance.tables.equipment_types,
-    Department: azureSqlInstance.tables.departments
+    Department: azureSqlInstance.tables.departments,
+    AppSetting: azureSqlInstance.tables.app_settings
   }
 };

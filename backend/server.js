@@ -66,6 +66,7 @@ app.use('/api/users',           require('./routes/users'));
 app.use('/api/equipment',       require('./routes/equipment'));
 app.use('/api/equipment-types', require('./routes/equipmentTypes'));
 app.use('/api/departments',     require('./routes/departments'));
+app.use('/api/settings',        require('./routes/settings'));
 app.use('/api/inspections',     require('./routes/inspections'));
 app.use('/api/stickers',        require('./routes/stickers'));
 app.use('/api/dashboard',       require('./routes/dashboard'));

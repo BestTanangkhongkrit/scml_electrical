@@ -24,7 +24,8 @@ class SqlDatabase {
       stickers: new SqlTable('stickers'),
       azure_blob_logs: new SqlTable('azure_blob_logs'),
       equipment_types: new SqlTable('equipment_types'),
-      departments: new SqlTable('departments')
+      departments: new SqlTable('departments'),
+      app_settings: new SqlTable('app_settings')
     };
     this.initSqlDump();
   }
@@ -452,6 +453,7 @@ module.exports = {
     StickerRecord: sqlDbInstance.tables.stickers,
     AzureBlobLog: sqlDbInstance.tables.azure_blob_logs,
     EquipmentType: sqlDbInstance.tables.equipment_types,
-    Department: sqlDbInstance.tables.departments
+    Department: sqlDbInstance.tables.departments,
+    AppSetting: sqlDbInstance.tables.app_settings
   }
 };

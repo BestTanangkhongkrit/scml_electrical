@@ -9,6 +9,8 @@ import ReinspectConfirmModal from '../../components/ReinspectConfirmModal'
 import CrossDeptInspectModal, { isCrossDeptEquipment } from '../../components/CrossDeptInspectModal'
 import EquipmentPhotoViewerModal from '../../components/EquipmentPhotoViewerModal'
 import InspectionPhotoPair from '../../components/InspectionPhotoPair'
+import EquipmentHiddenDetailsToggle from '../../components/EquipmentHiddenDetailsToggle'
+import { useEquipmentDisplay } from '../../contexts/EquipmentDisplayContext'
 import {
   buildMonthlyInspectionMap,
   getInspectionEquipId,
@@ -268,6 +270,7 @@ function InspectionDetailModal({ item, latestInspectPhotos = null, isAdmin, onPr
 export default function InspectionListPage() {
   const { user } = useAuth()
   const { departments, getDeptName } = useDepartments()
+  const { isFieldVisible } = useEquipmentDisplay()
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
   const isAdmin = user?.role === 'admin'
@@ -1045,28 +1048,64 @@ export default function InspectionListPage() {
                           ? { label: '✗ สรุปเดือน: พบจุดชำรุดรอซ่อม', cls: 'bg-red-100 text-red-800 border-red-300' }
                           : { label: '⏳ ยังไม่ตรวจในเดือนนี้', cls: 'bg-gray-100 text-gray-700 border-gray-200' }
 
+                        const fullDailyEquip = equipmentList.find(e => String(e._id || e.id) === String(row.equipmentId)) || {
+                          _id: row.equipmentId,
+                          assetId: row.assetId,
+                          name: row.name,
+                          department: row.department,
+                          subDepartment: row.subDepartment,
+                          workZone: row.workZone,
+                          type: row.type || 'เครนและรอก',
+                          location: row.location,
+                          responsiblePerson: row.responsiblePerson,
+                          responsiblePosition: row.responsiblePosition,
+                          responsibleArea: row.responsibleArea,
+                          serialNumber: row.serialNumber
+                        }
+                        const showDailyAsset = isFieldVisible('assetId')
+                        const showDailyName = isFieldVisible('name')
+                        const showDailyLocation = isFieldVisible('location')
+                        const showDailyRespPerson = isFieldVisible('responsiblePerson')
+
                         return (
                           <div key={row.equipmentId} className="p-3.5 sm:p-4 rounded-2xl border border-gray-200/90 bg-slate-50/50 space-y-3">
                             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                               <div>
                                 <div className="flex flex-wrap items-center gap-2">
-                                  <span className="font-mono font-extrabold text-blue-700 text-xs bg-blue-50 px-2.5 py-0.5 rounded-lg border border-blue-200">
-                                    {row.assetId}
-                                  </span>
-                                  <span className="font-bold text-sm text-gray-900">{row.name}</span>
+                                  {showDailyAsset && (
+                                    <span className="font-mono font-extrabold text-blue-700 text-xs bg-blue-50 px-2.5 py-0.5 rounded-lg border border-blue-200">
+                                      {row.assetId}
+                                    </span>
+                                  )}
+                                  {showDailyName && (
+                                    <span className="font-bold text-sm text-gray-900">{row.name}</span>
+                                  )}
                                   <span className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${statusPill.cls}`}>
                                     {statusPill.label}
                                   </span>
                                 </div>
                                 <div className="text-xs text-gray-500 mt-1 flex flex-wrap gap-x-3 gap-y-0.5">
-                                  <span>โซน: <strong className="text-gray-700">{row.workZone || row.location || 'Mixing'}</strong></span>
-                                  <span>ผู้ดูแล: <strong className="text-gray-700">{row.responsiblePerson || '-'}</strong></span>
+                                  {showDailyLocation && (
+                                    <span>โซน: <strong className="text-gray-700">{row.workZone || row.location || 'Mixing'}</strong></span>
+                                  )}
+                                  {showDailyRespPerson && (
+                                    <span>ผู้ดูแล: <strong className="text-gray-700">{row.responsiblePerson || '-'}</strong></span>
+                                  )}
                                   <span>ตรวจแล้ว: <strong className="text-sky-700">{row.daysInspected} วัน</strong></span>
                                   <span className="text-emerald-700 font-semibold">ผ่าน {row.dailyPassCount} วัน</span>
                                   {row.dailyFailCount > 0 && (
                                     <span className="text-red-600 font-bold">ไม่ผ่าน {row.dailyFailCount} วัน</span>
                                   )}
                                 </div>
+                                <EquipmentHiddenDetailsToggle
+                                  equipment={fullDailyEquip}
+                                  onPreviewPhotos={(photos, initialIndex) =>
+                                    setPhotoViewer({
+                                      equipment: { assetId: row.assetId, name: `${row.name} (รูปอุปกรณ์)`, photos },
+                                      initialIndex
+                                    })
+                                  }
+                                />
                               </div>
 
                               <button
@@ -1247,8 +1286,31 @@ export default function InspectionListPage() {
                       ? (status.latestInsp?.notes || status.latestInsp?.defectDescription || 'แก้ไขเรียบร้อยแล้ว')
                       : (status.latestInsp?.defectDescription || status.latestInsp?.notes || ''))
 
-                const previewPhotos = eqPhotos.length > 0 ? eqPhotos : latestInspPhotos
-                const previewLabel = eqPhotos.length > 0 ? 'รูปอุปกรณ์' : 'รูปการตรวจเช็คล่าสุด'
+                const showAssetId = isFieldVisible('assetId')
+                const showName = isFieldVisible('name')
+                const showDept = isFieldVisible('department')
+                const showType = isFieldVisible('type')
+                const showSerial = isFieldVisible('serialNumber')
+                const showLocation = isFieldVisible('location')
+                const showRespArea = isFieldVisible('responsibleArea')
+                const showRespPerson = isFieldVisible('responsiblePerson')
+                const showRespPosition = isFieldVisible('responsiblePosition')
+                const showBrandModel = isFieldVisible('brandModel')
+                const showNotes = isFieldVisible('notes')
+                const showPhotos = isFieldVisible('photos')
+
+                const visibleLocationParts = []
+                if (showLocation && eq.location) visibleLocationParts.push(eq.location)
+                if (showRespArea && eq.responsibleArea && (!eq.location || !showLocation)) visibleLocationParts.push(eq.responsibleArea)
+                if ((showLocation || showRespArea) && subLabel) visibleLocationParts.push(subLabel)
+                const visibleLocationText = visibleLocationParts.join(' · ') || '-'
+                const showPlaceCell = showLocation || showRespArea
+                const showSpecGrid = showType || showPlaceCell || showDept || showSerial
+
+                const previewPhotos = (showPhotos && eqPhotos.length > 0) ? eqPhotos : latestInspPhotos
+                const previewLabel = (showPhotos && eqPhotos.length > 0) ? 'รูปอุปกรณ์' : 'รูปการตรวจเช็คล่าสุด'
+                const visibleEquipPhotos = showPhotos ? eqPhotos : []
+                const brandModelText = [eq.brand, eq.model].map(v => String(v || '').trim()).filter(Boolean).join(' · ')
 
                 const cardTone = status.isSuspended
                   ? {
@@ -1283,9 +1345,11 @@ export default function InspectionListPage() {
                       {/* Card Header: Asset ID + Status Pill + Right Pill */}
                       <div className="flex items-start justify-between gap-2">
                         <div className="flex flex-wrap items-center gap-2 min-w-0">
-                          <span className="text-lg font-extrabold text-slate-900 tracking-tight font-mono">
-                            {eq.assetId}
-                          </span>
+                          {showAssetId && (
+                            <span className="text-lg font-extrabold text-slate-900 tracking-tight font-mono">
+                              {eq.assetId}
+                            </span>
+                          )}
 
                           {status.isSuspended ? (
                             <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-slate-200/90 text-slate-700 border border-slate-300/80">
@@ -1334,33 +1398,57 @@ export default function InspectionListPage() {
                       </div>
 
                       {/* Equipment Name Row */}
-                      <div className="flex items-start gap-1.5 text-sm">
-                        <Zap className="w-4 h-4 text-blue-600 mt-0.5 flex-shrink-0" />
-                        <span className="text-slate-500 flex-shrink-0">ชื่ออุปกรณ์:</span>
-                        <span className="font-semibold text-slate-800 break-words">{eq.name || '-'}</span>
-                      </div>
+                      {showName && (
+                        <div className="flex items-start gap-1.5 text-sm">
+                          <Zap className="w-4 h-4 text-blue-600 mt-0.5 flex-shrink-0" />
+                          <span className="text-slate-500 flex-shrink-0">ชื่ออุปกรณ์:</span>
+                          <span className="font-semibold text-slate-800 break-words">{eq.name || '-'}</span>
+                        </div>
+                      )}
 
                       {/* Inner Spec Box */}
-                      <div className={`${cardTone.specBox} border rounded-2xl p-3.5 grid grid-cols-2 gap-x-4 gap-y-2.5 text-xs`}>
-                        <div className="min-w-0">
-                          <span className="text-slate-400">ประเภท:</span>
-                          <p className="font-bold text-slate-800 mt-0.5 truncate">{eq.type || '-'}</p>
+                      {showSpecGrid && (
+                        <div className={`${cardTone.specBox} border rounded-2xl p-3.5 grid grid-cols-2 gap-x-4 gap-y-2.5 text-xs`}>
+                          {showType && (
+                            <div className="min-w-0">
+                              <span className="text-slate-400">ประเภท:</span>
+                              <p className="font-bold text-slate-800 mt-0.5 truncate">{eq.type || '-'}</p>
+                            </div>
+                          )}
+                          {showPlaceCell && (
+                            <div className="min-w-0">
+                              <span className="text-slate-400 inline-flex items-center gap-1">
+                                <MapPin className="w-3 h-3 text-slate-400 flex-shrink-0" /> สถานที่:
+                              </span>
+                              <p className="font-bold text-slate-800 mt-0.5 truncate" title={locationText}>{visibleLocationText}</p>
+                            </div>
+                          )}
+                          {showDept && (
+                            <div className="min-w-0">
+                              <span className="text-slate-400">แผนก:</span>
+                              <p className="font-bold text-slate-800 mt-0.5 truncate">{deptDisplay}</p>
+                            </div>
+                          )}
+                          {showSerial && (
+                            <div className="min-w-0">
+                              <span className="text-slate-400">หมายเลขเครื่องจักรหรืออุปกรณ์:</span>
+                              <p className="font-bold text-slate-800 mt-0.5 truncate">{eq.serialNumber || '-'}</p>
+                            </div>
+                          )}
+                          {showBrandModel && brandModelText && (
+                            <div className="min-w-0 col-span-2">
+                              <span className="text-slate-400">ยี่ห้อ / รุ่น:</span>
+                              <p className="font-bold text-slate-800 mt-0.5 truncate">{brandModelText}</p>
+                            </div>
+                          )}
+                          {showNotes && eq.notes && (
+                            <div className="min-w-0 col-span-2">
+                              <span className="text-slate-400">รายละเอียดเพิ่มเติม:</span>
+                              <p className="font-medium text-slate-800 mt-0.5 break-words">{eq.notes}</p>
+                            </div>
+                          )}
                         </div>
-                        <div className="min-w-0">
-                          <span className="text-slate-400 inline-flex items-center gap-1">
-                            <MapPin className="w-3 h-3 text-slate-400 flex-shrink-0" /> สถานที่:
-                          </span>
-                          <p className="font-bold text-slate-800 mt-0.5 truncate" title={locationText}>{locationText}</p>
-                        </div>
-                        <div className="min-w-0">
-                          <span className="text-slate-400">แผนก:</span>
-                          <p className="font-bold text-slate-800 mt-0.5 truncate">{deptDisplay}</p>
-                        </div>
-                        <div className="min-w-0">
-                          <span className="text-slate-400">หมายเลขเครื่องจักรหรืออุปกรณ์:</span>
-                          <p className="font-bold text-slate-800 mt-0.5 truncate">{eq.serialNumber || '-'}</p>
-                        </div>
-                      </div>
+                      )}
 
                       {/* Optional Defect / Repair / Edit Note Highlight Card */}
                       {(noteBannerText || status.latestEdit) && (
@@ -1383,11 +1471,21 @@ export default function InspectionListPage() {
 
                       {/* Responsible Person & Latest Check Line */}
                       <div className="space-y-1 text-xs text-slate-500 px-0.5">
-                        <p className="truncate">
-                          ผู้ดูแลรับผิดชอบ:{' '}
-                          <span className="font-medium text-slate-800">{eq.responsiblePerson || '-'}</span>
-                          {eq.responsiblePosition ? <span className="text-slate-500"> ({eq.responsiblePosition})</span> : null}
-                        </p>
+                        {(showRespPerson || showRespPosition) && (
+                          <p className="truncate">
+                            ผู้ดูแลรับผิดชอบ:{' '}
+                            {showRespPerson && (
+                              <span className="font-medium text-slate-800">{eq.responsiblePerson || '-'}</span>
+                            )}
+                            {showRespPosition && eq.responsiblePosition ? (
+                              <span className="text-slate-500">
+                                {showRespPerson ? ` (${eq.responsiblePosition})` : eq.responsiblePosition}
+                              </span>
+                            ) : (!showRespPerson && showRespPosition ? (
+                              <span className="text-slate-500">-</span>
+                            ) : null)}
+                          </p>
+                        )}
                         <p className="truncate">
                           ตรวจล่าสุด:{' '}
                           {status.latestInsp ? (
@@ -1404,13 +1502,25 @@ export default function InspectionListPage() {
                       </div>
 
                       {/* Side-by-Side 2-Photo Pair */}
-                      <InspectionPhotoPair
-                        equipmentPhotos={eqPhotos}
-                        latestInspectionPhotos={latestInspPhotos}
-                        onPreview={(photos, label) =>
+                      {(visibleEquipPhotos.length > 0 || latestInspPhotos.length > 0) && (
+                        <InspectionPhotoPair
+                          equipmentPhotos={visibleEquipPhotos}
+                          latestInspectionPhotos={latestInspPhotos}
+                          onPreview={(photos, label) =>
+                            setPhotoViewer({
+                              equipment: { assetId: eq.assetId, name: label, photos },
+                              initialIndex: 0
+                            })
+                          }
+                        />
+                      )}
+
+                      <EquipmentHiddenDetailsToggle
+                        equipment={eq}
+                        onPreviewPhotos={(photos, initialIndex) =>
                           setPhotoViewer({
-                            equipment: { assetId: eq.assetId, name: label, photos },
-                            initialIndex: 0
+                            equipment: { assetId: eq.assetId, name: `${eq.name} (รูปอุปกรณ์)`, photos },
+                            initialIndex
                           })
                         }
                       />

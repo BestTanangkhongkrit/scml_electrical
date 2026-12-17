@@ -12,6 +12,8 @@ import {
 } from 'lucide-react'
 import { formatDate } from '../../utils/constants'
 import { useDepartments } from '../../contexts/DepartmentContext'
+import { useEquipmentDisplay } from '../../contexts/EquipmentDisplayContext'
+import EquipmentHiddenDetailsToggle from '../../components/EquipmentHiddenDetailsToggle'
 import { getChecklistForType } from '../../utils/checklists'
 import { isDailyEquipment, getBangkokTodayDate, formatPdLocationLabel } from '../../utils/pdGroups'
 import { buildMonthlyInspectionMap } from '../../utils/inspectionStatus'
@@ -29,6 +31,7 @@ export default function InspectionFormPage() {
   const [searchParams] = useSearchParams()
   const { user } = useAuth()
   const { getDeptName } = useDepartments()
+  const { isFieldVisible } = useEquipmentDisplay()
 
   const [equipment, setEquipment] = useState(null)
   const [checklistTemplate, setChecklistTemplate] = useState(null)
@@ -509,63 +512,83 @@ export default function InspectionFormPage() {
           </div>
 
           {/* 2. แผนก */}
-          <div className="bg-white/10 p-3 rounded-2xl backdrop-blur-sm border border-white/5">
-            <div className="flex items-center gap-1.5 text-blue-200 text-xs mb-1">
-              <Building className="w-3.5 h-3.5" /> 2. แผนก (Department)
+          {isFieldVisible('department') && (
+            <div className="bg-white/10 p-3 rounded-2xl backdrop-blur-sm border border-white/5">
+              <div className="flex items-center gap-1.5 text-blue-200 text-xs mb-1">
+                <Building className="w-3.5 h-3.5" /> 2. แผนก (Department)
+              </div>
+              <div className="font-bold text-white text-sm">
+                {equipment.department}{pdLabel ? ` · ${pdLabel}` : ''}
+              </div>
+              <div className="text-[11px] text-blue-300/80">{getDeptName(equipment.department)}</div>
             </div>
-            <div className="font-bold text-white text-sm">
-              {equipment.department}{pdLabel ? ` · ${pdLabel}` : ''}
-            </div>
-            <div className="text-[11px] text-blue-300/80">{getDeptName(equipment.department)}</div>
-          </div>
+          )}
 
-          {/* 3. พื้นที่รับผิดชอบ */}
-          <div className="bg-white/10 p-3 rounded-2xl backdrop-blur-sm border border-white/5">
-            <div className="flex items-center gap-1.5 text-blue-200 text-xs mb-1">
-              <MapPin className="w-3.5 h-3.5" /> 3. พื้นที่รับผิดชอบ (Area)
+          {/* 3. พื้นที่รับผิดชอบ / ตำแหน่งติดตั้ง */}
+          {(isFieldVisible('location') || isFieldVisible('responsibleArea')) && (
+            <div className="bg-white/10 p-3 rounded-2xl backdrop-blur-sm border border-white/5">
+              <div className="flex items-center gap-1.5 text-blue-200 text-xs mb-1">
+                <MapPin className="w-3.5 h-3.5" /> 3. พื้นที่รับผิดชอบ (Area)
+              </div>
+              <div className="font-bold text-white text-sm">
+                {(isFieldVisible('responsibleArea') ? equipment.responsibleArea : '') ||
+                 (isFieldVisible('location') ? equipment.location : '') ||
+                 '-'}
+              </div>
             </div>
-            <div className="font-bold text-white text-sm">
-              {responsibleAreaInput || '-'}
-            </div>
-          </div>
+          )}
 
           {/* 4. ประเภทของอุปกรณ์ */}
-          <div className="bg-white/10 p-3 rounded-2xl backdrop-blur-sm border border-white/5">
-            <div className="flex items-center gap-1.5 text-blue-200 text-xs mb-1">
-              <Zap className="w-3.5 h-3.5" /> 4. ประเภทของอุปกรณ์ (Type)
-            </div>
-            <div className="font-bold text-white text-sm">{equipment.type}</div>
-            <div className="text-[11px] text-blue-300/80">{equipment.brand} {equipment.model ? `· ${equipment.model}` : ''}</div>
-          </div>
-
-          {/* 5. รหัสอุปกรณ์ */}
-          <div className="bg-white/10 p-3 rounded-2xl backdrop-blur-sm border border-white/5 sm:col-span-2">
-            <div className="flex items-center gap-1.5 text-blue-200 text-xs mb-1">
-              <Tag className="w-3.5 h-3.5" /> 5. รหัสอุปกรณ์เครื่องใช้ไฟฟ้า (Asset ID)
-            </div>
-            <div>
-              <span className="font-mono font-bold text-base text-yellow-300 tracking-wider">
-                {equipment.assetId}
-              </span>
-              <span className="text-white text-xs ml-2 font-medium">({equipment.name})</span>
-              {(equipment.serialNumber || equipment.responsiblePerson || equipment.responsiblePosition) && (
-                <div className="text-[11px] text-blue-200/90 mt-1 flex flex-wrap gap-x-3 gap-y-0.5">
-                  {equipment.serialNumber && <span>หมายเลขเครื่อง: <strong className="text-white font-mono">{equipment.serialNumber}</strong></span>}
-                  {equipment.responsiblePerson && (
-                    <span>
-                      ผู้ควบคุมดูแล: <strong className="text-white">{equipment.responsiblePerson}</strong>
-                      {equipment.responsiblePosition ? ` (${equipment.responsiblePosition})` : ''}
-                    </span>
-                  )}
-                  {!equipment.responsiblePerson && equipment.responsiblePosition && (
-                    <span>ตำแหน่ง: <strong className="text-white">{equipment.responsiblePosition}</strong></span>
-                  )}
-                </div>
+          {isFieldVisible('type') && (
+            <div className="bg-white/10 p-3 rounded-2xl backdrop-blur-sm border border-white/5">
+              <div className="flex items-center gap-1.5 text-blue-200 text-xs mb-1">
+                <Zap className="w-3.5 h-3.5" /> 4. ประเภทของอุปกรณ์ (Type)
+              </div>
+              <div className="font-bold text-white text-sm">{equipment.type}</div>
+              {isFieldVisible('brandModel') && (
+                <div className="text-[11px] text-blue-300/80">{equipment.brand} {equipment.model ? `· ${equipment.model}` : ''}</div>
               )}
             </div>
-          </div>
+          )}
 
-          {Array.isArray(equipment.photos) && equipment.photos.length > 0 && (
+          {/* 5. รหัสอุปกรณ์ */}
+          {(isFieldVisible('assetId') || isFieldVisible('name') || isFieldVisible('serialNumber') || isFieldVisible('responsiblePerson') || isFieldVisible('responsiblePosition')) && (
+            <div className="bg-white/10 p-3 rounded-2xl backdrop-blur-sm border border-white/5 sm:col-span-2">
+              <div className="flex items-center gap-1.5 text-blue-200 text-xs mb-1">
+                <Tag className="w-3.5 h-3.5" /> 5. ข้อมูลอุปกรณ์เครื่องใช้ไฟฟ้า
+              </div>
+              <div>
+                {isFieldVisible('assetId') && (
+                  <span className="font-mono font-bold text-base text-yellow-300 tracking-wider mr-2">
+                    {equipment.assetId}
+                  </span>
+                )}
+                {isFieldVisible('name') && (
+                  <span className="text-white text-xs font-medium">{isFieldVisible('assetId') ? `(${equipment.name})` : equipment.name}</span>
+                )}
+                {((isFieldVisible('serialNumber') && equipment.serialNumber) ||
+                  (isFieldVisible('responsiblePerson') && equipment.responsiblePerson) ||
+                  (isFieldVisible('responsiblePosition') && equipment.responsiblePosition)) && (
+                  <div className="text-[11px] text-blue-200/90 mt-1 flex flex-wrap gap-x-3 gap-y-0.5">
+                    {isFieldVisible('serialNumber') && equipment.serialNumber && (
+                      <span>หมายเลขเครื่อง: <strong className="text-white font-mono">{equipment.serialNumber}</strong></span>
+                    )}
+                    {isFieldVisible('responsiblePerson') && equipment.responsiblePerson && (
+                      <span>
+                        ผู้ควบคุมดูแล: <strong className="text-white">{equipment.responsiblePerson}</strong>
+                        {isFieldVisible('responsiblePosition') && equipment.responsiblePosition ? ` (${equipment.responsiblePosition})` : ''}
+                      </span>
+                    )}
+                    {!isFieldVisible('responsiblePerson') && isFieldVisible('responsiblePosition') && equipment.responsiblePosition && (
+                      <span>ตำแหน่ง: <strong className="text-white">{equipment.responsiblePosition}</strong></span>
+                    )}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {isFieldVisible('photos') && Array.isArray(equipment.photos) && equipment.photos.length > 0 && (
             <div className="bg-white/10 p-3.5 rounded-2xl backdrop-blur-sm border border-white/10 sm:col-span-2 md:col-span-3">
               <div className="flex items-center justify-between gap-2 text-blue-200 text-xs mb-2.5">
                 <span className="flex items-center gap-1.5 font-semibold">
@@ -600,6 +623,13 @@ export default function InspectionFormPage() {
               </div>
             </div>
           )}
+        </div>
+        <div className="mt-2">
+          <EquipmentHiddenDetailsToggle
+            equipment={equipment}
+            theme="dark"
+            onPreviewPhotos={(_, initialIndex) => setPhotoViewerIndex(initialIndex)}
+          />
         </div>
       </div>
 

@@ -12,6 +12,9 @@ import InspectionPhotoPair from '../../components/InspectionPhotoPair'
 import { buildMonthlyInspectionMap, collectInspectionPhotos } from '../../utils/inspectionStatus'
 import { formatDate, getCurrentMonth } from '../../utils/constants'
 import { useDepartments } from '../../contexts/DepartmentContext'
+import { useEquipmentDisplay } from '../../contexts/EquipmentDisplayContext'
+import EquipmentDisplaySettingsModal from '../../components/EquipmentDisplaySettingsModal'
+import EquipmentHiddenDetailsToggle from '../../components/EquipmentHiddenDetailsToggle'
 import { getUserEquipmentPermissions } from '../../utils/permissions'
 import { ALL_32_EQUIPMENT_TYPES } from '../../utils/checklists'
 import {
@@ -31,7 +34,7 @@ import toast from 'react-hot-toast'
 import {
   Plus, Search, Pencil, Trash2, ClipboardCheck, Zap, Building, Filter,
   CheckCircle2, AlertCircle, RefreshCw, History, ArrowRightLeft,
-  PauseCircle, PlayCircle, Layers, Calendar, RotateCcw, ListChecks, ShieldAlert
+  PauseCircle, PlayCircle, Layers, Calendar, RotateCcw, ListChecks, ShieldAlert, SlidersHorizontal
 } from 'lucide-react'
 
 const EQUIPMENT_TYPES = ALL_32_EQUIPMENT_TYPES
@@ -757,6 +760,7 @@ function EquipmentModal({ eq, defaultDepartment, defaultPdGroup, defaultQaqcGrou
 
 function EquipmentHistoryModal({ eq, onClose, onPreviewPhoto, onChanged }) {
   const { user } = useAuth()
+  const { isFieldVisible } = useEquipmentDisplay()
   const isAdmin = user?.role === 'admin'
   const [history, setHistory] = useState([])
   const [loading, setLoading] = useState(true)
@@ -787,16 +791,24 @@ function EquipmentHistoryModal({ eq, onClose, onPreviewPhoto, onChanged }) {
           <div className="min-w-0 flex-1">
             <h3 className="font-bold text-gray-900 text-base flex items-center gap-2">
               <History className="w-5 h-5 text-blue-600" />
-              ประวัติการตรวจเช็คอุปกรณ์ ({eq.assetId})
+              ประวัติการตรวจเช็คอุปกรณ์{isFieldVisible('assetId') ? ` (${eq.assetId})` : ''}
             </h3>
-            <p className="text-xs text-gray-500 mt-0.5">
-              {eq.name} · แผนก {eq.department}
-              {formatSubUnitLabel(eq) ? ` (${formatSubUnitLabel(eq)})` : ''}
-            </p>
-            {eq.notes && (
+            {(isFieldVisible('name') || isFieldVisible('department')) && (
+              <p className="text-xs text-gray-500 mt-0.5">
+                {isFieldVisible('name') ? eq.name : ''}
+                {isFieldVisible('name') && isFieldVisible('department') ? ' · ' : ''}
+                {isFieldVisible('department') ? (
+                  <>
+                    แผนก {eq.department}
+                    {formatSubUnitLabel(eq) ? ` (${formatSubUnitLabel(eq)})` : ''}
+                  </>
+                ) : null}
+              </p>
+            )}
+            {isFieldVisible('notes') && eq.notes && (
               <p className="text-[11px] text-gray-500 mt-0.5">รายละเอียดเพิ่มเติม: {eq.notes}</p>
             )}
-            {equipPhotos.length > 0 && (
+            {isFieldVisible('photos') && equipPhotos.length > 0 && (
               <div className="flex items-center gap-1.5 mt-2 overflow-x-auto pb-0.5">
                 {equipPhotos.map((src, i) => (
                   <button
@@ -815,6 +827,10 @@ function EquipmentHistoryModal({ eq, onClose, onPreviewPhoto, onChanged }) {
                 ))}
               </div>
             )}
+            <EquipmentHiddenDetailsToggle
+              equipment={eq}
+              onPreviewPhotos={(photos, initialIndex) => onPreviewPhoto?.({ ...eq, photos }, initialIndex)}
+            />
           </div>
           <button onClick={onClose} className="text-gray-400 hover:text-gray-600 text-2xl font-bold self-start">&times;</button>
         </div>
@@ -981,6 +997,7 @@ function EquipmentHistoryModal({ eq, onClose, onPreviewPhoto, onChanged }) {
 export default function EquipmentPage() {
   const { user } = useAuth()
   const { departments, deptCodes, getDeptShortName } = useDepartments()
+  const { hiddenFields, isFieldVisible } = useEquipmentDisplay()
   const navigate = useNavigate()
   const [items, setItems] = useState([])
   const [loading, setLoading] = useState(true)
@@ -993,6 +1010,7 @@ export default function EquipmentPage() {
   const [modal, setModal] = useState(null) // null | 'add' | eq object
   const [historyEq, setHistoryEq] = useState(null)
   const [photoViewer, setPhotoViewer] = useState(null) // { equipment, initialIndex }
+  const [showDisplaySettings, setShowDisplaySettings] = useState(false)
   const [currentMonthInsps, setCurrentMonthInsps] = useState([])
   const [equipmentTypes, setEquipmentTypes] = useState([])
   const [reinspectTarget, setReinspectTarget] = useState(null)
@@ -1167,13 +1185,28 @@ export default function EquipmentPage() {
         {(canAddEquipment || isAdmin) && (
           <div className="flex flex-wrap items-center gap-2">
             {isAdmin && (
-              <button
-                type="button"
-                onClick={() => navigate('/equipment-types')}
-                className="btn-secondary py-2.5 px-3.5 rounded-2xl flex items-center justify-center gap-1.5 text-xs sm:text-sm font-bold"
-              >
-                <ListChecks className="w-4 h-4 text-indigo-600" /> ประเภท & เช็คลิสต์
-              </button>
+              <>
+                <button
+                  type="button"
+                  onClick={() => setShowDisplaySettings(true)}
+                  className="btn-secondary py-2.5 px-3.5 rounded-2xl flex items-center justify-center gap-1.5 text-xs sm:text-sm font-bold"
+                >
+                  <SlidersHorizontal className="w-4 h-4 text-slate-600" />
+                  <span>ตั้งค่าการแสดงผล</span>
+                  {hiddenFields.length > 0 && (
+                    <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-slate-200 text-slate-700 font-bold">
+                      ซ่อน {hiddenFields.length}
+                    </span>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => navigate('/equipment-types')}
+                  className="btn-secondary py-2.5 px-3.5 rounded-2xl flex items-center justify-center gap-1.5 text-xs sm:text-sm font-bold"
+                >
+                  <ListChecks className="w-4 h-4 text-indigo-600" /> ประเภท & เช็คลิสต์
+                </button>
+              </>
             )}
             {canAddEquipment && (
               <button
@@ -1526,6 +1559,32 @@ export default function EquipmentPage() {
             const eqPhotos = Array.isArray(eq.photos) ? eq.photos.filter(Boolean) : []
             const latestAfterPhotos = collectInspectionPhotos(latestInsp)
 
+            const showAssetId = isFieldVisible('assetId')
+            const showName = isFieldVisible('name')
+            const showDept = isFieldVisible('department')
+            const showType = isFieldVisible('type')
+            const showSerial = isFieldVisible('serialNumber')
+            const showLocation = isFieldVisible('location')
+            const showRespArea = isFieldVisible('responsibleArea')
+            const showRespPerson = isFieldVisible('responsiblePerson')
+            const showRespPosition = isFieldVisible('responsiblePosition')
+            const showBrandModel = isFieldVisible('brandModel')
+            const showNotes = isFieldVisible('notes')
+            const showPhotos = isFieldVisible('photos')
+            const visibleEqPhotos = showPhotos ? eqPhotos : []
+            const brandModelText = [eq.brand, eq.model].map(v => String(v || '').trim()).filter(Boolean).join(' · ')
+            const hasVisibleSpecRows = Boolean(
+              showType ||
+              showSerial ||
+              showLocation ||
+              (showRespArea && eq.responsibleArea) ||
+              (showRespPerson && eq.responsiblePerson) ||
+              (showRespPosition && eq.responsiblePosition) ||
+              (showBrandModel && brandModelText) ||
+              (showNotes && eq.notes) ||
+              (eq.isSuspended && eq.suspendedReason)
+            )
+
             return (
             <div
               key={eqId}
@@ -1540,9 +1599,11 @@ export default function EquipmentPage() {
               <div className="space-y-2">
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="font-mono font-extrabold text-blue-700 text-sm bg-blue-50 px-2.5 py-0.5 rounded-lg border border-blue-200">
-                      {eq.assetId}
-                    </span>
+                    {showAssetId && (
+                      <span className="font-mono font-extrabold text-blue-700 text-sm bg-blue-50 px-2.5 py-0.5 rounded-lg border border-blue-200">
+                        {eq.assetId}
+                      </span>
+                    )}
                     <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
                       eq.isSuspended
                         ? 'bg-amber-100 text-amber-800 border-amber-300'
@@ -1565,32 +1626,36 @@ export default function EquipmentPage() {
                       </span>
                     )}
                   </div>
-                  <div className="flex flex-col items-end gap-1">
-                    <span className="text-[11px] font-bold px-2 py-0.5 bg-gray-100 text-gray-700 rounded-md whitespace-nowrap">
-                      {eq.department} · {getDeptShortName(eq.department)}
-                    </span>
-                    {isCrossDept && (
-                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-md border bg-amber-100 text-amber-800 border-amber-300 whitespace-nowrap">
-                        ข้ามแผนก ({eq.department})
+                  {showDept && (
+                    <div className="flex flex-col items-end gap-1">
+                      <span className="text-[11px] font-bold px-2 py-0.5 bg-gray-100 text-gray-700 rounded-md whitespace-nowrap">
+                        {eq.department} · {getDeptShortName(eq.department)}
                       </span>
-                    )}
-                    {formatSubUnitLabel(eq) && (
-                      <span className={`text-[10px] font-bold px-2 py-0.5 border rounded-md whitespace-nowrap ${
-                        eq.department === 'QAQC'
-                          ? 'bg-pink-50 text-pink-700 border-pink-200'
-                          : 'bg-indigo-50 text-indigo-700 border-indigo-200'
-                      }`}>
-                        {formatSubUnitLabel(eq)}
-                      </span>
-                    )}
-                  </div>
+                      {isCrossDept && (
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-md border bg-amber-100 text-amber-800 border-amber-300 whitespace-nowrap">
+                          ข้ามแผนก ({eq.department})
+                        </span>
+                      )}
+                      {formatSubUnitLabel(eq) && (
+                        <span className={`text-[10px] font-bold px-2 py-0.5 border rounded-md whitespace-nowrap ${
+                          eq.department === 'QAQC'
+                            ? 'bg-pink-50 text-pink-700 border-pink-200'
+                            : 'bg-indigo-50 text-indigo-700 border-indigo-200'
+                        }`}>
+                          {formatSubUnitLabel(eq)}
+                        </span>
+                      )}
+                    </div>
+                  )}
                 </div>
 
-                <h3 className={`font-bold text-sm leading-snug ${eq.isSuspended ? 'text-gray-600' : 'text-gray-900'}`}>{eq.name}</h3>
+                {showName && (
+                  <h3 className={`font-bold text-sm leading-snug ${eq.isSuspended ? 'text-gray-600' : 'text-gray-900'}`}>{eq.name}</h3>
+                )}
 
-                {(eqPhotos.length > 0 || latestAfterPhotos.length > 0) && (
+                {(visibleEqPhotos.length > 0 || latestAfterPhotos.length > 0) && (
                   <InspectionPhotoPair
-                    equipmentPhotos={eqPhotos}
+                    equipmentPhotos={visibleEqPhotos}
                     latestInspectionPhotos={latestAfterPhotos}
                     onPreview={(photos, label) =>
                       setPhotoViewer({
@@ -1601,32 +1666,53 @@ export default function EquipmentPage() {
                   />
                 )}
 
-                <div className="grid grid-cols-2 gap-1.5 text-xs text-gray-600 bg-gray-50 p-2.5 rounded-xl">
-                  <div><span className="text-gray-400">ประเภท:</span> <span className="font-medium text-gray-800">{eq.type}</span></div>
-                  <div><span className="text-gray-400">หมายเลขเครื่อง:</span> <span className="font-medium font-mono text-gray-800">{eq.serialNumber || '-'}</span></div>
-                  <div className="col-span-2 truncate"><span className="text-gray-400">ตำแหน่งติดตั้ง:</span> <span className="font-medium text-gray-800">{eq.location || '-'}</span></div>
-                  {eq.responsibleArea && (
-                    <div className="col-span-2 truncate"><span className="text-gray-400">พื้นที่รับผิดชอบ:</span> <span className="font-medium text-gray-800">{eq.responsibleArea}</span></div>
-                  )}
-                  {eq.responsiblePerson && (
-                    <div className={eq.responsiblePosition ? 'truncate' : 'col-span-2 truncate'}>
-                      <span className="text-gray-400">ผู้ควบคุมดูแล:</span> <span className="font-medium text-gray-800">{eq.responsiblePerson}</span>
-                    </div>
-                  )}
-                  {eq.responsiblePosition && (
-                    <div className={eq.responsiblePerson ? 'truncate' : 'col-span-2 truncate'}>
-                      <span className="text-gray-400">ตำแหน่ง:</span> <span className="font-medium text-gray-800">{eq.responsiblePosition}</span>
-                    </div>
-                  )}
-                  {eq.notes && (
-                    <div className="col-span-2 break-words"><span className="text-gray-400">รายละเอียดเพิ่มเติม:</span> <span className="font-medium text-gray-800">{eq.notes}</span></div>
-                  )}
-                  {eq.isSuspended && eq.suspendedReason && (
-                    <div className="col-span-2 break-words text-amber-800">
-                      <span className="text-amber-600">เหตุผลงดใช้งาน:</span> <span className="font-medium">{eq.suspendedReason}</span>
-                    </div>
-                  )}
-                </div>
+                {hasVisibleSpecRows && (
+                  <div className="grid grid-cols-2 gap-1.5 text-xs text-gray-600 bg-gray-50 p-2.5 rounded-xl">
+                    {showType && (
+                      <div><span className="text-gray-400">ประเภท:</span> <span className="font-medium text-gray-800">{eq.type}</span></div>
+                    )}
+                    {showSerial && (
+                      <div><span className="text-gray-400">หมายเลขเครื่อง:</span> <span className="font-medium font-mono text-gray-800">{eq.serialNumber || '-'}</span></div>
+                    )}
+                    {showLocation && (
+                      <div className="col-span-2 truncate"><span className="text-gray-400">ตำแหน่งติดตั้ง:</span> <span className="font-medium text-gray-800">{eq.location || '-'}</span></div>
+                    )}
+                    {showRespArea && eq.responsibleArea && (
+                      <div className="col-span-2 truncate"><span className="text-gray-400">พื้นที่รับผิดชอบ:</span> <span className="font-medium text-gray-800">{eq.responsibleArea}</span></div>
+                    )}
+                    {showRespPerson && eq.responsiblePerson && (
+                      <div className={showRespPosition && eq.responsiblePosition ? 'truncate' : 'col-span-2 truncate'}>
+                        <span className="text-gray-400">ผู้ควบคุมดูแล:</span> <span className="font-medium text-gray-800">{eq.responsiblePerson}</span>
+                      </div>
+                    )}
+                    {showRespPosition && eq.responsiblePosition && (
+                      <div className={showRespPerson && eq.responsiblePerson ? 'truncate' : 'col-span-2 truncate'}>
+                        <span className="text-gray-400">ตำแหน่ง:</span> <span className="font-medium text-gray-800">{eq.responsiblePosition}</span>
+                      </div>
+                    )}
+                    {showBrandModel && brandModelText && (
+                      <div className="col-span-2 truncate"><span className="text-gray-400">ยี่ห้อ / รุ่น:</span> <span className="font-medium text-gray-800">{brandModelText}</span></div>
+                    )}
+                    {showNotes && eq.notes && (
+                      <div className="col-span-2 break-words"><span className="text-gray-400">รายละเอียดเพิ่มเติม:</span> <span className="font-medium text-gray-800">{eq.notes}</span></div>
+                    )}
+                    {eq.isSuspended && eq.suspendedReason && (
+                      <div className="col-span-2 break-words text-amber-800">
+                        <span className="text-amber-600">เหตุผลงดใช้งาน:</span> <span className="font-medium">{eq.suspendedReason}</span>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                <EquipmentHiddenDetailsToggle
+                  equipment={eq}
+                  onPreviewPhotos={(photos, initialIndex) =>
+                    setPhotoViewer({
+                      equipment: { assetId: eq.assetId, name: `${eq.name} (รูปอุปกรณ์)`, photos },
+                      initialIndex
+                    })
+                  }
+                />
               </div>
 
               {/* Action buttons */}
@@ -1797,6 +1883,11 @@ export default function EquipmentPage() {
             }
           })
         }}
+      />
+      {/* Admin Equipment Display Visibility Settings Modal */}
+      <EquipmentDisplaySettingsModal
+        isOpen={isAdmin && showDisplaySettings}
+        onClose={() => setShowDisplaySettings(false)}
       />
     </div>
   )

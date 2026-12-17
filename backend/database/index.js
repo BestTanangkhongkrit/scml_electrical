@@ -29,6 +29,9 @@ const DB = {
   get Department() {
     return getActiveCollections().Department;
   },
+  get AppSetting() {
+    return getActiveCollections().AppSetting;
+  },
   get mode() {
     return activeMode;
   },
