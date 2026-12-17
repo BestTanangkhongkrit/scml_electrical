@@ -9,9 +9,9 @@ import {
   PieChart, Pie
 } from 'recharts'
 import {
-  AlertTriangle, CheckCircle, Clock, Zap, Tag, TrendingUp,
-  ClipboardCheck, UserCheck, Cloud, Database, ArrowRight, Plus,
-  ChevronLeft, ChevronRight, PieChart as PieChartIcon, ShieldCheck, Layers, Calendar, RefreshCw
+  AlertTriangle, CheckCircle, Zap, Tag, TrendingUp,
+  ClipboardCheck, UserCheck, ArrowRight,
+  ChevronLeft, ChevronRight, Layers, Calendar, RefreshCw
 } from 'lucide-react'
 
 const StatCard = ({ icon: Icon, label, value, color, sub, textColor = 'text-gray-900' }) => (
@@ -151,100 +151,82 @@ function PieChartCarousel({ overall, departments, defects, getDeptHexColor }) {
     }
   ]
 
-  const updateScrollButtons = () => {
-    if (!scrollRef.current) return
-    const { scrollLeft, scrollWidth, clientWidth } = scrollRef.current
-    setCanScrollLeft(scrollLeft > 20)
-    setCanScrollRight(scrollLeft < scrollWidth - clientWidth - 20)
-
-    // Calculate current slide index
-    const cardWidth = 360
-    const idx = Math.min(Math.round(scrollLeft / cardWidth), pieCards.length - 1)
+  const updateScrollButtons = useCallback(() => {
+    const el = scrollRef.current
+    if (!el) return
+    const width = el.clientWidth || 1
+    const idx = Math.max(0, Math.min(Math.round(el.scrollLeft / width), pieCards.length - 1))
     setCurrentIndex(idx)
-  }
+    setCanScrollLeft(idx > 0)
+    setCanScrollRight(idx < pieCards.length - 1)
+  }, [pieCards.length])
+
+  const scrollToSlide = useCallback((index, behavior = 'smooth') => {
+    const el = scrollRef.current
+    if (!el) return
+    const clamped = Math.max(0, Math.min(index, pieCards.length - 1))
+    el.scrollTo({
+      left: clamped * el.clientWidth,
+      behavior
+    })
+  }, [pieCards.length])
 
   const scroll = (direction) => {
-    if (!scrollRef.current) return
-    const scrollAmount = 360
-    scrollRef.current.scrollBy({
-      left: direction * scrollAmount,
-      behavior: 'smooth'
-    })
-  }
-
-  const scrollToSlide = (index) => {
-    if (!scrollRef.current) return
-    const cardWidth = 360
-    scrollRef.current.scrollTo({
-      left: index * cardWidth,
-      behavior: 'smooth'
-    })
+    scrollToSlide(currentIndex + direction, 'smooth')
   }
 
   useEffect(() => {
     updateScrollButtons()
-  }, [])
+    const handleResize = () => {
+      const el = scrollRef.current
+      if (!el) return
+      el.scrollTo({ left: currentIndex * el.clientWidth, behavior: 'auto' })
+      updateScrollButtons()
+    }
+    window.addEventListener('resize', handleResize)
+    return () => window.removeEventListener('resize', handleResize)
+  }, [currentIndex, updateScrollButtons])
 
   return (
-    <div className="bg-white p-5 sm:p-6 rounded-3xl border border-gray-200/80 shadow-sm space-y-4">
-      {/* Carousel Header with Navigation Arrows */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-2 border-b border-gray-100">
-        <div>
-          <div className="flex items-center gap-2">
-            <div className="p-2 bg-indigo-50 text-indigo-600 rounded-xl">
-              <PieChartIcon className="w-5 h-5" />
-            </div>
-            <h2 className="text-base sm:text-lg font-extrabold text-gray-900">
-              กราฟวงกลมสรุปสัดส่วน (Pie Chart Analytics)
-            </h2>
-            <span className="text-xs bg-indigo-100 text-indigo-700 font-bold px-2 py-0.5 rounded-full">
-              Carousel Slider
-            </span>
-          </div>
-          <p className="text-xs text-gray-500 mt-1">
-            เลื่อนแถบด้านล่างเพื่อดูสัดส่วนผลตรวจ, อุปกรณ์รายแผนก, สถานะสติกเกอร์ และการแก้ไขจุดชำรุด
-          </p>
-        </div>
-
-        {/* Carousel Controls */}
-        <div className="flex items-center gap-2 self-end sm:self-auto">
-          <span className="text-xs font-bold text-gray-400 mr-1">
-            {currentIndex + 1} / {pieCards.length}
-          </span>
-          <button
-            type="button"
-            onClick={() => scroll(-1)}
-            disabled={!canScrollLeft}
-            className={`p-2 rounded-xl border transition-all ${
-              canScrollLeft
-                ? 'bg-white hover:bg-gray-100 text-gray-800 border-gray-300 shadow-sm'
-                : 'bg-gray-50 text-gray-300 border-gray-200 cursor-not-allowed'
-            }`}
-            aria-label="Previous Slide"
-          >
-            <ChevronLeft className="w-4 h-4" />
-          </button>
-          <button
-            type="button"
-            onClick={() => scroll(1)}
-            disabled={!canScrollRight}
-            className={`p-2 rounded-xl border transition-all ${
-              canScrollRight
-                ? 'bg-white hover:bg-gray-100 text-gray-800 border-gray-300 shadow-sm'
-                : 'bg-gray-50 text-gray-300 border-gray-200 cursor-not-allowed'
-            }`}
-            aria-label="Next Slide"
-          >
-            <ChevronRight className="w-4 h-4" />
-          </button>
-        </div>
+    <div className="bg-white p-3.5 sm:p-5 rounded-3xl border border-gray-200/80 shadow-sm space-y-3">
+      {/* Compact Carousel Navigation Controls */}
+      <div className="flex items-center justify-end gap-2">
+        <span className="text-xs font-bold text-gray-400 mr-1">
+          {currentIndex + 1} / {pieCards.length}
+        </span>
+        <button
+          type="button"
+          onClick={() => scroll(-1)}
+          disabled={!canScrollLeft}
+          className={`p-1.5 sm:p-2 rounded-xl border transition-all ${
+            canScrollLeft
+              ? 'bg-white hover:bg-gray-100 text-gray-800 border-gray-300 shadow-xs'
+              : 'bg-gray-50 text-gray-300 border-gray-200 cursor-not-allowed'
+          }`}
+          aria-label="Previous Slide"
+        >
+          <ChevronLeft className="w-4 h-4" />
+        </button>
+        <button
+          type="button"
+          onClick={() => scroll(1)}
+          disabled={!canScrollRight}
+          className={`p-1.5 sm:p-2 rounded-xl border transition-all ${
+            canScrollRight
+              ? 'bg-white hover:bg-gray-100 text-gray-800 border-gray-300 shadow-xs'
+              : 'bg-gray-50 text-gray-300 border-gray-200 cursor-not-allowed'
+          }`}
+          aria-label="Next Slide"
+        >
+          <ChevronRight className="w-4 h-4" />
+        </button>
       </div>
 
-      {/* CAROUSEL ROW: MULTIPLE PIE CHARTS IN ONE ROW WITH SNAP SCROLL */}
+      {/* CAROUSEL ROW: FULL-WIDTH PIE CHARTS WITH SNAP SCROLL */}
       <div
         ref={scrollRef}
         onScroll={updateScrollButtons}
-        className="flex gap-4 overflow-x-auto snap-x snap-mandatory py-2 px-1 focus:outline-none"
+        className="flex w-full overflow-x-auto snap-x snap-mandatory touch-pan-x overscroll-x-contain focus:outline-none"
         style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
       >
         {pieCards.map((card, i) => {
@@ -252,20 +234,20 @@ function PieChartCarousel({ overall, departments, defects, getDeptHexColor }) {
           return (
           <div
             key={card.id}
-            className="w-[310px] sm:w-[350px] md:w-[360px] flex-shrink-0 snap-start bg-slate-50/70 p-4 sm:p-5 rounded-2xl border border-gray-200/90 shadow-2xs hover:shadow-md transition-all flex flex-col justify-between"
+            className="w-full min-w-full flex-shrink-0 snap-center bg-slate-50/70 p-4 sm:p-6 rounded-2xl border border-gray-200/90 flex flex-col justify-between"
           >
             {/* Card Header */}
             <div>
               <div className="flex items-start justify-between gap-2 mb-1">
-                <h3 className="font-bold text-gray-900 text-sm leading-tight">{card.title}</h3>
-                <span className="text-[10px] font-bold bg-white text-gray-500 px-2 py-0.5 rounded-full border border-gray-200 flex-shrink-0">
+                <h3 className="font-bold text-gray-900 text-sm sm:text-base leading-tight">{card.title}</h3>
+                <span className="text-[10px] font-bold bg-white text-gray-500 px-2.5 py-0.5 rounded-full border border-gray-200 flex-shrink-0">
                   กราฟที่ {i + 1}
                 </span>
               </div>
-              <p className="text-[11px] text-gray-500 mb-2">{card.subtitle}</p>
+              <p className="text-xs text-gray-500 mb-2">{card.subtitle}</p>
 
               {/* Donut Chart with Center Text */}
-              <div className="relative h-48 w-full flex items-center justify-center">
+              <div className="relative h-52 sm:h-56 w-full flex items-center justify-center">
                 <ResponsiveContainer width="100%" height="100%">
                   <PieChart>
                     <Tooltip
@@ -281,8 +263,8 @@ function PieChartCarousel({ overall, departments, defects, getDeptHexColor }) {
                       nameKey="name"
                       cx="50%"
                       cy="50%"
-                      innerRadius={46}
-                      outerRadius={70}
+                      innerRadius={52}
+                      outerRadius={78}
                       paddingAngle={3}
                       stroke="none"
                     >
@@ -295,10 +277,10 @@ function PieChartCarousel({ overall, departments, defects, getDeptHexColor }) {
 
                 {/* Center text in donut hole */}
                 <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-                  <span className="text-lg font-black text-gray-800 leading-tight">
+                  <span className="text-lg sm:text-xl font-black text-gray-800 leading-tight">
                     {card.centerTitle}
                   </span>
-                  <span className="text-[10px] font-semibold text-gray-400">
+                  <span className="text-[10px] sm:text-[11px] font-semibold text-gray-400">
                     {card.centerSubtitle}
                   </span>
                 </div>
@@ -306,17 +288,17 @@ function PieChartCarousel({ overall, departments, defects, getDeptHexColor }) {
             </div>
 
             {/* Legend & Stats Breakdown */}
-            <div className="pt-2 border-t border-gray-200/70 space-y-1.5 mt-2">
-              <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs">
+            <div className="pt-2.5 border-t border-gray-200/70 space-y-1.5 mt-2">
+              <div className="flex flex-wrap justify-center sm:justify-start gap-x-4 gap-y-1 text-xs">
                 {card.legend.map((item, idx) => (
-                  <div key={idx} className="flex items-center gap-1.5 text-[11px]">
+                  <div key={idx} className="flex items-center gap-1.5 text-[11px] sm:text-xs">
                     <span className="w-2.5 h-2.5 rounded-full flex-shrink-0" style={{ backgroundColor: item.color }} />
                     <span className="text-gray-600">{item.label}:</span>
                     <strong className="text-gray-900 font-bold">{item.value}</strong>
                   </div>
                 ))}
               </div>
-              <div className="text-[10px] text-gray-400 pt-1 flex items-center justify-between">
+              <div className="text-[11px] text-gray-400 pt-1 flex items-center justify-between">
                 <span>{card.totalLabel}</span>
                 <span className="text-indigo-600 font-semibold">ปัดเพื่อดูภาพรวม →</span>
               </div>
@@ -327,7 +309,7 @@ function PieChartCarousel({ overall, departments, defects, getDeptHexColor }) {
       </div>
 
       {/* Carousel Dot Indicators */}
-      <div className="flex items-center justify-center gap-2 pt-1">
+      <div className="flex items-center justify-center gap-2 pt-0.5">
         {pieCards.map((_, idx) => (
           <button
             key={idx}
@@ -563,23 +545,6 @@ export default function DashboardPage() {
           </div>
           <ArrowRight className="w-4 h-4 text-white/70 group-hover:translate-x-1 transition-transform" />
         </button>
-      </div>
-
-      {/* SYSTEM INFRASTRUCTURE STATUS BADGES */}
-      <div className="bg-slate-900 text-white p-4 rounded-2xl shadow-lg flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
-        <div className="flex flex-wrap items-center gap-4">
-          <div className="flex items-center gap-2">
-            <Database className="w-4 h-4 text-blue-400" />
-            <span>Database: <strong className="text-cyan-300">SQL Engine (Azure SQL Schema)</strong></span>
-          </div>
-          <div className="flex items-center gap-2">
-            <Cloud className="w-4 h-4 text-sky-400" />
-            <span>Storage: <strong className="text-sky-300">Microsoft Azure Blob Storage Service</strong></span>
-          </div>
-        </div>
-        <div className="text-[11px] text-slate-400">
-          ครอบคลุมครบ {departments.length} แผนก: {departments.map(d => d.department).join(', ')}
-        </div>
       </div>
 
       {/* KPI STAT CARDS */}
