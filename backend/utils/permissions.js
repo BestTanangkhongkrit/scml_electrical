@@ -15,15 +15,55 @@ const ALL_PERMISSION_KEYS = [
   'canCrossDepartmentInspect'
 ];
 
+const PERMISSION_UNIT_MS = {
+  h: 60 * 60 * 1000,
+  d: 24 * 60 * 60 * 1000,
+  w: 7 * 24 * 60 * 60 * 1000,
+  m: 30 * 24 * 60 * 60 * 1000
+};
+
+const MAX_DURATION_AMOUNT = 365;
+
 const PERMISSION_DURATION_MS = {
   permanent: null,
   unlimited: null,
-  '1h': 1 * 60 * 60 * 1000,
-  '2h': 2 * 60 * 60 * 1000,
-  '1d': 24 * 60 * 60 * 1000,
-  '1w': 7 * 24 * 60 * 60 * 1000,
-  '1m': 30 * 24 * 60 * 60 * 1000
+  '1h': 1 * PERMISSION_UNIT_MS.h,
+  '2h': 2 * PERMISSION_UNIT_MS.h,
+  '1d': 1 * PERMISSION_UNIT_MS.d,
+  '1w': 1 * PERMISSION_UNIT_MS.w,
+  '1m': 1 * PERMISSION_UNIT_MS.m
 };
+
+function parsePermissionDuration(raw) {
+  if (raw === undefined || raw === null) return null;
+  if (typeof raw === 'object' && !Array.isArray(raw)) {
+    const mode = String(raw.mode || raw.type || '').trim().toLowerCase();
+    if (mode === 'keep') return { kind: 'keep' };
+    if (mode === 'permanent' || mode === 'unlimited') return { kind: 'permanent', ms: null };
+    const unit = String(raw.unit || '').trim().toLowerCase();
+    const amountNum = Number(raw.amount ?? raw.value);
+    if (Object.prototype.hasOwnProperty.call(PERMISSION_UNIT_MS, unit) && Number.isFinite(amountNum) && amountNum >= 1) {
+      const clamped = Math.min(Math.floor(amountNum), MAX_DURATION_AMOUNT);
+      return { kind: 'temporary', ms: clamped * PERMISSION_UNIT_MS[unit], amount: clamped, unit };
+    }
+    return null;
+  }
+
+  const str = String(raw).trim().toLowerCase();
+  if (!str) return null;
+  if (str === 'keep') return { kind: 'keep' };
+  if (str === 'permanent' || str === 'unlimited') return { kind: 'permanent', ms: null };
+  if (Object.prototype.hasOwnProperty.call(PERMISSION_DURATION_MS, str)) {
+    return { kind: 'temporary', ms: PERMISSION_DURATION_MS[str] };
+  }
+  const match = str.match(/^(\d+)\s*([hdwm])$/);
+  if (match) {
+    const amount = Math.min(Math.max(1, parseInt(match[1], 10)), MAX_DURATION_AMOUNT);
+    const unit = match[2];
+    return { kind: 'temporary', ms: amount * PERMISSION_UNIT_MS[unit], amount, unit };
+  }
+  return null;
+}
 
 function normalizeUserRole(role) {
   if (role === 'she_officer') return 'she';
@@ -248,7 +288,7 @@ function extractPermissionOverridesFromBody(body = {}, targetRole = 'representat
   for (const key of ALL_PERMISSION_KEYS) {
     const raw = body[key] !== undefined ? body[key] : source[key];
     const parsed = parseNullableBoolean(raw);
-    const durKey = rawDurations[key] !== undefined ? String(rawDurations[key]).trim() : undefined;
+    const parsedDur = parsePermissionDuration(rawDurations[key]);
     const hasExplicitExpiry = Object.prototype.hasOwnProperty.call(rawExpiries, key);
 
     if (parsed !== undefined) {
@@ -264,21 +304,20 @@ function extractPermissionOverridesFromBody(body = {}, targetRole = 'representat
     }
 
     const willBeActive = parsed === true || (parsed === undefined && Boolean(existingUser?.[key]));
-    if (!willBeActive && !durKey && !hasExplicitExpiry) {
+    if (!willBeActive && !parsedDur && !hasExplicitExpiry) {
       continue;
     }
 
-    if (durKey === 'keep') {
+    if (parsedDur?.kind === 'keep') {
       continue;
     }
 
-    if (durKey !== undefined && Object.prototype.hasOwnProperty.call(PERMISSION_DURATION_MS, durKey)) {
-      const ms = PERMISSION_DURATION_MS[durKey];
-      if (ms === null) {
+    if (parsedDur && (parsedDur.kind === 'permanent' || parsedDur.kind === 'temporary')) {
+      if (parsedDur.ms === null) {
         delete nextExpiries[key];
       } else {
         out[key] = true;
-        nextExpiries[key] = new Date(nowMs + ms).toISOString();
+        nextExpiries[key] = new Date(nowMs + parsedDur.ms).toISOString();
       }
       touchedExpiries = true;
     } else if (hasExplicitExpiry) {
@@ -332,7 +371,10 @@ function requireEquipmentPermission(action) {
 
 module.exports = {
   ALL_PERMISSION_KEYS,
+  PERMISSION_UNIT_MS,
   PERMISSION_DURATION_MS,
+  MAX_DURATION_AMOUNT,
+  parsePermissionDuration,
   normalizeUserRole,
   getDefaultEquipmentPermissions,
   getDefaultCrossDeptPermission,

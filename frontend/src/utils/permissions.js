@@ -1,11 +1,70 @@
+export const PERMISSION_DURATION_UNITS = [
+  { key: 'h', label: 'ชั่วโมง', shortLabel: 'ชม.', ms: 60 * 60 * 1000 },
+  { key: 'd', label: 'วัน', shortLabel: 'วัน', ms: 24 * 60 * 60 * 1000 },
+  { key: 'w', label: 'สัปดาห์', shortLabel: 'สัปดาห์', ms: 7 * 24 * 60 * 60 * 1000 },
+  { key: 'm', label: 'เดือน', shortLabel: 'เดือน', ms: 30 * 24 * 60 * 60 * 1000 }
+]
+
+export const MAX_PERMISSION_DURATION_AMOUNT = 365
+
 export const PERMISSION_DURATIONS = [
   { key: 'permanent', label: 'ถาวร (ไม่จำกัดเวลา)', shortLabel: 'ถาวร', ms: null },
-  { key: '1h', label: 'ชั่วคราว 1 ชั่วโมง', shortLabel: '1 ชม.', ms: 1 * 60 * 60 * 1000 },
-  { key: '2h', label: 'ชั่วคราว 2 ชั่วโมง', shortLabel: '2 ชม.', ms: 2 * 60 * 60 * 1000 },
-  { key: '1d', label: 'ชั่วคราว 1 วัน', shortLabel: '1 วัน', ms: 24 * 60 * 60 * 1000 },
-  { key: '1w', label: 'ชั่วคราว 1 อาทิตย์', shortLabel: '1 อาทิตย์', ms: 7 * 24 * 60 * 60 * 1000 },
-  { key: '1m', label: 'ชั่วคราว 1 เดือน', shortLabel: '1 เดือน', ms: 30 * 24 * 60 * 60 * 1000 }
+  { key: '1h', label: '1 ชั่วโมง', shortLabel: '1 ชม.', ms: 1 * 60 * 60 * 1000 },
+  { key: '2h', label: '2 ชั่วโมง', shortLabel: '2 ชม.', ms: 2 * 60 * 60 * 1000 },
+  { key: '1d', label: '1 วัน', shortLabel: '1 วัน', ms: 24 * 60 * 60 * 1000 },
+  { key: '1w', label: '1 สัปดาห์', shortLabel: '1 สัปดาห์', ms: 7 * 24 * 60 * 60 * 1000 },
+  { key: '1m', label: '1 เดือน', shortLabel: '1 เดือน', ms: 30 * 24 * 60 * 60 * 1000 }
 ]
+
+export function parseDurationSpec(spec) {
+  if (!spec) return { mode: 'permanent', amount: 1, unit: 'h', ms: null, key: 'permanent' }
+  if (typeof spec === 'object' && !Array.isArray(spec)) {
+    const mode = String(spec.mode || spec.type || '').trim().toLowerCase()
+    if (mode === 'keep') return { mode: 'keep', amount: 1, unit: 'h', ms: null, key: 'keep' }
+    if (mode === 'permanent' || mode === 'unlimited') {
+      return { mode: 'permanent', amount: 1, unit: 'h', ms: null, key: 'permanent' }
+    }
+    const unit = PERMISSION_DURATION_UNITS.some(u => u.key === spec.unit) ? spec.unit : 'h'
+    const unitObj = PERMISSION_DURATION_UNITS.find(u => u.key === unit)
+    const rawAmt = parseInt(spec.amount ?? spec.value, 10)
+    const amount = Math.min(MAX_PERMISSION_DURATION_AMOUNT, Math.max(1, Number.isFinite(rawAmt) ? rawAmt : 1))
+    return {
+      mode: 'temporary',
+      amount,
+      unit,
+      ms: amount * unitObj.ms,
+      key: `${amount}${unit}`
+    }
+  }
+  const str = String(spec).trim().toLowerCase()
+  if (str === 'keep') return { mode: 'keep', amount: 1, unit: 'h', ms: null, key: 'keep' }
+  if (str === 'permanent' || str === 'unlimited') {
+    return { mode: 'permanent', amount: 1, unit: 'h', ms: null, key: 'permanent' }
+  }
+  const match = str.match(/^(\d+)\s*([hdwm])$/)
+  if (match) {
+    const amount = Math.min(MAX_PERMISSION_DURATION_AMOUNT, Math.max(1, parseInt(match[1], 10)))
+    const unit = match[2]
+    const unitObj = PERMISSION_DURATION_UNITS.find(u => u.key === unit)
+    return {
+      mode: 'temporary',
+      amount,
+      unit,
+      ms: amount * unitObj.ms,
+      key: `${amount}${unit}`
+    }
+  }
+  return { mode: 'permanent', amount: 1, unit: 'h', ms: null, key: 'permanent' }
+}
+
+export function formatDurationLabel(spec, { withTempPrefix = false } = {}) {
+  const parsed = parseDurationSpec(spec)
+  if (parsed.mode === 'permanent') return 'ถาวร (ไม่จำกัดเวลา)'
+  if (parsed.mode === 'keep') return 'คงเวลาเดิม'
+  const unitObj = PERMISSION_DURATION_UNITS.find(u => u.key === parsed.unit)
+  const base = `${parsed.amount} ${unitObj?.label || 'ชั่วโมง'}`
+  return withTempPrefix ? `ชั่วคราว ${base}` : base
+}
 
 export function normalizeUserRole(role) {
   if (role === 'she_officer') return 'she'

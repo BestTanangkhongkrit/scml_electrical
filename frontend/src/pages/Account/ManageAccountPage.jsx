@@ -10,7 +10,10 @@ import {
   getUserEquipmentPermissions,
   getDefaultCrossDeptPermission,
   canUserCrossDepartmentInspect,
-  PERMISSION_DURATIONS,
+  PERMISSION_DURATION_UNITS,
+  MAX_PERMISSION_DURATION_AMOUNT,
+  parseDurationSpec,
+  formatDurationLabel,
   getUserPermissionExpiry,
   formatPermissionRemaining,
   formatExpiryShortBadge
@@ -210,24 +213,27 @@ export default function ManageAccountPage() {
     setPermGrantModal({ user: targetUser, key: permKey, label: permLabel })
   }
 
-  const handleApplyPermissionGrant = async (targetUser, permKey, permLabel, enabled, durationKey = 'permanent') => {
+  const handleApplyPermissionGrant = async (targetUser, permKey, permLabel, enabled, durationSpec = 'permanent') => {
     if (!isAdmin) {
       toast.error('เฉพาะผู้ดูแลระบบ (Admin) เท่านั้นที่สามารถกำหนดสิทธิ์ได้')
       return
     }
     if (targetUser.role === 'admin') return
     try {
+      const durValue = typeof durationSpec === 'string'
+        ? durationSpec
+        : parseDurationSpec(durationSpec).key
       const payload = {
         [permKey]: Boolean(enabled),
         permissionDurations: {
-          [permKey]: enabled ? durationKey : 'permanent'
+          [permKey]: enabled ? durValue : 'permanent'
         }
       }
       await api.put(`/users/${targetUser._id || targetUser.id}`, payload)
-      const durInfo = PERMISSION_DURATIONS.find(d => d.key === durationKey)
+      const summaryLabel = formatDurationLabel(durValue, { withTempPrefix: true })
       toast.success(
         enabled
-          ? `เปิดสิทธิ์ "${permLabel}" ให้ ${targetUser.name} (${durInfo?.label || 'ถาวร'}) เรียบร้อย`
+          ? `เปิดสิทธิ์ "${permLabel}" ให้ ${targetUser.name} (${summaryLabel}) เรียบร้อย`
           : `ปิดสิทธิ์ "${permLabel}" ของ ${targetUser.name} เรียบร้อย`
       )
       setPermGrantModal(null)
@@ -1045,7 +1051,11 @@ function UserEditModal({ modal, departments, createdDeptEvent, onManageDepartmen
     const data = modal.data || {}
     const init = {}
     for (const k of ['canAddEquipment', 'canEditEquipment', 'canDeleteEquipment', 'canCrossDepartmentInspect']) {
-      init[k] = getUserPermissionExpiry(data, k) ? 'keep' : 'permanent'
+      init[k] = {
+        mode: getUserPermissionExpiry(data, k) ? 'keep' : 'permanent',
+        amount: '1',
+        unit: 'h'
+      }
     }
     return init
   })
@@ -1064,7 +1074,15 @@ function UserEditModal({ modal, departments, createdDeptEvent, onManageDepartmen
       const cleanDurations = {}
       if (form.role !== 'admin') {
         for (const k of ['canAddEquipment', 'canEditEquipment', 'canDeleteEquipment', 'canCrossDepartmentInspect']) {
-          cleanDurations[k] = form[k] ? (permDurations[k] || 'permanent') : 'permanent'
+          if (!form[k]) {
+            cleanDurations[k] = 'permanent'
+          } else {
+            const cfg = permDurations[k] || { mode: 'permanent', amount: '1', unit: 'h' }
+            cleanDurations[k] =
+              cfg.mode === 'temporary'
+                ? parseDurationSpec({ mode: 'temporary', amount: cfg.amount, unit: cfg.unit }).key
+                : cfg.mode
+          }
         }
       }
       const payload = {
@@ -1169,10 +1187,10 @@ function UserEditModal({ modal, departments, createdDeptEvent, onManageDepartmen
                     canCrossDepartmentInspect: getDefaultCrossDeptPermission(nextRole)
                   }))
                   setPermDurations({
-                    canAddEquipment: 'permanent',
-                    canEditEquipment: 'permanent',
-                    canDeleteEquipment: 'permanent',
-                    canCrossDepartmentInspect: 'permanent'
+                    canAddEquipment: { mode: 'permanent', amount: '1', unit: 'h' },
+                    canEditEquipment: { mode: 'permanent', amount: '1', unit: 'h' },
+                    canDeleteEquipment: { mode: 'permanent', amount: '1', unit: 'h' },
+                    canCrossDepartmentInspect: { mode: 'permanent', amount: '1', unit: 'h' }
                   })
                 }}
               >
@@ -1298,7 +1316,16 @@ function UserEditModal({ modal, departments, createdDeptEvent, onManageDepartmen
                 ].map(item => {
                   const checked = Boolean(form[item.key])
                   const existingExp = getUserPermissionExpiry(modal.data, item.key)
-                  const durVal = permDurations[item.key] || (existingExp ? 'keep' : 'permanent')
+                  const rawCfg = permDurations[item.key]
+                  const cfg = rawCfg && typeof rawCfg === 'object'
+                    ? rawCfg
+                    : { mode: existingExp ? 'keep' : 'permanent', amount: '1', unit: 'h' }
+                  const effMode = !existingExp && cfg.mode === 'keep' ? 'permanent' : cfg.mode
+                  const badgeLabel = effMode === 'keep'
+                    ? formatPermissionRemaining(existingExp)
+                    : effMode === 'permanent'
+                      ? 'ถาวร'
+                      : formatDurationLabel({ mode: 'temporary', amount: cfg.amount, unit: cfg.unit }, { withTempPrefix: true })
                   return (
                     <div
                       key={item.key}
@@ -1314,7 +1341,10 @@ function UserEditModal({ modal, departments, createdDeptEvent, onManageDepartmen
                             const nextChecked = e.target.checked
                             setForm(p => ({ ...p, [item.key]: nextChecked }))
                             if (!nextChecked) {
-                              setPermDurations(d => ({ ...d, [item.key]: 'permanent' }))
+                              setPermDurations(d => ({
+                                ...d,
+                                [item.key]: { mode: 'permanent', amount: '1', unit: 'h' }
+                              }))
                             }
                           }}
                           className="mt-0.5 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
@@ -1324,16 +1354,14 @@ function UserEditModal({ modal, departments, createdDeptEvent, onManageDepartmen
                             <span className="font-bold text-gray-800">{item.title}</span>
                             {checked && (
                               <span className={`inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full border ${
-                                existingExp && durVal === 'keep'
+                                effMode === 'keep'
                                   ? 'bg-amber-50 text-amber-800 border-amber-200'
-                                  : durVal === 'permanent'
+                                  : effMode === 'permanent'
                                     ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
                                     : 'bg-blue-50 text-blue-700 border-blue-200'
                               }`}>
                                 <Clock className="w-2.5 h-2.5" />
-                                {existingExp && durVal === 'keep'
-                                  ? `เหลือ ${formatPermissionRemaining(existingExp)}`
-                                  : (PERMISSION_DURATIONS.find(d => d.key === durVal)?.label || 'ถาวร')}
+                                {badgeLabel}
                               </span>
                             )}
                           </div>
@@ -1342,27 +1370,45 @@ function UserEditModal({ modal, departments, createdDeptEvent, onManageDepartmen
                       </label>
 
                       {checked && (
-                        <div className="pl-6 flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-slate-100">
-                          <span className="text-[11px] font-semibold text-slate-600 inline-flex items-center gap-1">
-                            <Clock className="w-3 h-3 text-slate-400" />
-                            ระยะเวลาให้สิทธิ์:
-                          </span>
-                          <select
-                            className="input text-xs py-1 px-2.5 h-8 w-auto min-w-[175px]"
-                            value={durVal}
-                            onChange={e => setPermDurations(d => ({ ...d, [item.key]: e.target.value }))}
-                          >
-                            {existingExp && (
-                              <option value="keep">
-                                คงเวลาเดิม ({formatPermissionRemaining(existingExp)})
-                              </option>
-                            )}
-                            {PERMISSION_DURATIONS.map(d => (
-                              <option key={d.key} value={d.key}>
-                                {d.key === 'permanent' ? 'ถาวร (เปิด/ปิดได้ตลอด)' : `ชั่วคราว ${d.label}`}
-                              </option>
-                            ))}
-                          </select>
+                        <div className="pl-6 pt-1.5 border-t border-slate-100 space-y-2">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="text-[11px] font-semibold text-slate-600 inline-flex items-center gap-1">
+                              <Clock className="w-3 h-3 text-slate-400" />
+                              ระยะเวลาให้สิทธิ์:
+                            </span>
+                            <select
+                              className="input text-xs py-1 px-2.5 h-8 w-auto min-w-[175px]"
+                              value={effMode}
+                              onChange={e => setPermDurations(d => ({
+                                ...d,
+                                [item.key]: { ...cfg, mode: e.target.value }
+                              }))}
+                            >
+                              {existingExp && (
+                                <option value="keep">
+                                  คงเวลาเดิม ({formatPermissionRemaining(existingExp)})
+                                </option>
+                              )}
+                              <option value="permanent">ถาวร (ไม่จำกัดเวลา)</option>
+                              <option value="temporary">ชั่วคราว (ระบุตัวเลข)</option>
+                            </select>
+                          </div>
+
+                          {effMode === 'temporary' && (
+                            <TemporaryDurationFields
+                              compact
+                              amount={cfg.amount}
+                              unit={cfg.unit}
+                              onAmountChange={val => setPermDurations(d => ({
+                                ...d,
+                                [item.key]: { ...cfg, mode: 'temporary', amount: val }
+                              }))}
+                              onUnitChange={val => setPermDurations(d => ({
+                                ...d,
+                                [item.key]: { ...cfg, mode: 'temporary', unit: val }
+                              }))}
+                            />
+                          )}
                         </div>
                       )}
                     </div>
@@ -1386,19 +1432,130 @@ function UserEditModal({ modal, departments, createdDeptEvent, onManageDepartmen
   )
 }
 
+function TemporaryDurationFields({
+  amount,
+  unit,
+  onAmountChange,
+  onUnitChange,
+  onActivate,
+  compact = false,
+  disabled = false
+}) {
+  const numVal = parseInt(amount, 10)
+  const validNum = Number.isFinite(numVal) ? numVal : 1
+  const stepBy = (delta) => {
+    onActivate?.()
+    const next = Math.min(MAX_PERMISSION_DURATION_AMOUNT, Math.max(1, validNum + delta))
+    onAmountChange(String(next))
+  }
+  const handleBlur = () => {
+    const raw = parseInt(amount, 10)
+    const clamped = Math.min(MAX_PERMISSION_DURATION_AMOUNT, Math.max(1, Number.isFinite(raw) ? raw : 1))
+    if (String(clamped) !== String(amount)) {
+      onAmountChange(String(clamped))
+    }
+  }
+
+  return (
+    <div className={`grid grid-cols-2 ${compact ? 'gap-2' : 'gap-2.5'}`}>
+      <div>
+        {!compact && (
+          <label className="block text-[11px] font-semibold text-slate-600 mb-1">จำนวน</label>
+        )}
+        <div className="flex items-stretch rounded-xl border border-slate-200 bg-white overflow-hidden focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-100">
+          <button
+            type="button"
+            disabled={disabled || validNum <= 1}
+            onClick={() => stepBy(-1)}
+            aria-label="ลดจำนวนเวลา"
+            className={`${compact ? 'px-2 text-xs' : 'px-3 text-sm'} font-bold text-slate-600 hover:bg-slate-100 disabled:opacity-40 transition-colors border-r border-slate-200`}
+          >
+            -
+          </button>
+          <input
+            type="number"
+            min={1}
+            max={MAX_PERMISSION_DURATION_AMOUNT}
+            inputMode="numeric"
+            disabled={disabled}
+            value={amount}
+            onFocus={() => onActivate?.()}
+            onChange={e => {
+              onActivate?.()
+              const raw = e.target.value
+              if (raw === '') {
+                onAmountChange('')
+                return
+              }
+              const parsed = parseInt(raw, 10)
+              if (Number.isFinite(parsed)) {
+                onAmountChange(String(Math.min(MAX_PERMISSION_DURATION_AMOUNT, Math.max(0, parsed))))
+              }
+            }}
+            onBlur={handleBlur}
+            className={`w-full text-center font-bold text-slate-900 focus:outline-none bg-transparent ${
+              compact ? 'py-1 text-xs' : 'py-2 text-sm'
+            }`}
+          />
+          <button
+            type="button"
+            disabled={disabled || validNum >= MAX_PERMISSION_DURATION_AMOUNT}
+            onClick={() => stepBy(1)}
+            aria-label="เพิ่มจำนวนเวลา"
+            className={`${compact ? 'px-2 text-xs' : 'px-3 text-sm'} font-bold text-slate-600 hover:bg-slate-100 disabled:opacity-40 transition-colors border-l border-slate-200`}
+          >
+            +
+          </button>
+        </div>
+      </div>
+
+      <div>
+        {!compact && (
+          <label className="block text-[11px] font-semibold text-slate-600 mb-1">หน่วยเวลา</label>
+        )}
+        <select
+          disabled={disabled}
+          value={unit}
+          onFocus={() => onActivate?.()}
+          onChange={e => {
+            onActivate?.()
+            onUnitChange(e.target.value)
+          }}
+          className={`input w-full font-semibold text-slate-800 ${
+            compact ? 'text-xs py-1 px-2.5 h-8' : 'text-sm py-2 px-3 h-[38px]'
+          }`}
+        >
+          {PERMISSION_DURATION_UNITS.map(u => (
+            <option key={u.key} value={u.key}>{u.label}</option>
+          ))}
+        </select>
+      </div>
+    </div>
+  )
+}
+
 function PermissionGrantModal({ target, onClose, onApply }) {
   const { user: targetUser, key: permKey, label: permLabel } = target
   const currentEnabled = permKey === 'canCrossDepartmentInspect'
     ? canUserCrossDepartmentInspect(targetUser)
     : Boolean(getUserEquipmentPermissions(targetUser)[permKey])
   const currentExpiry = currentEnabled ? getUserPermissionExpiry(targetUser, permKey) : null
-  const [selectedDuration, setSelectedDuration] = useState('permanent')
+  const [grantMode, setGrantMode] = useState('permanent') // 'permanent' | 'temporary'
+  const [tempAmount, setTempAmount] = useState('1')
+  const [tempUnit, setTempUnit] = useState('h')
   const [submitting, setSubmitting] = useState(false)
+
+  const tempSpec = parseDurationSpec({ mode: 'temporary', amount: tempAmount, unit: tempUnit })
+  const previewExpiryText = new Date(Date.now() + tempSpec.ms).toLocaleString('th-TH', {
+    dateStyle: 'medium',
+    timeStyle: 'short'
+  })
 
   const handleSubmit = async (enableFlag) => {
     setSubmitting(true)
     try {
-      await onApply(targetUser, permKey, permLabel, enableFlag, selectedDuration)
+      const durSpec = grantMode === 'permanent' ? 'permanent' : tempSpec.key
+      await onApply(targetUser, permKey, permLabel, enableFlag, durSpec)
     } finally {
       setSubmitting(false)
     }
@@ -1446,8 +1603,8 @@ function PermissionGrantModal({ target, onClose, onApply }) {
                   {!currentEnabled
                     ? 'ปิดใช้งานอยู่'
                     : currentExpiry
-                      ? `เปิดชั่วคราว (เหลือ ${formatPermissionRemaining(currentExpiry)})`
-                      : 'เปิดแบบถาวร (ไม่จำกัดเวลา)'}
+                      ? `เปิดชั่วคราว (${formatPermissionRemaining(currentExpiry)})`
+                      : 'เปิดใช้งานถาวร (ไม่จำกัดเวลา)'}
                 </span>
               </div>
               {currentEnabled && currentExpiry && (
@@ -1471,41 +1628,76 @@ function PermissionGrantModal({ target, onClose, onApply }) {
             )}
           </div>
 
-          {/* Duration Picker */}
-          <div className="space-y-2">
+          {/* Grant Mode & Numeric Temporary Picker */}
+          <div className="space-y-2.5">
             <label className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
               <Clock className="w-3.5 h-3.5 text-blue-600" />
-              เลือกระยะเวลาในการเปิดสิทธิ์
+              เลือกรูปแบบและระยะเวลา
             </label>
-            <div className="grid grid-cols-2 gap-2">
-              {PERMISSION_DURATIONS.map(d => {
-                const isSelected = selectedDuration === d.key
-                const isPerm = d.key === 'permanent'
-                return (
-                  <button
-                    key={d.key}
-                    type="button"
-                    onClick={() => setSelectedDuration(d.key)}
-                    className={`${isPerm ? 'col-span-2' : ''} px-3 py-2.5 rounded-xl border text-left transition-all flex items-center justify-between gap-2 ${
-                      isSelected
-                        ? (isPerm
-                            ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm'
-                            : 'bg-blue-600 text-white border-blue-600 shadow-sm')
-                        : 'bg-white text-slate-700 border-slate-200 hover:border-blue-300 hover:bg-slate-50'
-                    }`}
-                  >
-                    <div>
-                      <div className="text-xs font-bold">
-                        {isPerm ? 'ถาวร (ไม่จำกัดเวลา)' : `ชั่วคราว ${d.label}`}
-                      </div>
-                      <div className={`text-[10px] ${isSelected ? 'text-white/85' : 'text-slate-400'}`}>
-                        {isPerm ? 'Admin สามารถเปิด/ปิดสิทธิ์นี้ได้ตลอดเวลา' : 'เมื่อครบกำหนดระบบจะปิดสิทธิ์ให้อัตโนมัติ'}
-                      </div>
-                    </div>
-                    {isSelected && <Check className="w-4 h-4 flex-shrink-0" />}
-                  </button>
-                )
-              })}
+
+            {/* Permanent Option Card */}
+            <button
+              type="button"
+              onClick={() => setGrantMode('permanent')}
+              className={`w-full px-3.5 py-3 rounded-2xl border text-left transition-all flex items-center justify-between gap-2 ${
+                grantMode === 'permanent'
+                  ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm'
+                  : 'bg-white text-slate-700 border-slate-200 hover:border-emerald-300 hover:bg-slate-50'
+              }`}
+            >
+              <div>
+                <div className="text-xs font-bold">ถาวร (ไม่จำกัดเวลา)</div>
+                <div className={`text-[11px] ${grantMode === 'permanent' ? 'text-white/90' : 'text-slate-400'}`}>
+                  Admin สามารถเปิดหรือปิดสิทธิ์นี้ได้ตลอดเวลา
+                </div>
+              </div>
+              {grantMode === 'permanent' && <Check className="w-4 h-4 flex-shrink-0" />}
+            </button>
+
+            {/* Temporary Custom Number + Unit Option Card */}
+            <div
+              onClick={() => setGrantMode('temporary')}
+              className={`rounded-2xl border p-3.5 transition-all space-y-3 cursor-pointer ${
+                grantMode === 'temporary'
+                  ? 'bg-blue-50/75 border-blue-500 ring-2 ring-blue-100'
+                  : 'bg-white border-slate-200 hover:border-blue-300'
+              }`}
+            >
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <div className={`text-xs font-bold ${grantMode === 'temporary' ? 'text-blue-950' : 'text-slate-800'}`}>
+                    ชั่วคราว (ระบุระยะเวลา)
+                  </div>
+                  <div className={`text-[11px] ${grantMode === 'temporary' ? 'text-blue-700' : 'text-slate-400'}`}>
+                    เลือกตัวเลขและหน่วยเวลา เมื่อครบกำหนดระบบจะปิดสิทธิ์อัตโนมัติ
+                  </div>
+                </div>
+                {grantMode === 'temporary' && (
+                  <span className="w-5 h-5 rounded-full bg-blue-600 text-white flex items-center justify-center flex-shrink-0">
+                    <Check className="w-3 h-3 stroke-[2.5]" />
+                  </span>
+                )}
+              </div>
+
+              <div onClick={e => e.stopPropagation()}>
+                <TemporaryDurationFields
+                  amount={tempAmount}
+                  unit={tempUnit}
+                  disabled={submitting}
+                  onActivate={() => setGrantMode('temporary')}
+                  onAmountChange={setTempAmount}
+                  onUnitChange={setTempUnit}
+                />
+              </div>
+
+              {grantMode === 'temporary' && (
+                <div className="px-2.5 py-1.5 rounded-xl bg-white border border-blue-200 text-[11px] text-blue-900 font-medium flex items-center gap-1.5">
+                  <Clock className="w-3.5 h-3.5 text-blue-600 flex-shrink-0" />
+                  <span>
+                    ครบกำหนดใน <strong>{formatDurationLabel(tempSpec)}</strong> (สิ้นสุด {previewExpiryText})
+                  </span>
+                </div>
+              )}
             </div>
           </div>
 
@@ -1526,7 +1718,7 @@ function PermissionGrantModal({ target, onClose, onApply }) {
             >
               {submitting
                 ? 'กำลังบันทึก...'
-                : (currentEnabled ? 'อัปเดตระยะเวลาสิทธิ์' : 'เปิดสิทธิ์ตามเวลาที่เลือก')}
+                : (currentEnabled ? 'บันทึกการตั้งค่า' : 'ยืนยันการเปิดสิทธิ์')}
             </button>
           </div>
         </div>
