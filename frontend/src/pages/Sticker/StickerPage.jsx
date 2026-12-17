@@ -2,13 +2,19 @@ import { useState, useEffect } from 'react'
 import api from '../../utils/api'
 import { useAuth } from '../../contexts/AuthContext'
 import { useDepartments } from '../../contexts/DepartmentContext'
+import { canUserCrossDepartmentInspect } from '../../utils/permissions'
 import { STICKER_STATUS_LABELS, getCurrentMonth, formatMonth, formatDate } from '../../utils/constants'
 import toast from 'react-hot-toast'
-import { Tag, CheckCircle, Stamp, Building, Filter, Clock } from 'lucide-react'
+import { Tag, CheckCircle, Stamp, Building } from 'lucide-react'
 
 export default function StickerPage() {
   const { user } = useAuth()
   const { departments, getDeptName, getDeptShortName } = useDepartments()
+  const canCrossDeptInspect = canUserCrossDepartmentInspect(user)
+  const canSeeOtherDeptButtons = user.role === 'admin' || canCrossDeptInspect || !user?.department
+  const visibleDepartments = canSeeOtherDeptButtons
+    ? departments
+    : departments.filter(d => d.code === user.department)
   const [records, setRecords] = useState([])
   const [loading, setLoading] = useState(true)
   const [month, setMonth] = useState(getCurrentMonth())
@@ -29,9 +35,20 @@ export default function StickerPage() {
     }
   }
 
+  const hasCrossDeptAccessNow =
+    user?.role === 'admin' ||
+    !user?.department ||
+    (Boolean(user?.canCrossDepartmentInspect) &&
+      (!user?.permissionExpiries?.canCrossDepartmentInspect ||
+        Date.parse(user.permissionExpiries.canCrossDepartmentInspect) > Date.now()))
+
   useEffect(() => {
+    if (!hasCrossDeptAccessNow && deptFilter && user?.department && deptFilter !== user.department) {
+      setDeptFilter('')
+      return
+    }
     load()
-  }, [month, deptFilter])
+  }, [month, deptFilter, hasCrossDeptAccessNow])
 
   const handleRequest = async (targetDept) => {
     const deptToRequest = targetDept || user.department
@@ -94,7 +111,7 @@ export default function StickerPage() {
               การเบิก-ติดสติกเกอร์ความปลอดภัย (Safety Stickers)
             </h1>
             <span className="bg-blue-100 text-blue-800 text-xs font-bold px-2.5 py-0.5 rounded-full">
-              ครบทั้ง {departments.length} แผนก
+              {canSeeOtherDeptButtons ? `ครบทั้ง ${departments.length} แผนก` : `แผนก ${user.department}`}
             </span>
           </div>
           <p className="text-xs sm:text-sm text-gray-500 mt-0.5">
@@ -127,11 +144,17 @@ export default function StickerPage() {
       <div className="bg-white p-5 rounded-3xl border border-gray-200/80 shadow-sm space-y-3">
         <h2 className="text-sm font-bold text-gray-800 flex items-center gap-2">
           <Building className="w-4 h-4 text-blue-600" />
-          สถานะสติกเกอร์รับรองความปลอดภัยประจำแผนก ({departments.length} แผนก)
+          {canSeeOtherDeptButtons
+            ? `สถานะสติกเกอร์รับรองความปลอดภัยประจำแผนก (${departments.length} แผนก)`
+            : `สถานะสติกเกอร์รับรองความปลอดภัยแผนก ${user.department}`}
         </h2>
 
-        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2.5 text-xs">
-          {departments.map(deptObj => {
+        <div className={`grid gap-2.5 text-xs ${
+          visibleDepartments.length <= 1
+            ? 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3'
+            : 'grid-cols-2 sm:grid-cols-4 lg:grid-cols-7'
+        }`}>
+          {visibleDepartments.map(deptObj => {
             const dept = deptObj.code
             const rec = records.find(r => r.department === dept)
             const st = rec?.status || 'not_requested'
@@ -140,8 +163,10 @@ export default function StickerPage() {
             return (
               <div
                 key={dept}
-                onClick={() => setDeptFilter(deptFilter === dept ? '' : dept)}
-                className={`p-3 rounded-2xl border text-center cursor-pointer transition-all ${
+                onClick={() => canSeeOtherDeptButtons && setDeptFilter(deptFilter === dept ? '' : dept)}
+                className={`p-3 rounded-2xl border text-center transition-all ${
+                  canSeeOtherDeptButtons ? 'cursor-pointer' : ''
+                } ${
                   deptFilter === dept
                     ? 'ring-2 ring-blue-500 bg-blue-50/50 border-blue-400'
                     : isMyDept

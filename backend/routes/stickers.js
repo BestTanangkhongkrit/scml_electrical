@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const DB = require('../database');
 const { protect, authorize } = require('../middleware/auth');
+const { canUserCrossDepartmentInspect } = require('../utils/permissions');
 const {
   summarizeEquipmentsForMonth,
   getBangkokDateString,
@@ -9,11 +10,22 @@ const {
 } = require('../utils/inspectionSummary');
 const { getDailyTypeSet } = require('../utils/equipmentTypeCatalog');
 
-// GET /api/stickers — list all sticker records across all 7 departments
+// GET /api/stickers — list sticker records (strictly own dept unless admin or cross-dept enabled)
 router.get('/', protect, async (req, res) => {
   try {
     const filter = {};
-    if (req.query.department) filter.department = req.query.department;
+    const allowCrossDept = canUserCrossDepartmentInspect(req.user);
+    const userDept = req.user.department ? String(req.user.department).trim().toUpperCase() : '';
+    const isRestrictedToOwnDept = req.user.role !== 'admin' && Boolean(userDept) && !allowCrossDept;
+
+    if (isRestrictedToOwnDept) {
+      if (req.query.department && String(req.query.department).trim().toUpperCase() !== userDept) {
+        return res.json({ success: true, count: 0, data: [] });
+      }
+      filter.department = userDept;
+    } else if (req.query.department) {
+      filter.department = String(req.query.department).trim().toUpperCase();
+    }
     if (req.query.month) filter.month = req.query.month;
     if (req.query.status) filter.status = req.query.status;
 

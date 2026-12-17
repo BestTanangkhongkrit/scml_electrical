@@ -3,7 +3,7 @@ const router = express.Router();
 const jwt = require('jsonwebtoken');
 const DB = require('../database');
 const { protect, getJwtSecret } = require('../middleware/auth');
-const { buildAuthUserPayload } = require('../utils/permissions');
+const { buildAuthUserPayload, syncExpiredUserPermissions } = require('../utils/permissions');
 const { getValidDepartmentCodes } = require('../utils/departmentCatalog');
 
 const signToken = (id) =>
@@ -95,11 +95,12 @@ router.post('/login', async (req, res) => {
     if (!isMatch)
       return res.status(401).json({ success: false, message: 'รหัสผ่านไม่ถูกต้อง' });
 
-    const token = signToken(user._id || user.id);
+    const syncedUser = await syncExpiredUserPermissions(DB, user);
+    const token = signToken(syncedUser._id || syncedUser.id);
     res.json({
       success: true,
       token,
-      user: buildAuthUserPayload(user)
+      user: buildAuthUserPayload(syncedUser)
     });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });

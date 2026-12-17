@@ -1,6 +1,12 @@
 const jwt = require('jsonwebtoken');
 const DB = require('../database');
-const { normalizeUserRole, resolveUserEquipmentPermissions } = require('../utils/permissions');
+const {
+  normalizeUserRole,
+  resolveUserEquipmentPermissions,
+  canUserCrossDepartmentInspect,
+  resolveActivePermissionExpiries,
+  syncExpiredUserPermissions
+} = require('../utils/permissions');
 
 const DEV_FALLBACK_SECRET = 'scml_jwt_secret_key_2024_electrical_safety';
 
@@ -38,11 +44,20 @@ exports.protect = async (req, res, next) => {
     if (!user || !user.isActive) {
       return res.status(401).json({ success: false, message: 'บัญชีผู้ใช้ไม่มีในระบบหรือถูกระงับ' });
     }
-    user.role = normalizeRole(user.role);
-    const perms = resolveUserEquipmentPermissions(user);
-    Object.assign(user, perms);
-    user.permissions = perms;
-    req.user = user;
+    const syncedUser = await syncExpiredUserPermissions(DB, user);
+    syncedUser.role = normalizeRole(syncedUser.role);
+    const perms = resolveUserEquipmentPermissions(syncedUser);
+    const canCrossDepartmentInspect = canUserCrossDepartmentInspect(syncedUser);
+    const permissionExpiries = resolveActivePermissionExpiries(syncedUser);
+    Object.assign(syncedUser, perms);
+    syncedUser.canCrossDepartmentInspect = canCrossDepartmentInspect;
+    syncedUser.permissionExpiries = permissionExpiries;
+    syncedUser.permissions = {
+      ...perms,
+      canCrossDepartmentInspect,
+      expiries: permissionExpiries
+    };
+    req.user = syncedUser;
     next();
   } catch (err) {
     return res.status(401).json({ success: false, message: 'Token ไม่ถูกต้องหรือหมดอายุ' });

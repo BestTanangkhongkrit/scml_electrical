@@ -64,6 +64,10 @@ const userSchema = new mongoose.Schema({
   canCrossDepartmentInspect: {
     type: Boolean,
     default: null
+  },
+  permissionExpiries: {
+    type: mongoose.Schema?.Types?.Mixed || Object,
+    default: {}
   }
 }, { timestamps: true });
 

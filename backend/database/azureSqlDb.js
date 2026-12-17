@@ -29,6 +29,7 @@ const TABLE_SPECS = {
       canEditEquipment:          { col: 'can_edit_equipment',     type: 'nullableBit' },
       canDeleteEquipment:        { col: 'can_delete_equipment',   type: 'nullableBit' },
       canCrossDepartmentInspect: { col: 'can_cross_dept_inspect', type: 'nullableBit' },
+      permissionExpiries:        { col: 'permission_expiries',    type: 'json', defaultJson: {} },
       createdAt:          { col: 'created_at',           type: 'datetime2' },
       updatedAt:          { col: 'updated_at',           type: 'datetime2' }
     }
@@ -235,7 +236,7 @@ function deserializeRow(tableName, row) {
     const raw = row[fieldSpec.col];
     if (raw === undefined || raw === null) {
       if (fieldSpec.type === 'json') {
-        doc[jsKey] = [];
+        doc[jsKey] = fieldSpec.defaultJson ? { ...fieldSpec.defaultJson } : [];
       } else if (fieldSpec.type === 'bit') {
         doc[jsKey] = false;
       } else {
@@ -248,7 +249,7 @@ function deserializeRow(tableName, row) {
       try {
         doc[jsKey] = typeof raw === 'string' ? JSON.parse(raw) : raw;
       } catch {
-        doc[jsKey] = [];
+        doc[jsKey] = fieldSpec.defaultJson ? { ...fieldSpec.defaultJson } : [];
       }
     } else if (fieldSpec.type === 'bit' || fieldSpec.type === 'nullableBit') {
       doc[jsKey] = Boolean(raw);
@@ -510,6 +511,9 @@ class AzureSqlTable {
       if (!data.position) data.position = '';
       if (!data.phone) data.phone = '';
       if (!data.role) data.role = 'representative';
+      if (!data.permissionExpiries || Array.isArray(data.permissionExpiries) || typeof data.permissionExpiries !== 'object') {
+        data.permissionExpiries = {};
+      }
     }
 
     // Defaults for equipments

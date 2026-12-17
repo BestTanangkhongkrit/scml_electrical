@@ -381,15 +381,29 @@ export default function InspectionListPage() {
     }
   }
 
+  const userCanCrossDept =
+    user?.role === 'admin' ||
+    !user?.department ||
+    (Boolean(user?.canCrossDepartmentInspect) &&
+      (!user?.permissionExpiries?.canCrossDepartmentInspect ||
+        Date.parse(user.permissionExpiries.canCrossDepartmentInspect) > Date.now()))
+
   useEffect(() => {
+    if (!userCanCrossDept && allowCrossDeptPicker) {
+      setAllowCrossDeptPicker(false)
+      if (deptFilter && user?.department && deptFilter !== user.department) {
+        setDeptFilter('')
+      }
+      return
+    }
     loadEquipment()
-  }, [month, deptFilter, pdSubFilter, pdZoneFilter, allowCrossDeptPicker])
+  }, [month, deptFilter, pdSubFilter, pdZoneFilter, allowCrossDeptPicker, userCanCrossDept])
 
   useEffect(() => {
     if (activeTab === 'daily') {
       loadDailySummary()
     }
-  }, [activeTab, month, deptFilter, pdSubFilter, allowCrossDeptPicker])
+  }, [activeTab, month, deptFilter, pdSubFilter, allowCrossDeptPicker, userCanCrossDept])
 
   useEffect(() => {
     const el = typeTabStripRef.current

@@ -1024,6 +1024,10 @@ export default function EquipmentPage() {
   const canCrossDeptInspect = canUserCrossDepartmentInspect(user)
   const isAdmin = user.role === 'admin'
   const isDeptScopedRep = Boolean(user?.role === 'representative' && user?.department)
+  const canSeeOtherDeptButtons = isAdmin || canCrossDeptInspect || !user?.department
+  const visibleDepartments = canSeeOtherDeptButtons
+    ? departments
+    : departments.filter(d => d.code === user.department)
 
   const load = async () => {
     setLoading(true)
@@ -1060,9 +1064,28 @@ export default function EquipmentPage() {
   const currentMonthMap = buildMonthlyInspectionMap(currentMonthInsps)
   const todayDateStr = getBangkokTodayDate()
 
+  const hasCrossDeptAccessNow =
+    user?.role === 'admin' ||
+    !user?.department ||
+    (Boolean(user?.canCrossDepartmentInspect) &&
+      (!user?.permissionExpiries?.canCrossDepartmentInspect ||
+        Date.parse(user.permissionExpiries.canCrossDepartmentInspect) > Date.now()))
+
   useEffect(() => {
+    if (!hasCrossDeptAccessNow) {
+      if (showCrossDeptEquip) {
+        setShowCrossDeptEquip(false)
+        if (deptFilter && user?.department && deptFilter !== user.department) {
+          setDeptFilter('')
+        }
+        return
+      }
+      if (deptFilter && user?.department && deptFilter !== user.department) {
+        setDeptFilter('')
+      }
+    }
     load()
-  }, [showCrossDeptEquip])
+  }, [showCrossDeptEquip, hasCrossDeptAccessNow])
 
   const handleToggleStatus = async (eq) => {
     try {
@@ -1170,7 +1193,7 @@ export default function EquipmentPage() {
               ทะเบียนเครื่องใช้ไฟฟ้าและเครื่องจักร
             </h1>
             <span className="bg-blue-100 text-blue-800 text-xs font-bold px-2.5 py-0.5 rounded-full">
-              รวม {items.length} เครื่อง ({departments.length} แผนก)
+              รวม {items.length} เครื่อง ({canSeeOtherDeptButtons ? `${departments.length} แผนก` : `แผนก ${user.department}`})
             </span>
             {suspendedTotal > 0 && (
               <span className="bg-amber-100 text-amber-800 text-xs font-bold px-2.5 py-0.5 rounded-full border border-amber-200">
@@ -1225,7 +1248,10 @@ export default function EquipmentPage() {
       <div className="bg-white p-4 rounded-2xl border border-gray-200/80 shadow-sm space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="text-xs font-bold text-gray-700 flex items-center gap-1.5">
-            <Building className="w-3.5 h-3.5 text-blue-600" /> แผนกเป้าหมายทั้ง {departments.length} แผนก:
+            <Building className="w-3.5 h-3.5 text-blue-600" />
+            {canSeeOtherDeptButtons
+              ? `แผนกเป้าหมายทั้ง ${departments.length} แผนก:`
+              : `แผนกที่รับผิดชอบของคุณ (${user.department}):`}
           </span>
           <div className="flex flex-wrap items-center gap-2">
             {isDeptScopedRep && canCrossDeptInspect && (
@@ -1247,7 +1273,7 @@ export default function EquipmentPage() {
                 {showCrossDeptEquip ? 'กลับไปดูเฉพาะแผนกฉัน' : 'กรณีจำเป็น: ดูเครื่องแผนกอื่นเพื่อตรวจแทน'}
               </button>
             )}
-            {deptFilter && (
+            {deptFilter && canSeeOtherDeptButtons && (
               <button
                 onClick={() => { setDeptFilter(''); setPdGroupFilter(''); setQaqcGroupFilter(''); }}
                 className="text-xs text-blue-600 hover:underline font-semibold"
@@ -1258,7 +1284,7 @@ export default function EquipmentPage() {
           </div>
         </div>
 
-        {isDeptScopedRep && showCrossDeptEquip && (
+        {isDeptScopedRep && canCrossDeptInspect && showCrossDeptEquip && (
           <div className="px-3 py-2 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 flex items-center gap-2">
             <ShieldAlert className="w-4 h-4 text-amber-600 flex-shrink-0" />
             <span>
@@ -1267,16 +1293,24 @@ export default function EquipmentPage() {
           </div>
         )}
 
-        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2 text-xs">
-          {departments.map(deptObj => {
+        <div className={`grid gap-2 text-xs ${
+          visibleDepartments.length <= 1
+            ? 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3'
+            : 'grid-cols-2 sm:grid-cols-4 lg:grid-cols-7'
+        }`}>
+          {visibleDepartments.map(deptObj => {
             const d = deptObj.code
-            const isSelected = deptFilter === d
+            const isSelected = deptFilter === d || (!canSeeOtherDeptButtons && visibleDepartments.length === 1)
             return (
               <button
                 key={d}
                 type="button"
                 onClick={() => {
-                  const next = isSelected ? '' : d
+                  if (!canSeeOtherDeptButtons) return
+                  const next = deptFilter === d ? '' : d
+                  if (isDeptScopedRep && canCrossDeptInspect && next && next !== user.department && !showCrossDeptEquip) {
+                    setShowCrossDeptEquip(true)
+                  }
                   setDeptFilter(next)
                   if (next !== 'PD') setPdGroupFilter('')
                   if (next !== 'QAQC') setQaqcGroupFilter('')

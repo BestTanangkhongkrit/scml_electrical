@@ -6,7 +6,8 @@ const { protect, authorize } = require('../middleware/auth');
 const {
   normalizeUserRole,
   buildAuthUserPayload,
-  extractPermissionOverridesFromBody
+  extractPermissionOverridesFromBody,
+  syncExpiredUserPermissions
 } = require('../utils/permissions');
 const { getValidDepartmentCodes } = require('../utils/departmentCatalog');
 
@@ -14,7 +15,8 @@ const { getValidDepartmentCodes } = require('../utils/departmentCatalog');
 router.get('/', protect, authorize('admin', 'she'), async (req, res) => {
   try {
     const users = await DB.User.find().select('-password').sort({ createdAt: -1 });
-    res.json({ success: true, count: users.length, data: users.map(buildAuthUserPayload) });
+    const syncedUsers = await Promise.all(users.map(u => syncExpiredUserPermissions(DB, u)));
+    res.json({ success: true, count: syncedUsers.length, data: syncedUsers.map(u => buildAuthUserPayload(u)) });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
   }
@@ -133,7 +135,7 @@ router.put('/:id', protect, authorize('admin'), async (req, res) => {
       updateData.password = await bcrypt.hash(String(req.body.password).trim(), salt);
     }
 
-    const permOverrides = extractPermissionOverridesFromBody(req.body, nextRole);
+    const permOverrides = extractPermissionOverridesFromBody(req.body, nextRole, current);
     Object.assign(updateData, permOverrides);
 
     const user = await DB.User.findByIdAndUpdate(req.params.id, updateData, { new: true });

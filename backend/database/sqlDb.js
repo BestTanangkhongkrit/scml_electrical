@@ -175,6 +175,9 @@ class SqlTable {
           cloned[permKey] = Boolean(cloned[permKey]);
         }
       }
+      if (!cloned.permissionExpiries || Array.isArray(cloned.permissionExpiries) || typeof cloned.permissionExpiries !== 'object') {
+        cloned.permissionExpiries = {};
+      }
       cloned.matchPassword = async function (entered) {
         return await bcrypt.compare(entered, this.password);
       };

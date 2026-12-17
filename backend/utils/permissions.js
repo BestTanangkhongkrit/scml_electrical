@@ -4,6 +4,27 @@ const EQUIPMENT_PERMISSION_LABELS = {
   delete: 'ลบอุปกรณ์'
 };
 
+const EQUIPMENT_PERMISSION_KEYS = [
+  'canAddEquipment',
+  'canEditEquipment',
+  'canDeleteEquipment'
+];
+
+const ALL_PERMISSION_KEYS = [
+  ...EQUIPMENT_PERMISSION_KEYS,
+  'canCrossDepartmentInspect'
+];
+
+const PERMISSION_DURATION_MS = {
+  permanent: null,
+  unlimited: null,
+  '1h': 1 * 60 * 60 * 1000,
+  '2h': 2 * 60 * 60 * 1000,
+  '1d': 24 * 60 * 60 * 1000,
+  '1w': 7 * 24 * 60 * 60 * 1000,
+  '1m': 30 * 24 * 60 * 60 * 1000
+};
+
 function normalizeUserRole(role) {
   if (role === 'she_officer') return 'she';
   return role || 'representative';
@@ -32,6 +53,11 @@ function getDefaultEquipmentPermissions(role) {
   };
 }
 
+function getDefaultCrossDeptPermission(role) {
+  const normRole = normalizeUserRole(role);
+  return normRole === 'admin' || normRole === 'she';
+}
+
 function parseNullableBoolean(value) {
   if (value === undefined) return undefined;
   if (value === null || value === '') return null;
@@ -40,55 +66,134 @@ function parseNullableBoolean(value) {
   return undefined;
 }
 
-function getDefaultCrossDeptPermission(role) {
-  const normRole = normalizeUserRole(role);
-  return normRole === 'admin' || normRole === 'she';
+function normalizePermissionExpiries(raw) {
+  let obj = raw;
+  if (typeof obj === 'string') {
+    try {
+      obj = JSON.parse(obj);
+    } catch {
+      obj = {};
+    }
+  }
+  if (!obj || Array.isArray(obj) || typeof obj !== 'object') {
+    return {};
+  }
+  const out = {};
+  for (const key of ALL_PERMISSION_KEYS) {
+    const val = obj[key];
+    if (!val) continue;
+    const ms = Date.parse(val);
+    if (Number.isFinite(ms)) {
+      out[key] = new Date(ms).toISOString();
+    }
+  }
+  return out;
+}
+
+function isPermissionExpired(expVal, nowMs = Date.now()) {
+  if (!expVal) return false;
+  const ms = Date.parse(expVal);
+  return Number.isFinite(ms) && ms <= nowMs;
+}
+
+function pickRawBooleanPermission(user, key, roleDefault) {
+  const direct = user?.[key];
+  if (typeof direct === 'boolean') return direct;
+  const nested = user?.permissions?.[key];
+  if (typeof nested === 'boolean') return nested;
+  return roleDefault;
 }
 
 /**
- * Resolve effective equipment CRUD permissions for a user.
- * Admins always receive all three permissions; other roles use explicit per-user flags
- * when assigned by Admin and fall back to their role defaults otherwise.
+ * Resolve effective equipment CRUD permissions for a user, taking expiration timestamps into account.
+ * Admins always receive all three permissions; other roles automatically lose expired temporary grants.
  */
-function resolveUserEquipmentPermissions(user) {
+function resolveUserEquipmentPermissions(user, nowMs = Date.now()) {
   const role = normalizeUserRole(user?.role);
   const defaults = getDefaultEquipmentPermissions(role);
   if (role === 'admin') {
     return defaults;
   }
 
-  const pick = (key) => {
-    const direct = user?.[key];
-    if (typeof direct === 'boolean') return direct;
-    const nested = user?.permissions?.[key];
-    if (typeof nested === 'boolean') return nested;
-    return defaults[key];
-  };
-
-  return {
-    canAddEquipment: pick('canAddEquipment'),
-    canEditEquipment: pick('canEditEquipment'),
-    canDeleteEquipment: pick('canDeleteEquipment')
-  };
+  const expiries = normalizePermissionExpiries(user?.permissionExpiries || user?.permissions?.expiries);
+  const resolved = {};
+  for (const key of EQUIPMENT_PERMISSION_KEYS) {
+    const rawBool = pickRawBooleanPermission(user, key, defaults[key]);
+    resolved[key] = Boolean(rawBool) && !isPermissionExpired(expiries[key], nowMs);
+  }
+  return resolved;
 }
 
-function canUserCrossDepartmentInspect(user) {
+function canUserCrossDepartmentInspect(user, nowMs = Date.now()) {
   const role = normalizeUserRole(user?.role);
   if (role === 'admin') return true;
-  if (typeof user?.canCrossDepartmentInspect === 'boolean') {
-    return user.canCrossDepartmentInspect;
-  }
-  if (typeof user?.permissions?.canCrossDepartmentInspect === 'boolean') {
-    return user.permissions.canCrossDepartmentInspect;
-  }
-  return getDefaultCrossDeptPermission(role);
+  const expiries = normalizePermissionExpiries(user?.permissionExpiries || user?.permissions?.expiries);
+  const rawBool = pickRawBooleanPermission(user, 'canCrossDepartmentInspect', getDefaultCrossDeptPermission(role));
+  return Boolean(rawBool) && !isPermissionExpired(expiries.canCrossDepartmentInspect, nowMs);
 }
 
-function buildAuthUserPayload(user) {
+function resolveActivePermissionExpiries(user, nowMs = Date.now()) {
+  const role = normalizeUserRole(user?.role);
+  if (role === 'admin') return {};
+  const eqPerms = resolveUserEquipmentPermissions(user, nowMs);
+  const crossDept = canUserCrossDepartmentInspect(user, nowMs);
+  const effective = { ...eqPerms, canCrossDepartmentInspect: crossDept };
+  const expiries = normalizePermissionExpiries(user?.permissionExpiries || user?.permissions?.expiries);
+  const out = {};
+  for (const key of ALL_PERMISSION_KEYS) {
+    if (effective[key] && expiries[key] && !isPermissionExpired(expiries[key], nowMs)) {
+      out[key] = expiries[key];
+    }
+  }
+  return out;
+}
+
+function collectExpiredPermissionPatch(user, nowMs = Date.now()) {
   if (!user) return null;
   const role = normalizeUserRole(user.role);
-  const permissions = resolveUserEquipmentPermissions({ ...user, role });
-  const canCrossDepartmentInspect = canUserCrossDepartmentInspect({ ...user, role });
+  if (role === 'admin') return null;
+
+  const currentExpiries = normalizePermissionExpiries(user.permissionExpiries);
+  const patch = {};
+  const nextExpiries = { ...currentExpiries };
+  let dirty = false;
+
+  for (const key of ALL_PERMISSION_KEYS) {
+    const expStr = currentExpiries[key];
+    if (expStr && isPermissionExpired(expStr, nowMs)) {
+      patch[key] = false;
+      delete nextExpiries[key];
+      dirty = true;
+    }
+  }
+
+  if (!dirty) return null;
+  patch.permissionExpiries = nextExpiries;
+  return patch;
+}
+
+async function syncExpiredUserPermissions(DB, user, nowMs = Date.now()) {
+  if (!user) return user;
+  const patch = collectExpiredPermissionPatch(user, nowMs);
+  if (!patch) return user;
+  const userId = user._id || user.id;
+  if (DB?.User?.findByIdAndUpdate && userId) {
+    try {
+      const updated = await DB.User.findByIdAndUpdate(userId, patch, { new: true });
+      if (updated) return updated;
+    } catch {
+      // Fallback to in-memory patch if storage update fails transiently
+    }
+  }
+  return { ...user, ...patch };
+}
+
+function buildAuthUserPayload(user, nowMs = Date.now()) {
+  if (!user) return null;
+  const role = normalizeUserRole(user.role);
+  const permissions = resolveUserEquipmentPermissions({ ...user, role }, nowMs);
+  const canCrossDepartmentInspect = canUserCrossDepartmentInspect({ ...user, role }, nowMs);
+  const permissionExpiries = resolveActivePermissionExpiries({ ...user, role }, nowMs);
   return {
     id: user._id || user.id,
     _id: user._id || user.id,
@@ -103,32 +208,103 @@ function buildAuthUserPayload(user) {
     isActive: user.isActive !== false,
     ...permissions,
     canCrossDepartmentInspect,
+    permissionExpiries,
     permissions: {
       ...permissions,
-      canCrossDepartmentInspect
+      canCrossDepartmentInspect,
+      expiries: permissionExpiries
     }
   };
 }
 
-function extractPermissionOverridesFromBody(body = {}, targetRole = 'representative') {
+function extractPermissionOverridesFromBody(body = {}, targetRole = 'representative', existingUser = null, nowMs = Date.now()) {
   const role = normalizeUserRole(targetRole);
   if (role === 'admin') {
     return {
       canAddEquipment: true,
       canEditEquipment: true,
       canDeleteEquipment: true,
-      canCrossDepartmentInspect: true
+      canCrossDepartmentInspect: true,
+      permissionExpiries: {}
     };
   }
 
   const out = {};
   const source = body?.permissions && typeof body.permissions === 'object' ? body.permissions : body;
-  for (const key of ['canAddEquipment', 'canEditEquipment', 'canDeleteEquipment', 'canCrossDepartmentInspect']) {
+  const rawDurations =
+    (body?.permissionDurations && typeof body.permissionDurations === 'object' ? body.permissionDurations : null) ||
+    (source?.durations && typeof source.durations === 'object' ? source.durations : {}) ||
+    {};
+  const rawExpiries =
+    (body?.permissionExpiries && typeof body.permissionExpiries === 'object' && !Array.isArray(body.permissionExpiries)
+      ? body.permissionExpiries
+      : null) ||
+    (source?.expiries && typeof source.expiries === 'object' && !Array.isArray(source.expiries) ? source.expiries : {}) ||
+    {};
+
+  const nextExpiries = normalizePermissionExpiries(existingUser?.permissionExpiries || {});
+  let touchedExpiries = false;
+
+  for (const key of ALL_PERMISSION_KEYS) {
     const raw = body[key] !== undefined ? body[key] : source[key];
     const parsed = parseNullableBoolean(raw);
+    const durKey = rawDurations[key] !== undefined ? String(rawDurations[key]).trim() : undefined;
+    const hasExplicitExpiry = Object.prototype.hasOwnProperty.call(rawExpiries, key);
+
     if (parsed !== undefined) {
       out[key] = parsed;
     }
+
+    if (parsed === false || parsed === null) {
+      if (nextExpiries[key]) {
+        delete nextExpiries[key];
+        touchedExpiries = true;
+      }
+      continue;
+    }
+
+    const willBeActive = parsed === true || (parsed === undefined && Boolean(existingUser?.[key]));
+    if (!willBeActive && !durKey && !hasExplicitExpiry) {
+      continue;
+    }
+
+    if (durKey === 'keep') {
+      continue;
+    }
+
+    if (durKey !== undefined && Object.prototype.hasOwnProperty.call(PERMISSION_DURATION_MS, durKey)) {
+      const ms = PERMISSION_DURATION_MS[durKey];
+      if (ms === null) {
+        delete nextExpiries[key];
+      } else {
+        out[key] = true;
+        nextExpiries[key] = new Date(nowMs + ms).toISOString();
+      }
+      touchedExpiries = true;
+    } else if (hasExplicitExpiry) {
+      const val = rawExpiries[key];
+      if (!val) {
+        delete nextExpiries[key];
+        touchedExpiries = true;
+      } else {
+        const expMs = Date.parse(val);
+        if (Number.isFinite(expMs)) {
+          out[key] = true;
+          nextExpiries[key] = new Date(expMs).toISOString();
+          touchedExpiries = true;
+        }
+      }
+    } else if (parsed === true) {
+      // Explicit true without duration defaults to permanent (clears old temporary countdown)
+      if (nextExpiries[key]) {
+        delete nextExpiries[key];
+        touchedExpiries = true;
+      }
+    }
+  }
+
+  if (touchedExpiries) {
+    out.permissionExpiries = nextExpiries;
   }
   return out;
 }
@@ -155,12 +331,19 @@ function requireEquipmentPermission(action) {
 }
 
 module.exports = {
+  ALL_PERMISSION_KEYS,
+  PERMISSION_DURATION_MS,
   normalizeUserRole,
   getDefaultEquipmentPermissions,
   getDefaultCrossDeptPermission,
   parseNullableBoolean,
+  normalizePermissionExpiries,
+  isPermissionExpired,
   resolveUserEquipmentPermissions,
   canUserCrossDepartmentInspect,
+  resolveActivePermissionExpiries,
+  collectExpiredPermissionPatch,
+  syncExpiredUserPermissions,
   buildAuthUserPayload,
   extractPermissionOverridesFromBody,
   requireEquipmentPermission
