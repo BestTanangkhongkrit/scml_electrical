@@ -320,49 +320,60 @@ export default function ManageAccountPage() {
     <div className="space-y-6 max-w-6xl mx-auto pb-8">
       {/* Page Header (Admin only) */}
       {isAdmin && (
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 bg-white p-5 rounded-2xl border border-gray-200/80 shadow-sm">
-          <div className="flex items-center gap-3">
-            <div className="p-3 bg-blue-100/70 text-blue-700 rounded-xl">
-              <User className="w-6 h-6" />
+        <div className="bg-white p-4 sm:p-5 rounded-2xl border border-gray-200/80 shadow-sm space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-11 h-11 flex-shrink-0 flex items-center justify-center bg-blue-100/70 text-blue-700 rounded-xl">
+                <User className="w-6 h-6" />
+              </div>
+              <div className="min-w-0">
+                <h1 className="text-lg sm:text-xl font-bold text-gray-900 leading-snug">
+                  จัดการบัญชีผู้ใช้งาน <span className="whitespace-nowrap">(Manage Account)</span>
+                </h1>
+                <p className="text-xs sm:text-sm text-gray-500 mt-0.5 leading-relaxed">
+                  ข้อมูลผู้ตรวจความปลอดภัย ระบบสิทธิ์ และการดูแล<span className="whitespace-nowrap">บัญชีผู้ใช้งาน</span>
+                </p>
+              </div>
             </div>
-            <div>
-              <h1 className="text-xl font-bold text-gray-900">จัดการบัญชีผู้ใช้งาน (Manage Account)</h1>
-              <p className="text-sm text-gray-500">ข้อมูลผู้ตรวจความปลอดภัย ระบบสิทธิ์ และการดูแลบัญชีผู้ใช้งาน</p>
-            </div>
+
+            <button
+              type="button"
+              onClick={() => navigate('/equipment-types')}
+              className="w-full sm:w-auto h-10 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-2 whitespace-nowrap transition-colors shadow-xs flex-shrink-0"
+            >
+              <ListChecks className="w-4 h-4 flex-shrink-0" />
+              <span>ประเภท & เช็คลิสต์</span>
+            </button>
           </div>
 
-          {/* Tab Buttons */}
-          <div className="flex flex-wrap items-center gap-1.5 bg-gray-100 p-1.5 rounded-xl border border-gray-200 text-xs sm:text-sm font-medium">
+          {/* Equal-width Navigation Tabs */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5 bg-gray-100 p-1.5 rounded-xl border border-gray-200 text-xs sm:text-sm font-medium">
             <button
+              type="button"
               onClick={() => setActiveTab('profile')}
-              className={`px-3.5 py-1.5 rounded-lg transition-all ${
+              className={`w-full h-10 px-3 rounded-lg inline-flex items-center justify-center whitespace-nowrap transition-all ${
                 activeTab === 'profile' ? 'bg-white text-blue-700 shadow-sm font-semibold' : 'text-gray-600 hover:text-gray-900'
               }`}
             >
               ข้อมูลบัญชีของฉัน
             </button>
             <button
+              type="button"
               onClick={() => setActiveTab('all-users')}
-              className={`px-3.5 py-1.5 rounded-lg transition-all ${
+              className={`w-full h-10 px-3 rounded-lg inline-flex items-center justify-center whitespace-nowrap transition-all ${
                 activeTab === 'all-users' ? 'bg-white text-blue-700 shadow-sm font-semibold' : 'text-gray-600 hover:text-gray-900'
               }`}
             >
               รายชื่อผู้ตรวจทั้งหมด ({usersList.length})
             </button>
             <button
+              type="button"
               onClick={() => setActiveTab('system')}
-              className={`px-3.5 py-1.5 rounded-lg transition-all ${
+              className={`w-full h-10 px-3 rounded-lg inline-flex items-center justify-center whitespace-nowrap transition-all ${
                 activeTab === 'system' ? 'bg-white text-blue-700 shadow-sm font-semibold' : 'text-gray-600 hover:text-gray-900'
               }`}
             >
               ฐานข้อมูล SQL & Azure
-            </button>
-            <button
-              type="button"
-              onClick={() => navigate('/equipment-types')}
-              className="px-3.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-semibold flex items-center gap-1.5 transition-colors shadow-xs"
-            >
-              <ListChecks className="w-3.5 h-3.5" /> ประเภท & เช็คลิสต์
             </button>
           </div>
         </div>
