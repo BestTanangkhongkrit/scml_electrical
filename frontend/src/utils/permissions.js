@@ -68,11 +68,45 @@ export function formatDurationLabel(spec, { withTempPrefix = false } = {}) {
 
 export const VALID_ROLES = ['admin', 'she', 'representative', 'inspector']
 
+export const ROLE_PRIORITY = {
+  admin: 0,
+  she: 1,
+  representative: 2,
+  inspector: 3
+}
+
 export function normalizeUserRole(role) {
   if (role === 'she_officer') return 'she'
   const norm = String(role || '').trim()
   if (VALID_ROLES.includes(norm)) return norm
   return 'inspector'
+}
+
+export function getRoleSortPriority(role) {
+  const normRole = normalizeUserRole(role)
+  return Object.prototype.hasOwnProperty.call(ROLE_PRIORITY, normRole) ? ROLE_PRIORITY[normRole] : 99
+}
+
+export function sortUsersForHierarchy(users = []) {
+  const toMs = (val) => {
+    if (!val) return 0
+    const t = Date.parse(val)
+    return Number.isFinite(t) ? t : 0
+  }
+  return [...(users || [])].sort((a, b) => {
+    const aPinned = Boolean(a?.isPinned)
+    const bPinned = Boolean(b?.isPinned)
+    if (aPinned !== bPinned) return aPinned ? -1 : 1
+
+    const rankDiff = getRoleSortPriority(a?.role) - getRoleSortPriority(b?.role)
+    if (rankDiff !== 0) return rankDiff
+
+    const aTime = Math.max(toMs(a?.updatedAt), toMs(a?.createdAt), toMs(a?.pinnedAt))
+    const bTime = Math.max(toMs(b?.updatedAt), toMs(b?.createdAt), toMs(b?.pinnedAt))
+    if (bTime !== aTime) return bTime - aTime
+
+    return String(a?.name || '').localeCompare(String(b?.name || ''), 'th')
+  })
 }
 
 export function isDepartmentScopedRole(role) {

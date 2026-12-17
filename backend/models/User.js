@@ -68,6 +68,14 @@ const userSchema = new mongoose.Schema({
   permissionExpiries: {
     type: mongoose.Schema?.Types?.Mixed || Object,
     default: {}
+  },
+  isPinned: {
+    type: Boolean,
+    default: false
+  },
+  pinnedAt: {
+    type: Date,
+    default: null
   }
 }, { timestamps: true });
 

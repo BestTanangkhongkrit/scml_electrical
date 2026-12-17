@@ -30,6 +30,8 @@ const TABLE_SPECS = {
       canDeleteEquipment:        { col: 'can_delete_equipment',   type: 'nullableBit' },
       canCrossDepartmentInspect: { col: 'can_cross_dept_inspect', type: 'nullableBit' },
       permissionExpiries:        { col: 'permission_expiries',    type: 'json', defaultJson: {} },
+      isPinned:           { col: 'is_pinned',            type: 'bit' },
+      pinnedAt:           { col: 'pinned_at',            type: 'datetime2' },
       createdAt:          { col: 'created_at',           type: 'datetime2' },
       updatedAt:          { col: 'updated_at',           type: 'datetime2' }
     }
@@ -512,6 +514,7 @@ class AzureSqlTable {
       if (!data.position) data.position = '';
       if (!data.phone) data.phone = '';
       if (!data.role) data.role = 'inspector';
+      if (data.isPinned === undefined) data.isPinned = false;
       if (!data.permissionExpiries || Array.isArray(data.permissionExpiries) || typeof data.permissionExpiries !== 'object') {
         data.permissionExpiries = {};
       }

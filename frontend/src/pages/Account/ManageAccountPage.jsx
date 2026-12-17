@@ -16,12 +16,14 @@ import {
   formatDurationLabel,
   getUserPermissionExpiry,
   formatPermissionRemaining,
-  formatExpiryShortBadge
+  formatExpiryShortBadge,
+  sortUsersForHierarchy
 } from '../../utils/permissions'
 import toast from 'react-hot-toast'
 import {
   User, Shield, KeyRound, Save, Plus, Pencil, UserX, UserCheck, Search,
-  Building, MapPin, Phone, Hash, Database, Cloud, ListChecks, Briefcase, LogOut, SlidersHorizontal, Check, XCircle, Clock
+  Building, MapPin, Phone, Hash, Database, Cloud, ListChecks, Briefcase, LogOut,
+  SlidersHorizontal, Check, XCircle, Clock, Pin, PinOff, Trash2
 } from 'lucide-react'
 
 const ROLE_LABELS = {
@@ -83,6 +85,9 @@ export default function ManageAccountPage() {
   const [searchUser, setSearchUser] = useState('')
   const [deptFilter, setDeptFilter] = useState('')
   const [roleFilter, setRoleFilter] = useState('')
+  const [statusFilter, setStatusFilter] = useState('') // '' | 'active' | 'inactive'
+  const [deleteConfirmUser, setDeleteConfirmUser] = useState(null)
+  const [deletingUser, setDeletingUser] = useState(false)
   const [showDeptManager, setShowDeptManager] = useState(false)
   const [showDisplaySettings, setShowDisplaySettings] = useState(false)
   const [createdDeptEvent, setCreatedDeptEvent] = useState(null)
@@ -216,6 +221,37 @@ export default function ManageAccountPage() {
     }
   }
 
+  const handleToggleUserPin = async (targetUser) => {
+    if (!isAdmin) {
+      toast.error('เฉพาะผู้ดูแลระบบ (Admin) เท่านั้นที่สามารถปักหมุดบัญชีได้')
+      return
+    }
+    try {
+      const nextPinned = !Boolean(targetUser.isPinned)
+      await api.patch(`/users/${targetUser._id || targetUser.id}/pin`, { isPinned: nextPinned })
+      toast.success(nextPinned ? `ปักหมุด "${targetUser.name}" ไว้บนสุดเรียบร้อย` : `ถอนการปักหมุด "${targetUser.name}" เรียบร้อย`)
+      loadUsers()
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'ไม่สามารถปักหมุดบัญชีได้')
+    }
+  }
+
+  const handleDeleteUserConfirm = async () => {
+    if (!isAdmin || !deleteConfirmUser) return
+    const targetId = deleteConfirmUser._id || deleteConfirmUser.id
+    setDeletingUser(true)
+    try {
+      const res = await api.delete(`/users/${targetId}`)
+      toast.success(res.data?.message || `ลบบัญชี "${deleteConfirmUser.name}" เรียบร้อยแล้ว`)
+      setDeleteConfirmUser(null)
+      loadUsers()
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'ไม่สามารถลบบัญชีผู้ใช้งานได้')
+    } finally {
+      setDeletingUser(false)
+    }
+  }
+
   const openPermissionModal = (targetUser, permKey, permLabel) => {
     if (!isAdmin) {
       toast.error('เฉพาะผู้ดูแลระบบ (Admin) เท่านั้นที่สามารถกำหนดสิทธิ์ได้')
@@ -255,22 +291,30 @@ export default function ManageAccountPage() {
     }
   }
 
-  const filteredUsers = usersList.filter(u => {
-    const q = searchUser.toLowerCase()
-    const matchesSearch = !q ||
-      u.name?.toLowerCase().includes(q) ||
-      u.username?.toLowerCase().includes(q) ||
-      u.employeeId?.toLowerCase().includes(q) ||
-      u.position?.toLowerCase().includes(q) ||
-      u.responsibleArea?.toLowerCase().includes(q)
-    const matchesDept = !deptFilter
-      ? true
-      : deptFilter === '__NONE__'
-        ? !u.department
-        : u.department === deptFilter
-    const matchesRole = !roleFilter ? true : u.role === roleFilter
-    return matchesSearch && matchesDept && matchesRole
-  })
+  const filteredUsers = sortUsersForHierarchy(
+    usersList.filter(u => {
+      const q = searchUser.toLowerCase()
+      const matchesSearch = !q ||
+        u.name?.toLowerCase().includes(q) ||
+        u.username?.toLowerCase().includes(q) ||
+        u.employeeId?.toLowerCase().includes(q) ||
+        u.position?.toLowerCase().includes(q) ||
+        u.responsibleArea?.toLowerCase().includes(q)
+      const matchesDept = !deptFilter
+        ? true
+        : deptFilter === '__NONE__'
+          ? !u.department
+          : u.department === deptFilter
+      const matchesRole = !roleFilter ? true : u.role === roleFilter
+      const isUserActive = u.isActive !== false
+      const matchesStatus = !statusFilter
+        ? true
+        : statusFilter === 'active'
+          ? isUserActive
+          : !isUserActive
+      return matchesSearch && matchesDept && matchesRole && matchesStatus
+    })
+  )
 
   return (
     <div className="space-y-6 max-w-6xl mx-auto pb-8">
@@ -602,31 +646,75 @@ export default function ManageAccountPage() {
             )}
           </div>
 
-          {/* Role Summary Pills */}
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
-            {[
-              { key: '', label: `ทั้งหมด (${usersList.length})` },
-              { key: 'admin', label: `Admin (${usersList.filter(u => u.role === 'admin').length})` },
-              { key: 'she', label: `จป. SHE (${usersList.filter(u => u.role === 'she').length})` },
-              { key: 'representative', label: `ตัวแทนแผนก (${usersList.filter(u => u.role === 'representative').length})` },
-              { key: 'inspector', label: `ผู้ตรวจ (${usersList.filter(u => u.role === 'inspector').length})` }
-            ].map(tab => {
-              const active = roleFilter === tab.key
-              return (
-                <button
-                  key={tab.key || 'all'}
-                  type="button"
-                  onClick={() => setRoleFilter(tab.key)}
-                  className={`px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition-all border ${
-                    active
-                      ? 'bg-slate-900 text-white border-slate-900 shadow-2xs'
-                      : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
-                  }`}
-                >
-                  {tab.label}
-                </button>
-              )
-            })}
+          {/* Role Summary & Account Status Filter Pills */}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+              {[
+                { key: '', label: `ทั้งหมด (${usersList.length})` },
+                { key: 'admin', label: `Admin (${usersList.filter(u => u.role === 'admin').length})` },
+                { key: 'she', label: `จป. SHE (${usersList.filter(u => u.role === 'she').length})` },
+                { key: 'representative', label: `ตัวแทนแผนก (${usersList.filter(u => u.role === 'representative').length})` },
+                { key: 'inspector', label: `ผู้ตรวจ (${usersList.filter(u => u.role === 'inspector').length})` }
+              ].map(tab => {
+                const active = roleFilter === tab.key
+                return (
+                  <button
+                    key={tab.key || 'all'}
+                    type="button"
+                    onClick={() => setRoleFilter(tab.key)}
+                    className={`px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition-all border ${
+                      active
+                        ? 'bg-slate-900 text-white border-slate-900 shadow-2xs'
+                        : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                )
+              })}
+            </div>
+
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 flex-shrink-0">
+              {[
+                {
+                  key: '',
+                  label: `ทุกสถานะ (${usersList.length})`,
+                  activeCls: 'bg-slate-900 text-white border-slate-900',
+                  idleCls: 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+                },
+                {
+                  key: 'active',
+                  label: `ใช้งาน (${usersList.filter(u => u.isActive !== false).length})`,
+                  dotCls: 'bg-emerald-500',
+                  activeCls: 'bg-emerald-600 text-white border-emerald-600',
+                  idleCls: 'bg-emerald-50/70 text-emerald-700 border-emerald-200 hover:bg-emerald-100/70'
+                },
+                {
+                  key: 'inactive',
+                  label: `ระงับใช้งาน (${usersList.filter(u => u.isActive === false).length})`,
+                  dotCls: 'bg-rose-500',
+                  activeCls: 'bg-rose-600 text-white border-rose-600',
+                  idleCls: 'bg-rose-50/70 text-rose-700 border-rose-200 hover:bg-rose-100/70'
+                }
+              ].map(st => {
+                const active = statusFilter === st.key
+                return (
+                  <button
+                    key={st.key || 'all-status'}
+                    type="button"
+                    onClick={() => setStatusFilter(st.key)}
+                    className={`px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition-all border inline-flex items-center gap-1.5 shadow-2xs ${
+                      active ? st.activeCls : st.idleCls
+                    }`}
+                  >
+                    {st.dotCls && (
+                      <span className={`w-1.5 h-1.5 rounded-full ${active ? 'bg-white' : st.dotCls}`} />
+                    )}
+                    <span>{st.label}</span>
+                  </button>
+                )
+              })}
+            </div>
           </div>
 
           {/* Filters */}
@@ -679,8 +767,8 @@ export default function ManageAccountPage() {
               <div className="hidden lg:grid lg:grid-cols-12 gap-4 px-4 py-2 text-[11px] font-bold uppercase tracking-wider text-slate-400 border-b border-slate-100">
                 <div className="col-span-4">ผู้ใช้งาน / รหัสพนักงาน</div>
                 <div className="col-span-3">แผนก · ตำแหน่ง · พื้นที่</div>
-                <div className="col-span-4">สิทธิ์จัดการอุปกรณ์ & ตรวจข้ามแผนก</div>
-                <div className="col-span-1 text-right">จัดการ</div>
+                <div className="col-span-3">สิทธิ์จัดการอุปกรณ์ & ข้ามแผนก</div>
+                <div className="col-span-2 text-right">จัดการ</div>
               </div>
 
               {filteredUsers.map(u => {
@@ -718,17 +806,20 @@ export default function ManageAccountPage() {
                   ? (ROLE_AVATAR_GRADIENTS[u.role] || ROLE_AVATAR_GRADIENTS.representative)
                   : 'from-slate-400 to-slate-500'
                 const shortDept = u.department ? getDeptShortName(u.department) : ''
+                const isSelfUser = String(u._id || u.id) === String(user?._id || user?.id)
 
                 return (
                   <div
                     key={u._id || u.id}
                     className={`rounded-2xl border p-3.5 sm:p-4 transition-all grid grid-cols-1 lg:grid-cols-12 lg:items-center gap-3.5 ${
-                      u.isActive
-                        ? 'bg-white border-slate-200/85 hover:border-blue-200 hover:shadow-sm'
-                        : 'bg-slate-50/80 border-slate-200/70 opacity-75'
+                      !u.isActive
+                        ? 'bg-slate-50/80 border-slate-200/70 opacity-80'
+                        : u.isPinned
+                          ? 'bg-amber-50/25 border-amber-300 hover:border-amber-400 hover:shadow-sm'
+                          : 'bg-white border-slate-200/85 hover:border-blue-200 hover:shadow-sm'
                     }`}
                   >
-                    {/* Col 1: Avatar + Identity + Role + Status */}
+                    {/* Col 1: Avatar + Identity + Role + Pin + Status */}
                     <div className="lg:col-span-4 flex items-start gap-3 min-w-0">
                       <div className={`w-10 h-10 rounded-xl bg-gradient-to-br ${avatarGrad} text-white font-extrabold text-sm flex items-center justify-center flex-shrink-0 shadow-sm`}>
                         {u.name?.[0] || 'U'}
@@ -743,6 +834,11 @@ export default function ManageAccountPage() {
                           }`}>
                             {ROLE_SHORT_LABELS[u.role] || ROLE_LABELS[u.role] || u.role}
                           </span>
+                          {u.isPinned && (
+                            <span className="inline-flex items-center gap-0.5 text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-300 whitespace-nowrap">
+                              <Pin className="w-2.5 h-2.5 fill-amber-600 text-amber-700" /> ปักหมุด
+                            </span>
+                          )}
                           {!u.isActive && (
                             <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 border border-rose-200 whitespace-nowrap">
                               ระงับใช้งาน
@@ -792,7 +888,7 @@ export default function ManageAccountPage() {
                     </div>
 
                     {/* Col 3: Uniform 2x2 Permissions Grid */}
-                    <div className="lg:col-span-4">
+                    <div className="lg:col-span-3">
                       {u.role === 'admin' ? (
                         <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-purple-50 text-purple-700 border border-purple-200 text-xs font-bold whitespace-nowrap">
                           <Shield className="w-3.5 h-3.5" />
@@ -861,15 +957,28 @@ export default function ManageAccountPage() {
                       )}
                     </div>
 
-                    {/* Col 4: Status & Action Buttons aligned horizontally */}
+                    {/* Col 4: Status & Action Buttons (Pin / Edit / Suspend / Delete) */}
                     {isAdmin && (
-                      <div className="lg:col-span-1 flex items-center justify-between lg:justify-end gap-1.5 pt-2 lg:pt-0 border-t lg:border-t-0 border-slate-100">
+                      <div className="lg:col-span-2 flex items-center justify-between lg:justify-end gap-1.5 pt-2 lg:pt-0 border-t lg:border-t-0 border-slate-100">
                         <span className={`lg:hidden inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-bold ${
                           u.isActive ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-rose-50 text-rose-700 border border-rose-200'
                         }`}>
                           {u.isActive ? '● ใช้งานปกติ' : '● ระงับใช้งาน'}
                         </span>
-                        <div className="flex items-center gap-1.5 ml-auto">
+                        <div className="flex items-center gap-1 ml-auto">
+                          <button
+                            type="button"
+                            onClick={() => handleToggleUserPin(u)}
+                            className={`p-2 rounded-xl border transition-colors ${
+                              u.isPinned
+                                ? 'border-amber-300 bg-amber-50 text-amber-700 hover:bg-amber-100'
+                                : 'border-slate-200 bg-white hover:bg-amber-50 hover:border-amber-200 text-slate-400 hover:text-amber-600'
+                            }`}
+                            title={u.isPinned ? 'ถอนการปักหมุดบัญชี' : 'ปักหมุดบัญชีไว้บนสุด'}
+                            aria-label={u.isPinned ? 'ถอนการปักหมุดบัญชี' : 'ปักหมุดบัญชีไว้บนสุด'}
+                          >
+                            {u.isPinned ? <PinOff className="w-3.5 h-3.5" /> : <Pin className="w-3.5 h-3.5" />}
+                          </button>
                           <button
                             type="button"
                             onClick={() => setUserModal({ mode: 'edit', data: u })}
@@ -884,13 +993,23 @@ export default function ManageAccountPage() {
                             onClick={() => handleToggleUserStatus(u)}
                             className={`p-2 rounded-xl border transition-colors ${
                               u.isActive
-                                ? 'border-slate-200 bg-white hover:bg-rose-50 hover:border-rose-200 text-slate-500 hover:text-rose-600'
+                                ? 'border-slate-200 bg-white hover:bg-amber-50 hover:border-amber-200 text-slate-500 hover:text-amber-700'
                                 : 'border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-700'
                             }`}
                             title={u.isActive ? 'ระงับการใช้งาน' : 'เปิดใช้งาน'}
                             aria-label={u.isActive ? 'ระงับการใช้งาน' : 'เปิดใช้งาน'}
                           >
                             {u.isActive ? <UserX className="w-3.5 h-3.5" /> : <UserCheck className="w-3.5 h-3.5" />}
+                          </button>
+                          <button
+                            type="button"
+                            disabled={isSelfUser}
+                            onClick={() => setDeleteConfirmUser(u)}
+                            className="p-2 rounded-xl border border-slate-200 bg-white hover:bg-rose-50 hover:border-rose-300 text-slate-500 hover:text-rose-600 disabled:opacity-35 disabled:pointer-events-none transition-colors"
+                            title={isSelfUser ? 'ไม่สามารถลบบัญชีตัวเองได้' : 'ลบบัญชีผู้ใช้งาน'}
+                            aria-label={isSelfUser ? 'ไม่สามารถลบบัญชีตัวเองได้' : 'ลบบัญชีผู้ใช้งาน'}
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
                           </button>
                         </div>
                       </div>
@@ -1023,6 +1142,69 @@ export default function ManageAccountPage() {
           onClose={() => setPermGrantModal(null)}
           onApply={handleApplyPermissionGrant}
         />
+      )}
+
+      {/* Modal Confirm Delete User (Admin Only) */}
+      {isAdmin && deleteConfirmUser && (
+        <div className="fixed inset-0 bg-slate-900/55 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl w-full max-w-md shadow-2xl border border-slate-200 overflow-hidden">
+            <div className="px-5 py-4 border-b border-rose-100 bg-rose-50/80 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-9 h-9 rounded-xl bg-rose-100 text-rose-600 flex items-center justify-center flex-shrink-0">
+                  <Trash2 className="w-4.5 h-4.5" />
+                </div>
+                <div className="min-w-0">
+                  <h3 className="text-sm font-bold text-rose-950">ยืนยันการลบบัญชีผู้ใช้งาน</h3>
+                  <p className="text-[11px] text-rose-700 truncate">
+                    @{deleteConfirmUser.username} · {ROLE_SHORT_LABELS[deleteConfirmUser.role] || deleteConfirmUser.role}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                disabled={deletingUser}
+                onClick={() => setDeleteConfirmUser(null)}
+                className="p-1.5 rounded-lg text-rose-400 hover:text-rose-700 hover:bg-rose-100 transition-colors"
+                aria-label="ปิดหน้าต่าง"
+              >
+                <XCircle className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="p-5 space-y-4 text-xs text-slate-700">
+              <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200 space-y-1">
+                <div className="font-bold text-sm text-slate-900">{deleteConfirmUser.name}</div>
+                <div className="text-slate-500">
+                  รหัสพนักงาน: {deleteConfirmUser.employeeId || '-'} · {deleteConfirmUser.department || 'ไม่มีแผนกที่รับผิดชอบ'}
+                </div>
+              </div>
+              <p className="leading-relaxed text-slate-600">
+                คุณต้องการลบบัญชีผู้ใช้งานนี้ออกจากระบบถาวรใช่หรือไม่? บัญชีนี้จะไม่สามารถเข้าสู่ระบบได้อีก
+                <span className="font-semibold text-slate-800"> แต่ประวัติการตรวจเช็คและรูปภาพเดิมที่ผู้ตรวจเคยบันทึกไว้จะยังคงอยู่ในระบบครบถ้วนเพื่อการตรวจสอบ (Audit)</span>
+              </p>
+
+              <div className="flex gap-2 pt-2 border-t border-slate-100">
+                <button
+                  type="button"
+                  disabled={deletingUser}
+                  onClick={() => setDeleteConfirmUser(null)}
+                  className="btn-secondary flex-1"
+                >
+                  ยกเลิก
+                </button>
+                <button
+                  type="button"
+                  disabled={deletingUser}
+                  onClick={handleDeleteUserConfirm}
+                  className="flex-1 py-2.5 px-4 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold transition-colors disabled:opacity-60 inline-flex items-center justify-center gap-1.5"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  {deletingUser ? 'กำลังลบ...' : 'ยืนยันลบผู้ใช้งาน'}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
       )}
 
       {/* Modal Manage Departments (Admin Only) */}

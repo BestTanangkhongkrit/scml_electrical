@@ -24,6 +24,8 @@ BEGIN
         can_delete_equipment BIT NULL,
         can_cross_dept_inspect BIT NULL,
         permission_expiries NVARCHAR(MAX) NULL CONSTRAINT DF_users_perm_exp DEFAULT N'{}',
+        is_pinned BIT NOT NULL CONSTRAINT DF_users_pinned DEFAULT 0,
+        pinned_at DATETIME2 NULL,
         created_at DATETIME2 NOT NULL CONSTRAINT DF_users_created DEFAULT SYSUTCDATETIME(),
         updated_at DATETIME2 NOT NULL CONSTRAINT DF_users_updated DEFAULT SYSUTCDATETIME()
     );
@@ -46,6 +48,12 @@ IF COL_LENGTH(N'dbo.users', N'can_cross_dept_inspect') IS NULL
 
 IF COL_LENGTH(N'dbo.users', N'permission_expiries') IS NULL
     ALTER TABLE dbo.users ADD permission_expiries NVARCHAR(MAX) NULL CONSTRAINT DF_users_perm_exp DEFAULT N'{}';
+
+IF COL_LENGTH(N'dbo.users', N'is_pinned') IS NULL
+    ALTER TABLE dbo.users ADD is_pinned BIT NOT NULL CONSTRAINT DF_users_pinned DEFAULT 0;
+
+IF COL_LENGTH(N'dbo.users', N'pinned_at') IS NULL
+    ALTER TABLE dbo.users ADD pinned_at DATETIME2 NULL;
 
 -- 2. ตารางทะเบียนเครื่องมือและอุปกรณ์เครื่องใช้ไฟฟ้า (Electrical Equipments)
 IF OBJECT_ID(N'dbo.equipments', N'U') IS NULL
@@ -138,9 +146,16 @@ BEGIN
         edit_history NVARCHAR(MAX) NULL CONSTRAINT DF_inspections_edit_history DEFAULT N'[]',
         created_at DATETIME2 NOT NULL CONSTRAINT DF_inspections_created DEFAULT SYSUTCDATETIME(),
         updated_at DATETIME2 NOT NULL CONSTRAINT DF_inspections_updated DEFAULT SYSUTCDATETIME(),
-        CONSTRAINT FK_inspections_equipment FOREIGN KEY (equipment_id) REFERENCES dbo.equipments(id),
-        CONSTRAINT FK_inspections_inspector FOREIGN KEY (inspector_id) REFERENCES dbo.users(id)
+        CONSTRAINT FK_inspections_equipment FOREIGN KEY (equipment_id) REFERENCES dbo.equipments(id)
     );
+END;
+
+IF EXISTS (
+    SELECT 1 FROM sys.foreign_keys
+    WHERE name = N'FK_inspections_inspector' AND parent_object_id = OBJECT_ID(N'dbo.inspections')
+)
+BEGIN
+    ALTER TABLE dbo.inspections DROP CONSTRAINT FK_inspections_inspector;
 END;
 
 IF COL_LENGTH(N'dbo.inspections', N'inspection_frequency') IS NULL

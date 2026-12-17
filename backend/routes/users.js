@@ -7,7 +7,8 @@ const {
   normalizeUserRole,
   buildAuthUserPayload,
   extractPermissionOverridesFromBody,
-  syncExpiredUserPermissions
+  syncExpiredUserPermissions,
+  sortUsersForHierarchy
 } = require('../utils/permissions');
 const { getValidDepartmentCodes } = require('../utils/departmentCatalog');
 
@@ -16,7 +17,8 @@ router.get('/', protect, authorize('admin', 'she'), async (req, res) => {
   try {
     const users = await DB.User.find().select('-password').sort({ createdAt: -1 });
     const syncedUsers = await Promise.all(users.map(u => syncExpiredUserPermissions(DB, u)));
-    res.json({ success: true, count: syncedUsers.length, data: syncedUsers.map(u => buildAuthUserPayload(u)) });
+    const payloads = sortUsersForHierarchy(syncedUsers.map(u => buildAuthUserPayload(u)));
+    res.json({ success: true, count: payloads.length, data: payloads });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
   }
@@ -119,6 +121,11 @@ router.put('/:id', protect, authorize('admin'), async (req, res) => {
     if (req.body.responsibleArea !== undefined) updateData.responsibleArea = String(req.body.responsibleArea || '');
     if (req.body.phone !== undefined) updateData.phone = String(req.body.phone || '');
     if (req.body.isActive !== undefined) updateData.isActive = Boolean(req.body.isActive);
+    if (req.body.isPinned !== undefined) {
+      const nextPinned = Boolean(req.body.isPinned);
+      updateData.isPinned = nextPinned;
+      updateData.pinnedAt = nextPinned ? new Date().toISOString() : null;
+    }
 
     const nextRole = req.body.role !== undefined
       ? normalizeUserRole(req.body.role)
@@ -151,6 +158,36 @@ router.put('/:id', protect, authorize('admin'), async (req, res) => {
   }
 });
 
+// PATCH /api/users/:id/pin — Admin only (pin/unpin user account to top of list)
+router.patch('/:id/pin', protect, authorize('admin'), async (req, res) => {
+  try {
+    const current = await DB.User.findById(req.params.id);
+    if (!current) {
+      return res.status(404).json({ success: false, message: 'ไม่พบผู้ใช้งาน' });
+    }
+    const nextPinned = req.body?.isPinned !== undefined
+      ? Boolean(req.body.isPinned)
+      : !Boolean(current.isPinned);
+
+    const user = await DB.User.findByIdAndUpdate(
+      req.params.id,
+      {
+        isPinned: nextPinned,
+        pinnedAt: nextPinned ? new Date().toISOString() : null
+      },
+      { new: true }
+    );
+
+    res.json({
+      success: true,
+      message: nextPinned ? 'ปักหมุดบัญชีผู้ใช้งานสำเร็จ' : 'ถอนการปักหมุดบัญชีผู้ใช้งานสำเร็จ',
+      data: buildAuthUserPayload(user)
+    });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
+});
+
 // POST /api/users/:id/reset-password — Admin only
 router.post('/:id/reset-password', protect, authorize('admin'), async (req, res) => {
   try {
@@ -170,12 +207,44 @@ router.post('/:id/reset-password', protect, authorize('admin'), async (req, res)
   }
 });
 
-// DELETE /api/users/:id — Admin only (deactivate user)
+// DELETE /api/users/:id — Admin only (permanently remove user account while preserving historical audit snapshots)
 router.delete('/:id', protect, authorize('admin'), async (req, res) => {
   try {
-    const user = await DB.User.findByIdAndUpdate(req.params.id, { isActive: false }, { new: true });
-    if (!user) return res.status(404).json({ success: false, message: 'ไม่พบผู้ใช้งาน' });
-    res.json({ success: true, message: 'ระงับบัญชีผู้ใช้สำเร็จ' });
+    const targetId = String(req.params.id || '');
+    const currentUserId = String(req.user?._id || req.user?.id || '');
+    if (targetId && currentUserId && targetId === currentUserId) {
+      return res.status(400).json({
+        success: false,
+        message: 'ไม่สามารถลบบัญชีของตัวเองที่กำลังใช้งานอยู่ได้'
+      });
+    }
+
+    const current = await DB.User.findById(targetId);
+    if (!current) {
+      return res.status(404).json({ success: false, message: 'ไม่พบผู้ใช้งาน' });
+    }
+
+    if (normalizeUserRole(current.role) === 'admin') {
+      const allUsers = await DB.User.find();
+      const remainingActiveAdmins = allUsers.filter(
+        u =>
+          String(u._id || u.id) !== targetId &&
+          normalizeUserRole(u.role) === 'admin' &&
+          u.isActive !== false
+      );
+      if (remainingActiveAdmins.length === 0) {
+        return res.status(400).json({
+          success: false,
+          message: 'ไม่สามารถลบบัญชีผู้ดูแลระบบ (Admin) คนสุดท้ายในระบบได้'
+        });
+      }
+    }
+
+    await DB.User.deleteMany({ _id: targetId });
+    res.json({
+      success: true,
+      message: `ลบบัญชีผู้ใช้งาน "${current.name}" เรียบร้อยแล้ว`
+    });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
   }

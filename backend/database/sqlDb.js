@@ -179,6 +179,8 @@ class SqlTable {
       if (!cloned.permissionExpiries || Array.isArray(cloned.permissionExpiries) || typeof cloned.permissionExpiries !== 'object') {
         cloned.permissionExpiries = {};
       }
+      cloned.isPinned = Boolean(cloned.isPinned);
+      cloned.pinnedAt = cloned.pinnedAt || null;
       cloned.matchPassword = async function (entered) {
         return await bcrypt.compare(entered, this.password);
       };
@@ -245,6 +247,8 @@ class SqlTable {
     if (this.name === 'users') {
       if (!newDoc.role) newDoc.role = 'inspector';
       if (newDoc.isActive === undefined) newDoc.isActive = true;
+      if (newDoc.isPinned === undefined) newDoc.isPinned = false;
+      if (newDoc.pinnedAt === undefined) newDoc.pinnedAt = null;
       if (!newDoc.responsibleArea) newDoc.responsibleArea = '';
       if (!newDoc.position) newDoc.position = '';
     }
