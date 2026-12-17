@@ -13,20 +13,26 @@ import {
 } from '../../utils/permissions'
 import toast from 'react-hot-toast'
 import {
-  User, Shield, KeyRound, Save, Plus, Pencil, UserX, UserCheck,
-  Building, MapPin, Phone, Hash, Database, Cloud, ListChecks, Briefcase, LogOut, SlidersHorizontal
+  User, Shield, KeyRound, Save, Plus, Pencil, UserX, UserCheck, Search,
+  Building, MapPin, Phone, Hash, Database, Cloud, ListChecks, Briefcase, LogOut, SlidersHorizontal, Check, XCircle
 } from 'lucide-react'
 
 const ROLE_LABELS = { admin: 'ผู้ดูแลระบบ (Admin)', she: 'เจ้าหน้าที่ จป. (SHE)', representative: 'ตัวแทนตรวจเช็คประจำแผนก' }
+const ROLE_SHORT_LABELS = { admin: 'Admin', she: 'จป. (SHE)', representative: 'ตัวแทนแผนก' }
 const ROLE_BADGES = {
-  admin: 'bg-purple-100 text-purple-700 border-purple-200',
-  she: 'bg-blue-100 text-blue-700 border-blue-200',
-  representative: 'bg-green-100 text-green-700 border-green-200'
+  admin: 'bg-purple-50 text-purple-700 border-purple-200',
+  she: 'bg-blue-50 text-blue-700 border-blue-200',
+  representative: 'bg-emerald-50 text-emerald-700 border-emerald-200'
+}
+const ROLE_AVATAR_GRADIENTS = {
+  admin: 'from-purple-600 to-indigo-600 shadow-purple-500/20',
+  she: 'from-blue-600 to-indigo-600 shadow-blue-500/20',
+  representative: 'from-emerald-600 to-teal-600 shadow-emerald-500/20'
 }
 
 export default function ManageAccountPage() {
   const { user, updateProfile, logout } = useAuth()
-  const { departments, getDeptName } = useDepartments()
+  const { departments, getDeptName, getDeptShortName } = useDepartments()
   const navigate = useNavigate()
   const isAdminOrShe = user?.role === 'admin' || user?.role === 'she'
   const isAdmin = user?.role === 'admin'
@@ -57,6 +63,7 @@ export default function ManageAccountPage() {
   const [userModal, setUserModal] = useState(null) // null | { mode: 'create' | 'edit' | 'resetPwd', data }
   const [searchUser, setSearchUser] = useState('')
   const [deptFilter, setDeptFilter] = useState('')
+  const [roleFilter, setRoleFilter] = useState('')
   const [showDeptManager, setShowDeptManager] = useState(false)
   const [showDisplaySettings, setShowDisplaySettings] = useState(false)
   const [createdDeptEvent, setCreatedDeptEvent] = useState(null)
@@ -189,7 +196,8 @@ export default function ManageAccountPage() {
       : deptFilter === '__NONE__'
         ? !u.department
         : u.department === deptFilter
-    return matchesSearch && matchesDept
+    const matchesRole = !roleFilter ? true : u.role === roleFilter
+    return matchesSearch && matchesDept && matchesRole
   })
 
   return (
@@ -479,11 +487,20 @@ export default function ManageAccountPage() {
 
       {/* TAB 2: ALL USERS LIST & MANAGEMENT (Admin only) */}
       {activeTab === 'all-users' && isAdmin && (
-        <div className="bg-white rounded-2xl border border-gray-200/80 shadow-sm p-5 space-y-4">
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+        <div className="bg-white rounded-3xl border border-slate-200/80 shadow-sm p-4 sm:p-6 space-y-4">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-3 border-b border-slate-100">
             <div>
-              <h2 className="text-base font-bold text-gray-900">ทะเบียนบัญชีผู้ใช้งานระบบ ({filteredUsers.length} คน)</h2>
-              <p className="text-xs text-gray-500">จัดการสิทธิ์ ตัวแทนตรวจความปลอดภัยประจำแผนก ({departments.length} แผนก)</p>
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-base sm:text-lg font-extrabold text-slate-900">
+                  ทะเบียนบัญชีผู้ใช้งานระบบ
+                </h2>
+                <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200">
+                  {filteredUsers.length} จาก {usersList.length} บัญชี
+                </span>
+              </div>
+              <p className="text-xs text-slate-500 mt-0.5">
+                จัดการสิทธิ์ตัวแทนตรวจความปลอดภัยประจำแผนก ({departments.length} แผนก) และการอนุญาตตรวจข้ามแผนก
+              </p>
             </div>
 
             {isAdmin && (
@@ -491,20 +508,21 @@ export default function ManageAccountPage() {
                 <button
                   type="button"
                   onClick={() => setShowDisplaySettings(true)}
-                  className="btn-secondary flex items-center justify-center gap-1.5 text-sm"
+                  className="h-9 px-3.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors shadow-2xs"
                 >
-                  <SlidersHorizontal className="w-4 h-4 text-slate-600" /> ตั้งค่าแสดงข้อมูลอุปกรณ์
+                  <SlidersHorizontal className="w-3.5 h-3.5 text-slate-600" /> ตั้งค่าแสดงข้อมูลอุปกรณ์
                 </button>
                 <button
                   type="button"
                   onClick={() => setShowDeptManager(true)}
-                  className="btn-secondary flex items-center justify-center gap-1.5 text-sm"
+                  className="h-9 px-3.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors shadow-2xs"
                 >
-                  <Building className="w-4 h-4 text-blue-600" /> จัดการแผนก
+                  <Building className="w-3.5 h-3.5 text-blue-600" /> จัดการแผนก
                 </button>
                 <button
+                  type="button"
                   onClick={() => setUserModal({ mode: 'create', data: { role: 'representative', department: '', isActive: true } })}
-                  className="btn-primary flex items-center justify-center gap-2 text-sm"
+                  className="h-9 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors shadow-sm shadow-blue-600/20"
                 >
                   <Plus className="w-4 h-4" /> เพิ่มผู้ใช้งานใหม่
                 </button>
@@ -512,173 +530,280 @@ export default function ManageAccountPage() {
             )}
           </div>
 
-          {/* Filters */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
-            <input
-              type="text"
-              placeholder="ค้นหาตามชื่อ, ตำแหน่ง, รหัสพนักงาน, Username, พื้นที่..."
-              className="input text-sm"
-              value={searchUser}
-              onChange={e => setSearchUser(e.target.value)}
-            />
-            <select
-              className="input text-sm"
-              value={deptFilter}
-              onChange={e => setDeptFilter(e.target.value)}
-            >
-              <option value="">ทุกแผนก ({departments.length} แผนก)</option>
-              <option value="__NONE__">ไม่มีแผนกที่รับผิดชอบ</option>
-              {departments.map(d => (
-                <option key={d.code} value={d.code}>{d.code} — {d.name}</option>
-              ))}
-            </select>
+          {/* Role Summary Pills */}
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+            {[
+              { key: '', label: `ทั้งหมด (${usersList.length})` },
+              { key: 'admin', label: `Admin (${usersList.filter(u => u.role === 'admin').length})` },
+              { key: 'she', label: `จป. SHE (${usersList.filter(u => u.role === 'she').length})` },
+              { key: 'representative', label: `ตัวแทนแผนก (${usersList.filter(u => u.role === 'representative').length})` }
+            ].map(tab => {
+              const active = roleFilter === tab.key
+              return (
+                <button
+                  key={tab.key || 'all'}
+                  type="button"
+                  onClick={() => setRoleFilter(tab.key)}
+                  className={`px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition-all border ${
+                    active
+                      ? 'bg-slate-900 text-white border-slate-900 shadow-2xs'
+                      : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              )
+            })}
           </div>
 
-          {/* Table / Mobile Cards */}
-          {loadingUsers ? (
-            <div className="py-12 text-center text-gray-400">กำลังโหลดรายชื่อผู้ใช้...</div>
-          ) : filteredUsers.length === 0 ? (
-            <div className="py-12 text-center text-gray-400">ไม่พบบัญชีผู้ใช้ตามเงื่อนไข</div>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse text-sm">
-                <thead>
-                  <tr className="border-b border-gray-200 bg-gray-50/70 text-gray-600 text-xs font-semibold">
-                    <th className="p-3">รหัส / ชื่อผู้ตรวจ</th>
-                    <th className="p-3">Username</th>
-                    <th className="p-3">แผนก & พื้นที่รับผิดชอบ</th>
-                    <th className="p-3">สิทธิ์ (Role)</th>
-                    <th className="p-3">สิทธิ์จัดการอุปกรณ์ / ข้ามแผนก</th>
-                    <th className="p-3 text-center">สถานะ</th>
-                    {isAdmin && <th className="p-3 text-right">จัดการ</th>}
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-gray-100">
-                  {filteredUsers.map(u => {
-                    const perms = {
-                      ...getUserEquipmentPermissions(u),
-                      canCrossDepartmentInspect: canUserCrossDepartmentInspect(u)
-                    }
-                    const permButtons = [
-                      {
-                        key: 'canAddEquipment',
-                        short: 'เพิ่ม',
-                        label: 'เพิ่มอุปกรณ์',
-                        activeCls: 'bg-emerald-100 text-emerald-800 border-emerald-300'
-                      },
-                      {
-                        key: 'canEditEquipment',
-                        short: 'แก้ไข',
-                        label: 'แก้ไขอุปกรณ์',
-                        activeCls: 'bg-blue-100 text-blue-800 border-blue-300'
-                      },
-                      {
-                        key: 'canDeleteEquipment',
-                        short: 'ลบ',
-                        label: 'ลบอุปกรณ์',
-                        activeCls: 'bg-rose-100 text-rose-800 border-rose-300'
-                      },
-                      {
-                        key: 'canCrossDepartmentInspect',
-                        short: 'ข้ามแผนก',
-                        label: 'ตรวจเช็คข้ามแผนก',
-                        activeCls: 'bg-amber-100 text-amber-800 border-amber-300'
-                      }
-                    ]
+          {/* Filters */}
+          <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
+            <div className="relative sm:col-span-7">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="text"
+                placeholder="ค้นหาตามชื่อ, ตำแหน่ง, รหัสพนักงาน, Username, พื้นที่..."
+                className="w-full h-10 pl-10 pr-9 rounded-xl border border-slate-200 bg-slate-50/50 focus:bg-white text-xs sm:text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-colors"
+                value={searchUser}
+                onChange={e => setSearchUser(e.target.value)}
+              />
+              {searchUser && (
+                <button
+                  type="button"
+                  onClick={() => setSearchUser('')}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-1"
+                  aria-label="ล้างคำค้นหา"
+                >
+                  <XCircle className="w-4 h-4" />
+                </button>
+              )}
+            </div>
+            <div className="sm:col-span-5">
+              <select
+                className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-slate-50/50 focus:bg-white text-xs sm:text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-colors"
+                value={deptFilter}
+                onChange={e => setDeptFilter(e.target.value)}
+              >
+                <option value="">ทุกแผนก ({departments.length} แผนก)</option>
+                <option value="__NONE__">ไม่มีแผนกที่รับผิดชอบ</option>
+                {departments.map(d => (
+                  <option key={d.code} value={d.code}>{d.code} — {d.name}</option>
+                ))}
+              </select>
+            </div>
+          </div>
 
-                    return (
-                    <tr key={u._id || u.id} className="hover:bg-gray-50/50 transition-colors">
-                      <td className="p-3">
-                        <div className="font-semibold text-gray-800">{u.name}</div>
-                        <div className="text-xs text-gray-400">รหัส: {u.employeeId}</div>
-                      </td>
-                      <td className="p-3 font-mono text-xs text-gray-600">{u.username}</td>
-                      <td className="p-3">
-                        <div className="font-medium text-gray-700">
-                          {u.department ? `${u.department} (${getDeptName(u.department)})` : 'ไม่มีแผนกที่รับผิดชอบ'}
-                        </div>
-                        {u.position && (
-                          <div className="text-xs font-medium text-blue-700">ตำแหน่ง: {u.position}</div>
-                        )}
-                        <div className="text-xs text-gray-400">{u.responsibleArea || 'ไม่ระบุพื้นที่'}</div>
-                      </td>
-                      <td className="p-3">
-                        <span className={`inline-block text-[11px] font-semibold px-2.5 py-0.5 rounded-full border ${ROLE_BADGES[u.role]}`}>
-                          {ROLE_LABELS[u.role] || u.role}
-                        </span>
-                      </td>
-                      <td className="p-3">
-                        {u.role === 'admin' ? (
-                          <span className="inline-block text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-purple-50 text-purple-700 border border-purple-200 whitespace-nowrap">
-                            ครบทุกสิทธิ์ (Admin)
+          {/* User Cards List */}
+          {loadingUsers ? (
+            <div className="py-12 text-center text-slate-400 text-sm">กำลังโหลดรายชื่อผู้ใช้...</div>
+          ) : filteredUsers.length === 0 ? (
+            <div className="py-12 text-center text-slate-400 text-sm bg-slate-50/60 rounded-2xl border border-dashed border-slate-200">
+              ไม่พบบัญชีผู้ใช้ตามเงื่อนไขที่ค้นหา
+            </div>
+          ) : (
+            <div className="space-y-2.5">
+              {/* Desktop Column Header */}
+              <div className="hidden lg:grid lg:grid-cols-12 gap-4 px-4 py-2 text-[11px] font-bold uppercase tracking-wider text-slate-400 border-b border-slate-100">
+                <div className="col-span-4">ผู้ใช้งาน / รหัสพนักงาน</div>
+                <div className="col-span-3">แผนก · ตำแหน่ง · พื้นที่</div>
+                <div className="col-span-4">สิทธิ์จัดการอุปกรณ์ & ตรวจข้ามแผนก</div>
+                <div className="col-span-1 text-right">จัดการ</div>
+              </div>
+
+              {filteredUsers.map(u => {
+                const perms = {
+                  ...getUserEquipmentPermissions(u),
+                  canCrossDepartmentInspect: canUserCrossDepartmentInspect(u)
+                }
+                const permButtons = [
+                  {
+                    key: 'canAddEquipment',
+                    short: 'เพิ่ม',
+                    label: 'เพิ่มอุปกรณ์',
+                    activeCls: 'bg-emerald-50 text-emerald-700 border-emerald-200 shadow-2xs'
+                  },
+                  {
+                    key: 'canEditEquipment',
+                    short: 'แก้ไข',
+                    label: 'แก้ไขอุปกรณ์',
+                    activeCls: 'bg-blue-50 text-blue-700 border-blue-200 shadow-2xs'
+                  },
+                  {
+                    key: 'canDeleteEquipment',
+                    short: 'ลบ',
+                    label: 'ลบอุปกรณ์',
+                    activeCls: 'bg-rose-50 text-rose-700 border-rose-200 shadow-2xs'
+                  },
+                  {
+                    key: 'canCrossDepartmentInspect',
+                    short: 'ข้ามแผนก',
+                    label: 'ตรวจเช็คข้ามแผนก',
+                    activeCls: 'bg-amber-50 text-amber-800 border-amber-200 shadow-2xs'
+                  }
+                ]
+                const avatarGrad = u.isActive
+                  ? (ROLE_AVATAR_GRADIENTS[u.role] || ROLE_AVATAR_GRADIENTS.representative)
+                  : 'from-slate-400 to-slate-500'
+                const shortDept = u.department ? getDeptShortName(u.department) : ''
+
+                return (
+                  <div
+                    key={u._id || u.id}
+                    className={`rounded-2xl border p-3.5 sm:p-4 transition-all grid grid-cols-1 lg:grid-cols-12 lg:items-center gap-3.5 ${
+                      u.isActive
+                        ? 'bg-white border-slate-200/85 hover:border-blue-200 hover:shadow-sm'
+                        : 'bg-slate-50/80 border-slate-200/70 opacity-75'
+                    }`}
+                  >
+                    {/* Col 1: Avatar + Identity + Role + Status */}
+                    <div className="lg:col-span-4 flex items-start gap-3 min-w-0">
+                      <div className={`w-10 h-10 rounded-xl bg-gradient-to-br ${avatarGrad} text-white font-extrabold text-sm flex items-center justify-center flex-shrink-0 shadow-sm`}>
+                        {u.name?.[0] || 'U'}
+                      </div>
+                      <div className="min-w-0 flex-1 space-y-1">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="font-bold text-slate-900 text-sm leading-snug truncate">
+                            {u.name}
                           </span>
+                          <span className={`inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full border whitespace-nowrap ${
+                            ROLE_BADGES[u.role] || 'bg-slate-100 text-slate-700 border-slate-200'
+                          }`}>
+                            {ROLE_SHORT_LABELS[u.role] || ROLE_LABELS[u.role] || u.role}
+                          </span>
+                          {!u.isActive && (
+                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 border border-rose-200 whitespace-nowrap">
+                              ระงับใช้งาน
+                            </span>
+                          )}
+                        </div>
+                        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-xs text-slate-500">
+                          <span className="font-medium text-slate-600">รหัส: {u.employeeId || '-'}</span>
+                          <span className="text-slate-300">·</span>
+                          <span className="font-mono text-[11px] bg-slate-100 text-slate-700 px-1.5 py-0.5 rounded-md">
+                            @{u.username}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Col 2: Department, Position & Responsible Area */}
+                    <div className="lg:col-span-3 min-w-0 space-y-1 text-xs">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {u.department ? (
+                          <>
+                            <span className="px-2 py-0.5 rounded-md bg-slate-900 text-white font-bold text-[10px] tracking-wide whitespace-nowrap">
+                              {u.department}
+                            </span>
+                            <span className="font-semibold text-slate-700 truncate" title={getDeptName(u.department)}>
+                              {shortDept || getDeptName(u.department)}
+                            </span>
+                          </>
                         ) : (
-                          <div className="flex flex-wrap gap-1.5">
-                            {permButtons.map(pb => {
-                              const enabled = Boolean(perms[pb.key])
-                              if (isAdmin) {
-                                return (
-                                  <button
-                                    key={pb.key}
-                                    type="button"
-                                    onClick={() => handleToggleEquipmentPermission(u, pb.key, pb.label)}
-                                    title={`คลิกเพื่อ${enabled ? 'ปิด' : 'เปิด'}สิทธิ์${pb.label}`}
-                                    className={`px-2 py-0.5 rounded-lg text-[11px] font-bold border transition-all whitespace-nowrap ${
-                                      enabled
-                                        ? `${pb.activeCls} hover:opacity-85`
-                                        : 'bg-gray-50 text-gray-400 border-gray-200 hover:border-gray-300 hover:text-gray-600'
-                                    }`}
-                                  >
-                                    {enabled ? '✓ ' : ''}{pb.short}
-                                  </button>
-                                )
-                              }
+                          <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-500 font-medium text-[11px] border border-slate-200">
+                            ไม่มีแผนกที่รับผิดชอบ
+                          </span>
+                        )}
+                      </div>
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-slate-500">
+                        {u.position && (
+                          <span className="inline-flex items-center gap-1 text-blue-700 font-semibold">
+                            <Briefcase className="w-3 h-3 text-blue-500 flex-shrink-0" />
+                            <span className="truncate">{u.position}</span>
+                          </span>
+                        )}
+                        <span className="inline-flex items-center gap-1 text-slate-500 min-w-0">
+                          <MapPin className="w-3 h-3 text-slate-400 flex-shrink-0" />
+                          <span className="truncate">{u.responsibleArea || 'ไม่ระบุพื้นที่'}</span>
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Col 3: Uniform 2x2 Permissions Grid */}
+                    <div className="lg:col-span-4">
+                      {u.role === 'admin' ? (
+                        <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-purple-50 text-purple-700 border border-purple-200 text-xs font-bold whitespace-nowrap">
+                          <Shield className="w-3.5 h-3.5" />
+                          <span>ครบทุกสิทธิ์ (Admin)</span>
+                        </div>
+                      ) : (
+                        <div className="grid grid-cols-2 gap-1.5">
+                          {permButtons.map(pb => {
+                            const enabled = Boolean(perms[pb.key])
+                            if (isAdmin) {
                               return (
-                                <span
+                                <button
                                   key={pb.key}
-                                  className={`px-2 py-0.5 rounded-lg text-[11px] font-semibold border whitespace-nowrap ${
-                                    enabled ? pb.activeCls : 'bg-gray-50 text-gray-400 border-gray-200'
+                                  type="button"
+                                  onClick={() => handleToggleEquipmentPermission(u, pb.key, pb.label)}
+                                  title={`คลิกเพื่อ${enabled ? 'ปิด' : 'เปิด'}สิทธิ์${pb.label}`}
+                                  className={`h-8 px-2.5 rounded-xl text-[11px] font-bold border transition-all inline-flex items-center justify-center gap-1 whitespace-nowrap ${
+                                    enabled
+                                      ? `${pb.activeCls} hover:opacity-85`
+                                      : 'bg-slate-50 text-slate-400 border-slate-200 hover:border-slate-300 hover:text-slate-600'
                                   }`}
                                 >
-                                  {enabled ? '✓ ' : ''}{pb.short}
-                                </span>
+                                  {enabled ? (
+                                    <Check className="w-3 h-3 flex-shrink-0 stroke-[2.5]" />
+                                  ) : (
+                                    <span className="w-1.5 h-1.5 rounded-full bg-slate-300 flex-shrink-0" />
+                                  )}
+                                  <span>{pb.short}</span>
+                                </button>
                               )
-                            })}
-                          </div>
-                        )}
-                      </td>
-                      <td className="p-3 text-center">
-                        <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${
-                          u.isActive ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'
+                            }
+                            return (
+                              <span
+                                key={pb.key}
+                                className={`h-8 px-2.5 rounded-xl text-[11px] font-semibold border inline-flex items-center justify-center gap-1 whitespace-nowrap ${
+                                  enabled ? pb.activeCls : 'bg-slate-50 text-slate-400 border-slate-200'
+                                }`}
+                              >
+                                {enabled && <Check className="w-3 h-3 flex-shrink-0" />}
+                                <span>{pb.short}</span>
+                              </span>
+                            )
+                          })}
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Col 4: Status & Action Buttons aligned horizontally */}
+                    {isAdmin && (
+                      <div className="lg:col-span-1 flex items-center justify-between lg:justify-end gap-1.5 pt-2 lg:pt-0 border-t lg:border-t-0 border-slate-100">
+                        <span className={`lg:hidden inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-bold ${
+                          u.isActive ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-rose-50 text-rose-700 border border-rose-200'
                         }`}>
-                          {u.isActive ? 'ปกติ' : 'ระงับ'}
+                          {u.isActive ? '● ใช้งานปกติ' : '● ระงับใช้งาน'}
                         </span>
-                      </td>
-                      {isAdmin && (
-                        <td className="p-3 text-right space-x-1">
+                        <div className="flex items-center gap-1.5 ml-auto">
                           <button
+                            type="button"
                             onClick={() => setUserModal({ mode: 'edit', data: u })}
-                            className="p-1.5 hover:bg-blue-50 text-blue-600 rounded-lg"
+                            className="p-2 rounded-xl border border-slate-200 bg-white hover:bg-blue-50 hover:border-blue-200 text-slate-600 hover:text-blue-600 transition-colors"
                             title="แก้ไขข้อมูลและสิทธิ์"
+                            aria-label="แก้ไขข้อมูลและสิทธิ์"
                           >
-                            <Pencil className="w-4 h-4" />
+                            <Pencil className="w-3.5 h-3.5" />
                           </button>
                           <button
+                            type="button"
                             onClick={() => handleToggleUserStatus(u)}
-                            className={`p-1.5 rounded-lg ${
-                              u.isActive ? 'hover:bg-red-50 text-red-600' : 'hover:bg-green-50 text-green-600'
+                            className={`p-2 rounded-xl border transition-colors ${
+                              u.isActive
+                                ? 'border-slate-200 bg-white hover:bg-rose-50 hover:border-rose-200 text-slate-500 hover:text-rose-600'
+                                : 'border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-700'
                             }`}
                             title={u.isActive ? 'ระงับการใช้งาน' : 'เปิดใช้งาน'}
+                            aria-label={u.isActive ? 'ระงับการใช้งาน' : 'เปิดใช้งาน'}
                           >
-                            {u.isActive ? <UserX className="w-4 h-4" /> : <UserCheck className="w-4 h-4" />}
+                            {u.isActive ? <UserX className="w-3.5 h-3.5" /> : <UserCheck className="w-3.5 h-3.5" />}
                           </button>
-                        </td>
-                      )}
-                    </tr>
-                    )
-                  })}
-                </tbody>
-              </table>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )
+              })}
             </div>
           )}
         </div>
