@@ -147,9 +147,10 @@ const TABLE_SPECS = {
       frequency:    { col: 'frequency',     type: 'nvarchar', max: 20 },
       optionStyle:  { col: 'option_style',  type: 'nvarchar', max: 30 },
       allowNa:      { col: 'allow_na',      type: 'bit' },
-      requirePhoto: { col: 'require_photo', type: 'bit' },
-      description:  { col: 'description',   type: 'nvarchar', max: 255 },
-      items:        { col: 'items_json',    type: 'json' },
+      requirePhoto:      { col: 'require_photo',       type: 'bit' },
+      description:       { col: 'description',         type: 'nvarchar', max: 255 },
+      items:             { col: 'items_json',          type: 'json' },
+      itemPhotoRequired: { col: 'item_photo_required', type: 'json' },
       sortOrder:    { col: 'sort_order',    type: 'int' },
       isActive:     { col: 'is_active',     type: 'bit' },
       updatedBy:    { col: 'updated_by',    type: 'nvarchar', max: 150 },
@@ -541,6 +542,7 @@ class AzureSqlTable {
       if (data.requirePhoto === undefined) data.requirePhoto = true;
       if (data.description === undefined) data.description = '';
       if (!Array.isArray(data.items)) data.items = [];
+      if (!Array.isArray(data.itemPhotoRequired)) data.itemPhotoRequired = [];
       if (data.sortOrder === undefined) data.sortOrder = 100;
       if (data.isActive === undefined) data.isActive = true;
       if (data.updatedBy === undefined) data.updatedBy = '';

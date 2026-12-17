@@ -176,6 +176,16 @@ class AzureBlobStorageService {
     if (Array.isArray(copy.photosAfter)) {
       copy.photosAfter = this.signPhotoUrls(copy.photosAfter);
     }
+    if (Array.isArray(copy.checklist)) {
+      copy.checklist = copy.checklist.map((entry) => {
+        if (!entry || typeof entry !== 'object') return entry;
+        const plain = typeof entry.toObject === 'function' ? entry.toObject() : entry;
+        if (Array.isArray(plain.photos) && plain.photos.length > 0) {
+          return { ...plain, photos: this.signPhotoUrls(plain.photos) };
+        }
+        return plain;
+      });
+    }
     if (copy.equipment && typeof copy.equipment === 'object') {
       copy.equipment = this.signEquipmentPhotos(copy.equipment);
     }

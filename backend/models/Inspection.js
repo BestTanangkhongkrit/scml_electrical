@@ -7,7 +7,8 @@ const checklistItemSchema = new mongoose.Schema({
     enum: ['pass', 'fail', 'na'],
     required: true
   },
-  note: { type: String, default: '' }
+  note: { type: String, default: '' },
+  photos: { type: [String], default: [] }
 }, { _id: false });
 
 const inspectionSchema = new mongoose.Schema({

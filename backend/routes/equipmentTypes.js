@@ -186,6 +186,7 @@ router.post('/:id/reset', protect, authorize('admin'), async (req, res) => {
         requirePhoto: defaults.requirePhoto,
         description: defaults.description,
         items: defaults.items,
+        itemPhotoRequired: defaults.itemPhotoRequired,
         isActive: true,
         updatedBy: req.user.name || ''
       },

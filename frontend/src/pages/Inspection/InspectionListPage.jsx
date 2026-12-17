@@ -9,7 +9,12 @@ import ReinspectConfirmModal from '../../components/ReinspectConfirmModal'
 import CrossDeptInspectModal, { isCrossDeptEquipment } from '../../components/CrossDeptInspectModal'
 import EquipmentPhotoViewerModal from '../../components/EquipmentPhotoViewerModal'
 import InspectionPhotoPair from '../../components/InspectionPhotoPair'
-import { buildMonthlyInspectionMap, getInspectionEquipId, getInspectionActivityMs } from '../../utils/inspectionStatus'
+import {
+  buildMonthlyInspectionMap,
+  getInspectionEquipId,
+  getInspectionActivityMs,
+  collectInspectionPhotos
+} from '../../utils/inspectionStatus'
 import { formatDate, getCurrentMonth, formatMonth } from '../../utils/constants'
 import { useDepartments } from '../../contexts/DepartmentContext'
 import {
@@ -130,11 +135,13 @@ function InspectionDetailModal({ item, latestInspectPhotos = null, isAdmin, onPr
           {/* Checklist results */}
           <div>
             <h3 className="font-bold text-gray-800 text-sm mb-2.5">รายการตรวจสอบ ({item.checklist?.length || 0} ข้อ):</h3>
-            <div className="space-y-1.5">
-              {item.checklist?.map((c, i) => (
+            <div className="space-y-2">
+              {item.checklist?.map((c, i) => {
+                const itemPhotos = Array.isArray(c?.photos) ? c.photos.filter(Boolean) : []
+                return (
                 <div
                   key={i}
-                  className={`flex items-center justify-between p-2.5 rounded-xl text-xs sm:text-sm border ${
+                  className={`p-2.5 rounded-xl text-xs sm:text-sm border space-y-2 ${
                     c.status === 'pass'
                       ? 'bg-green-50/60 border-green-100 text-green-900'
                       : c.status === 'fail'
@@ -142,14 +149,40 @@ function InspectionDetailModal({ item, latestInspectPhotos = null, isAdmin, onPr
                       : 'bg-gray-50 border-gray-100 text-gray-600'
                   }`}
                 >
-                  <span className="font-medium pr-2">{c.item}</span>
-                  <span className={`font-bold px-2 py-0.5 rounded-lg text-xs flex-shrink-0 ${
-                    c.status === 'pass' ? 'bg-green-600 text-white' : c.status === 'fail' ? 'bg-red-600 text-white' : 'bg-gray-300 text-gray-700'
-                  }`}>
-                    {c.status === 'pass' ? 'ผ่าน' : c.status === 'fail' ? 'ไม่ผ่าน' : 'N/A'}
-                  </span>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-medium pr-2">{i + 1}. {c.item}</span>
+                    <span className={`font-bold px-2 py-0.5 rounded-lg text-xs flex-shrink-0 ${
+                      c.status === 'pass' ? 'bg-green-600 text-white' : c.status === 'fail' ? 'bg-red-600 text-white' : 'bg-gray-300 text-gray-700'
+                    }`}>
+                      {c.status === 'pass' ? 'ผ่าน' : c.status === 'fail' ? 'ไม่ผ่าน' : 'N/A'}
+                    </span>
+                  </div>
+                  {c.note && (
+                    <div className="text-xs text-red-700 bg-white/85 border border-red-200/70 rounded-lg px-2 py-1">
+                      หมายเหตุ: {c.note}
+                    </div>
+                  )}
+                  {itemPhotos.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5 pt-0.5">
+                      {itemPhotos.map((src, pi) => {
+                        const resolved = resolveAssetUrl(src)
+                        return (
+                          <button
+                            key={pi}
+                            type="button"
+                            onClick={() => onPreviewPhoto?.(itemPhotos, `${equipName} — ข้อที่ ${i + 1}`)}
+                            className="w-16 h-16 rounded-lg overflow-hidden border border-gray-200 bg-white hover:opacity-90 transition-opacity"
+                            title="คลิกเพื่อดูรูปขนาดใหญ่"
+                          >
+                            <img src={resolved} alt={`${c.item}-${pi + 1}`} className="w-full h-full object-cover" />
+                          </button>
+                        )
+                      })}
+                    </div>
+                  )}
                 </div>
-              ))}
+                )
+              })}
             </div>
           </div>
 
@@ -179,7 +212,7 @@ function InspectionDetailModal({ item, latestInspectPhotos = null, isAdmin, onPr
               latestInspectionPhotos={
                 Array.isArray(latestInspectPhotos) && latestInspectPhotos.length > 0
                   ? latestInspectPhotos
-                  : ((item.photosAfter?.length > 0 ? item.photosAfter : item.photosBefore) || [])
+                  : collectInspectionPhotos(item)
               }
               onPreview={(photos, label) => onPreviewPhoto?.(photos, `${equipName} (${label})`)}
             />
@@ -187,7 +220,7 @@ function InspectionDetailModal({ item, latestInspectPhotos = null, isAdmin, onPr
             {/* After Photos (Primary Gallery) */}
             {item.photosAfter?.length > 0 ? (
               <div className="space-y-1.5 pt-1">
-                <div className="text-xs font-semibold text-gray-700">📷 ภาพถ่ายการตรวจทั้งหมด ({item.photosAfter.length} ภาพ):</div>
+                <div className="text-xs font-semibold text-gray-700">📷 ภาพถ่ายการตรวจเพิ่มเติม ({item.photosAfter.length} ภาพ):</div>
                 <div className="grid grid-cols-3 gap-2">
                   {item.photosAfter.map((src, i) => {
                     const resolved = resolveAssetUrl(src)
@@ -198,6 +231,10 @@ function InspectionDetailModal({ item, latestInspectPhotos = null, isAdmin, onPr
                     )
                   })}
                 </div>
+              </div>
+            ) : collectInspectionPhotos(item).length > 0 ? (
+              <div className="text-xs text-blue-700 bg-blue-50/70 border border-blue-100 rounded-xl px-3 py-2">
+                📷 มีภาพถ่ายประกอบรายข้อทั้งหมด {collectInspectionPhotos(item).length} ภาพ (ดูรายข้อได้ที่รายการตรวจสอบด้านบน)
               </div>
             ) : (!item.photosBefore || item.photosBefore.length === 0) ? (
               <div className="text-xs text-gray-400 italic">ยังไม่มีภาพถ่ายจากการตรวจในรายการนี้</div>
@@ -367,7 +404,7 @@ export default function InspectionListPage() {
 
   const currentMonthMap = buildMonthlyInspectionMap(currentMonthInsps)
 
-  // Latest inspection photo map per equipment (prioritizing newest photosAfter, fallback legacy photosBefore)
+  // Latest inspection photo map per equipment (prioritizing photosAfter, per-item checklist photos, or legacy photosBefore)
   const latestPhotoByEquip = new Map()
   const sortedPhotoCandidates = [...currentMonthInsps].sort(
     (a, b) => getInspectionActivityMs(b) - getInspectionActivityMs(a)
@@ -375,9 +412,7 @@ export default function InspectionListPage() {
   for (const log of sortedPhotoCandidates) {
     const eqId = getInspectionEquipId(log)
     if (!eqId || latestPhotoByEquip.has(eqId)) continue
-    const afterPhotos = Array.isArray(log.photosAfter) ? log.photosAfter.filter(Boolean) : []
-    const beforePhotos = Array.isArray(log.photosBefore) ? log.photosBefore.filter(Boolean) : []
-    const photos = afterPhotos.length > 0 ? afterPhotos : beforePhotos
+    const photos = collectInspectionPhotos(log)
     if (photos.length > 0) {
       latestPhotoByEquip.set(eqId, photos)
     }
@@ -386,10 +421,7 @@ export default function InspectionListPage() {
     const eqId = getInspectionEquipId(item)
     const fromEquipMap = eqId ? latestPhotoByEquip.get(eqId) : null
     if (fromEquipMap && fromEquipMap.length > 0) return fromEquipMap
-    const rowAfter = Array.isArray(item?.photosAfter) ? item.photosAfter.filter(Boolean) : []
-    if (rowAfter.length > 0) return rowAfter
-    const rowBefore = Array.isArray(item?.photosBefore) ? item.photosBefore.filter(Boolean) : []
-    return rowBefore
+    return collectInspectionPhotos(item)
   }
 
   const pickerTodayDate = getBangkokTodayDate()

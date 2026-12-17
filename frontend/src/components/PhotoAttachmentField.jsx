@@ -100,6 +100,7 @@ export async function prepareValidCompressedImages(fileList, currentTotal, maxPh
 export default function PhotoAttachmentField({
   label,
   required = false,
+  compact = false,
   existingPhotos = [],
   newPhotoPreviews = [],
   maxPhotos = MAX_UPLOAD_PHOTOS,
@@ -148,10 +149,10 @@ export default function PhotoAttachmentField({
       </div>
 
       {totalPhotos < maxPhotos && (
-        <div className="border-2 border-dashed border-blue-200 bg-blue-50/40 rounded-2xl p-3.5 space-y-2">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+        <div className={`border-2 border-dashed border-blue-200 bg-blue-50/40 rounded-2xl ${compact ? 'p-2.5 space-y-1.5' : 'p-3.5 space-y-2'}`}>
+          <div className={`grid gap-2 ${compact ? 'grid-cols-2' : 'grid-cols-1 sm:grid-cols-2'}`}>
             <label
-              className={`relative flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition-colors shadow-xs ${
+              className={`relative flex items-center justify-center gap-1.5 px-3 ${compact ? 'py-2' : 'py-2.5'} rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition-colors shadow-xs ${
                 compressing ? 'opacity-60 cursor-wait' : 'cursor-pointer'
               }`}
             >
@@ -160,7 +161,7 @@ export default function PhotoAttachmentField({
               ) : (
                 <Camera className="w-4 h-4 flex-shrink-0" />
               )}
-              <span>{compressing ? 'กำลังย่อขนาดรูปภาพ...' : cameraLabel}</span>
+              <span className="truncate">{compressing ? 'กำลังย่อขนาด...' : cameraLabel}</span>
               <input
                 type="file"
                 accept="image/*"
@@ -171,7 +172,7 @@ export default function PhotoAttachmentField({
               />
             </label>
             <label
-              className={`relative flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl bg-white hover:bg-gray-50 text-gray-700 border border-gray-300 text-xs font-bold transition-colors ${
+              className={`relative flex items-center justify-center gap-1.5 px-3 ${compact ? 'py-2' : 'py-2.5'} rounded-xl bg-white hover:bg-gray-50 text-gray-700 border border-gray-300 text-xs font-bold transition-colors ${
                 compressing ? 'opacity-60 cursor-wait' : 'cursor-pointer'
               }`}
             >
@@ -180,7 +181,7 @@ export default function PhotoAttachmentField({
               ) : (
                 <Upload className="w-4 h-4 text-blue-600 flex-shrink-0" />
               )}
-              <span>{compressing ? 'กำลังประมวลผล...' : uploadLabel}</span>
+              <span className="truncate">{compressing ? 'กำลังประมวลผล...' : uploadLabel}</span>
               <input
                 type="file"
                 accept="image/*"
@@ -204,7 +205,7 @@ export default function PhotoAttachmentField({
               <img
                 src={resolveAssetUrl(src)}
                 alt={`รูปเดิม ${i + 1}`}
-                className="w-full h-20 object-cover"
+                className={`w-full ${compact ? 'h-16' : 'h-20'} object-cover`}
               />
               <span className="absolute bottom-1 left-1 px-1.5 py-0.5 rounded bg-black/60 text-white text-[9px] font-semibold">
                 เดิม
@@ -225,7 +226,7 @@ export default function PhotoAttachmentField({
               <img
                 src={src}
                 alt={`รูปใหม่ ${i + 1}`}
-                className="w-full h-20 object-cover"
+                className={`w-full ${compact ? 'h-16' : 'h-20'} object-cover`}
               />
               <span className="absolute bottom-1 left-1 px-1.5 py-0.5 rounded bg-blue-600/90 text-white text-[9px] font-semibold">
                 ใหม่

@@ -6,6 +6,29 @@ export function getInspectionEquipId(insp) {
   return String(insp.equipment)
 }
 
+export function collectInspectionPhotos(insp) {
+  if (!insp || typeof insp !== 'object') return []
+  const seen = new Set()
+  const out = []
+  const pushUrl = (u) => {
+    if (!u || typeof u !== 'string') return
+    if (!seen.has(u)) {
+      seen.add(u)
+      out.push(u)
+    }
+  }
+  if (Array.isArray(insp.photosAfter)) insp.photosAfter.forEach(pushUrl)
+  if (Array.isArray(insp.checklist)) {
+    for (const c of insp.checklist) {
+      if (Array.isArray(c?.photos)) c.photos.forEach(pushUrl)
+    }
+  }
+  if (out.length === 0 && Array.isArray(insp.photosBefore)) {
+    insp.photosBefore.forEach(pushUrl)
+  }
+  return out
+}
+
 function parseMs(val) {
   if (!val) return 0
   const ms = Date.parse(val)

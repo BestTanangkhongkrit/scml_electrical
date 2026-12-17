@@ -9,7 +9,7 @@ import InspectionEditHistoryBox from '../../components/InspectionEditHistoryBox'
 import ReinspectConfirmModal from '../../components/ReinspectConfirmModal'
 import CrossDeptInspectModal, { isCrossDeptEquipment } from '../../components/CrossDeptInspectModal'
 import InspectionPhotoPair from '../../components/InspectionPhotoPair'
-import { buildMonthlyInspectionMap } from '../../utils/inspectionStatus'
+import { buildMonthlyInspectionMap, collectInspectionPhotos } from '../../utils/inspectionStatus'
 import { formatDate, getCurrentMonth } from '../../utils/constants'
 import { useDepartments } from '../../contexts/DepartmentContext'
 import { getUserEquipmentPermissions } from '../../utils/permissions'
@@ -827,6 +827,8 @@ function EquipmentHistoryModal({ eq, onClose, onPreviewPhoto, onChanged }) {
           ) : (
             history.map(item => {
               const wasMoved = item.equipmentAssetId && item.equipmentAssetId !== eq.assetId
+              const itemChecklist = Array.isArray(item.checklist) ? item.checklist : []
+              const logPhotos = collectInspectionPhotos(item)
               return (
                 <div key={item._id || item.id} className="p-4 rounded-2xl border border-gray-200 bg-gray-50/70 space-y-2 text-xs">
                   <div className="flex items-center justify-between gap-2">
@@ -889,6 +891,69 @@ function EquipmentHistoryModal({ eq, onClose, onPreviewPhoto, onChanged }) {
                     <div className="text-red-700 bg-red-50 border border-red-200 rounded-xl p-2">
                       ข้อบกพร่อง: {item.defectDescription || '-'} ({item.repairStatus === 'repaired' ? 'ซ่อมแซมแล้ว' : 'รอการซ่อม'})
                     </div>
+                  )}
+                  {logPhotos.length > 0 && (
+                    <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                      {logPhotos.slice(0, 6).map((src, pi) => (
+                        <button
+                          key={pi}
+                          type="button"
+                          onClick={() => onPreviewPhoto?.({ ...eq, name: `${eq.name} (${item.inspectionMonth})`, photos: logPhotos }, pi)}
+                          className="w-12 h-12 rounded-lg overflow-hidden border border-gray-200 bg-white hover:opacity-90 transition-opacity"
+                          title="ดูภาพถ่ายการตรวจ"
+                        >
+                          <img src={resolveAssetUrl(src)} alt={`insp-${pi + 1}`} className="w-full h-full object-cover" />
+                        </button>
+                      ))}
+                      {logPhotos.length > 6 && (
+                        <button
+                          type="button"
+                          onClick={() => onPreviewPhoto?.({ ...eq, name: `${eq.name} (${item.inspectionMonth})`, photos: logPhotos }, 6)}
+                          className="w-12 h-12 rounded-lg border border-gray-200 bg-white text-[11px] font-bold text-gray-600 hover:bg-gray-100"
+                        >
+                          +{logPhotos.length - 6}
+                        </button>
+                      )}
+                    </div>
+                  )}
+                  {itemChecklist.length > 0 && (
+                    <details className="rounded-xl bg-white border border-gray-200/80 px-2.5 py-1.5">
+                      <summary className="cursor-pointer font-semibold text-[11px] text-gray-700 select-none">
+                        ดูผลเช็กลิสต์และรูปรายข้อ ({itemChecklist.length} ข้อ)
+                      </summary>
+                      <div className="mt-2 space-y-1.5">
+                        {itemChecklist.map((c, ci) => {
+                          const cPhotos = Array.isArray(c?.photos) ? c.photos.filter(Boolean) : []
+                          return (
+                            <div key={ci} className="p-2 rounded-lg bg-gray-50 border border-gray-100 space-y-1.5">
+                              <div className="flex items-start justify-between gap-2">
+                                <span className="text-[11px] text-gray-800">{ci + 1}. {c.item}</span>
+                                <span className={`px-1.5 py-0.5 rounded font-bold text-[10px] flex-shrink-0 ${
+                                  c.status === 'pass' ? 'bg-green-100 text-green-700' : c.status === 'fail' ? 'bg-red-100 text-red-700' : 'bg-gray-200 text-gray-700'
+                                }`}>
+                                  {c.status === 'pass' ? 'ผ่าน' : c.status === 'fail' ? 'ไม่ผ่าน' : 'N/A'}
+                                </span>
+                              </div>
+                              {c.note && <div className="text-[11px] text-red-600">หมายเหตุ: {c.note}</div>}
+                              {cPhotos.length > 0 && (
+                                <div className="flex flex-wrap gap-1.5">
+                                  {cPhotos.map((src, pi) => (
+                                    <button
+                                      key={pi}
+                                      type="button"
+                                      onClick={() => onPreviewPhoto?.({ ...eq, name: `${eq.name} — ข้อที่ ${ci + 1}`, photos: cPhotos }, pi)}
+                                      className="w-12 h-12 rounded-lg overflow-hidden border border-gray-200 bg-white hover:opacity-90"
+                                    >
+                                      <img src={resolveAssetUrl(src)} alt={`item-${ci + 1}-${pi + 1}`} className="w-full h-full object-cover" />
+                                    </button>
+                                  ))}
+                                </div>
+                              )}
+                            </div>
+                          )
+                        })}
+                      </div>
+                    </details>
                   )}
                   <InspectionEditHistoryBox editHistory={item.editHistory} compact />
                 </div>
@@ -1459,9 +1524,7 @@ export default function EquipmentPage() {
             const isPassChecked = latestInsp?.overallResult !== 'fail'
             const isCrossDept = isCrossDeptEquipment(user, eq)
             const eqPhotos = Array.isArray(eq.photos) ? eq.photos.filter(Boolean) : []
-            const latestAfterPhotos = Array.isArray(latestInsp?.photosAfter) && latestInsp.photosAfter.length > 0
-              ? latestInsp.photosAfter.filter(Boolean)
-              : (Array.isArray(latestInsp?.photosBefore) ? latestInsp.photosBefore.filter(Boolean) : [])
+            const latestAfterPhotos = collectInspectionPhotos(latestInsp)
 
             return (
             <div

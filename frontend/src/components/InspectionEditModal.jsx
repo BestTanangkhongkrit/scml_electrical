@@ -36,9 +36,16 @@ export default function InspectionEditModal({ item, onClose, onSaved }) {
     item?.inspectionFrequency === 'daily' || isDailyEquipment({ type: equipType })
   )
 
+  const MAX_ITEM_PHOTOS = 5
+
   const [checklist, setChecklist] = useState(() =>
     Array.isArray(item?.checklist)
-      ? item.checklist.map(c => ({ item: c.item || '', status: c.status || 'pass', note: c.note || '' }))
+      ? item.checklist.map(c => ({
+          item: c.item || '',
+          status: c.status || 'pass',
+          note: c.note || '',
+          photos: Array.isArray(c.photos) ? c.photos.filter(Boolean) : []
+        }))
       : []
   )
   const [responsibleArea, setResponsibleArea] = useState(item?.responsibleArea || '')
@@ -60,8 +67,11 @@ export default function InspectionEditModal({ item, onClose, onSaved }) {
   const [newPhotoPreviews, setNewPhotoPreviews] = useState([])
   const [photosDirty, setPhotosDirty] = useState(false)
   const [compressingPhotos, setCompressingPhotos] = useState(false)
+  const [itemPhotoPreviews, setItemPhotoPreviews] = useState({})
+  const [itemCompressing, setItemCompressing] = useState({})
   const previewUrlsRef = useRef([])
   const newPhotoFilesRef = useRef([])
+  const itemPhotoFilesRef = useRef({})
   const [saving, setSaving] = useState(false)
 
   useEffect(() => {
@@ -119,10 +129,63 @@ export default function InspectionEditModal({ item, onClose, onSaved }) {
     setNewPhotoPreviews(prev => prev.filter((_, i) => i !== index))
   }
 
+  const anyItemCompressing = Object.values(itemCompressing).some(Boolean)
+  const isAnyCompressing = compressingPhotos || anyItemCompressing
+  const totalNewItemPhotoFiles = checklist.reduce(
+    (sum, _, i) => sum + ((itemPhotoFilesRef.current[i] || []).length),
+    0
+  )
+
+  const handleItemPhotoSelect = async (idx, files) => {
+    const existingItemPhotos = Array.isArray(checklist[idx]?.photos) ? checklist[idx].photos : []
+    const currentNew = itemPhotoFilesRef.current[idx] || []
+    const accepted = await prepareValidCompressedImages(
+      files,
+      existingItemPhotos.length + currentNew.length,
+      MAX_ITEM_PHOTOS
+    )
+    if (accepted.length === 0) return
+    const urls = accepted.map(file => URL.createObjectURL(file))
+    previewUrlsRef.current.push(...urls)
+    itemPhotoFilesRef.current = {
+      ...itemPhotoFilesRef.current,
+      [idx]: [...currentNew, ...accepted]
+    }
+    setItemPhotoPreviews(prev => ({
+      ...prev,
+      [idx]: [...(prev[idx] || []), ...urls]
+    }))
+  }
+
+  const handleRemoveExistingItemPhoto = (idx, photoIndex) => {
+    setChecklist(prev =>
+      prev.map((c, i) =>
+        i === idx
+          ? { ...c, photos: (Array.isArray(c.photos) ? c.photos : []).filter((_, pi) => pi !== photoIndex) }
+          : c
+      )
+    )
+  }
+
+  const handleRemoveNewItemPhoto = (idx, photoIndex) => {
+    const urls = itemPhotoPreviews[idx] || []
+    const urlToRevoke = urls[photoIndex]
+    if (urlToRevoke) {
+      URL.revokeObjectURL(urlToRevoke)
+      previewUrlsRef.current = previewUrlsRef.current.filter(u => u !== urlToRevoke)
+    }
+    const nextFiles = (itemPhotoFilesRef.current[idx] || []).filter((_, i) => i !== photoIndex)
+    itemPhotoFilesRef.current = { ...itemPhotoFilesRef.current, [idx]: nextFiles }
+    setItemPhotoPreviews(prev => ({
+      ...prev,
+      [idx]: (prev[idx] || []).filter((_, i) => i !== photoIndex)
+    }))
+  }
+
   const handleSubmit = async (e) => {
     e.preventDefault()
 
-    if (compressingPhotos) {
+    if (isAnyCompressing) {
       toast.error('กรุณารอการย่อขนาดรูปภาพสักครู่')
       return
     }
@@ -140,7 +203,10 @@ export default function InspectionEditModal({ item, onClose, onSaved }) {
 
       let res
       const filesToSend = newPhotoFilesRef.current
-      if (photosDirty || filesToSend.length > 0) {
+      const itemCounts = checklist.map((_, i) => (itemPhotoFilesRef.current[i] || []).length)
+      const hasNewItemPhotos = itemCounts.some(c => c > 0)
+
+      if (photosDirty || filesToSend.length > 0 || hasNewItemPhotos) {
         const fd = new FormData()
         fd.append('checklist', JSON.stringify(checklist))
         fd.append('responsibleArea', responsibleArea)
@@ -150,9 +216,18 @@ export default function InspectionEditModal({ item, onClose, onSaved }) {
         fd.append('repairStatus', hasAnyFail ? repairStatus : 'none')
         fd.append('notes', notes)
         fd.append('editReason', editReason)
-        fd.append('photosUpdated', 'true')
-        fd.append('existingPhotosAfter', JSON.stringify(existingPhotos))
-        filesToSend.forEach(file => fd.append('photosAfter', file))
+        if (photosDirty || filesToSend.length > 0) {
+          fd.append('photosUpdated', 'true')
+          fd.append('existingPhotosAfter', JSON.stringify(existingPhotos))
+          filesToSend.forEach(file => fd.append('photosAfter', file))
+        }
+        if (hasNewItemPhotos) {
+          fd.append('itemPhotoCounts', JSON.stringify(itemCounts))
+          checklist.forEach((_, i) => {
+            const list = itemPhotoFilesRef.current[i] || []
+            list.forEach(file => fd.append('itemPhotos', file))
+          })
+        }
 
         res = await api.put(`/inspections/${inspId}`, fd)
       } else {
@@ -315,6 +390,23 @@ export default function InspectionEditModal({ item, onClose, onSaved }) {
                       onChange={e => setCheckNote(idx, e.target.value)}
                     />
                   )}
+                  {(c.status !== 'na' || (Array.isArray(c.photos) && c.photos.length > 0) || (itemPhotoPreviews[idx] || []).length > 0) && (
+                    <div className="pt-1 border-t border-gray-200/70">
+                      <PhotoAttachmentField
+                        compact
+                        label={`รูปภาพข้อที่ ${idx + 1} (${(c.photos?.length || 0) + (itemPhotoPreviews[idx]?.length || 0)}/${MAX_ITEM_PHOTOS})`}
+                        existingPhotos={c.photos || []}
+                        newPhotoPreviews={itemPhotoPreviews[idx] || []}
+                        maxPhotos={MAX_ITEM_PHOTOS}
+                        cameraLabel="ถ่ายรูปข้อนี้"
+                        uploadLabel="เลือกรูปข้อนี้"
+                        onSelectFiles={(files) => handleItemPhotoSelect(idx, files)}
+                        onRemoveExisting={(pi) => handleRemoveExistingItemPhoto(idx, pi)}
+                        onRemoveNew={(pi) => handleRemoveNewItemPhoto(idx, pi)}
+                        onCompressingChange={(busy) => setItemCompressing(prev => ({ ...prev, [idx]: busy }))}
+                      />
+                    </div>
+                  )}
                 </div>
               ))}
             </div>
@@ -395,9 +487,9 @@ export default function InspectionEditModal({ item, onClose, onSaved }) {
             <button type="button" onClick={onClose} className="btn-secondary flex-1 py-2.5 text-sm">
               ยกเลิก
             </button>
-            <button type="submit" disabled={saving || compressingPhotos} className="btn-primary flex-1 py-2.5 text-sm flex items-center justify-center gap-1.5 disabled:opacity-50">
+            <button type="submit" disabled={saving || isAnyCompressing} className="btn-primary flex-1 py-2.5 text-sm flex items-center justify-center gap-1.5 disabled:opacity-50">
               <CheckCircle className="w-4 h-4" />
-              {compressingPhotos ? 'กำลังย่อขนาดรูปภาพ...' : saving ? (newPhotoFiles.length > 0 ? 'กำลังอัปโหลดรูปและบันทึก...' : 'กำลังบันทึก...') : 'บันทึกการแก้ไข'}
+              {isAnyCompressing ? 'กำลังย่อขนาดรูปภาพ...' : saving ? ((newPhotoFiles.length > 0 || totalNewItemPhotoFiles > 0) ? 'กำลังอัปโหลดรูปและบันทึก...' : 'กำลังบันทึก...') : 'บันทึกการแก้ไข'}
             </button>
           </div>
         </form>

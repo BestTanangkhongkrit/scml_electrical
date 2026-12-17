@@ -209,6 +209,7 @@ BEGIN
         require_photo BIT NOT NULL CONSTRAINT DF_eq_types_req_photo DEFAULT 1,
         description NVARCHAR(255) NULL CONSTRAINT DF_eq_types_desc DEFAULT N'',
         items_json NVARCHAR(MAX) NOT NULL CONSTRAINT DF_eq_types_items DEFAULT N'[]',
+        item_photo_required NVARCHAR(MAX) NULL CONSTRAINT DF_eq_types_item_photo DEFAULT N'[]',
         sort_order INT NOT NULL CONSTRAINT DF_eq_types_sort DEFAULT 100,
         is_active BIT NOT NULL CONSTRAINT DF_eq_types_active DEFAULT 1,
         updated_by NVARCHAR(150) NULL CONSTRAINT DF_eq_types_upd_by DEFAULT N'',
@@ -225,6 +226,9 @@ IF COL_LENGTH(N'dbo.equipment_types', N'allow_na') IS NULL
 
 IF COL_LENGTH(N'dbo.equipment_types', N'require_photo') IS NULL
     ALTER TABLE dbo.equipment_types ADD require_photo BIT NOT NULL CONSTRAINT DF_eq_types_req_photo DEFAULT 1;
+
+IF COL_LENGTH(N'dbo.equipment_types', N'item_photo_required') IS NULL
+    ALTER TABLE dbo.equipment_types ADD item_photo_required NVARCHAR(MAX) NULL CONSTRAINT DF_eq_types_item_photo DEFAULT N'[]';
 
 -- 7. ตารางแผนกในโรงงานที่ Admin สามารถเพิ่มและแก้ไขชื่อได้ (Departments)
 IF OBJECT_ID(N'dbo.departments', N'U') IS NULL

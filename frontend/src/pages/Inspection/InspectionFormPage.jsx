@@ -7,14 +7,20 @@ import PhotoAttachmentField, { MAX_UPLOAD_PHOTOS, prepareValidCompressedImages }
 import CrossDeptInspectModal, { isCrossDeptEquipment } from '../../components/CrossDeptInspectModal'
 import toast from 'react-hot-toast'
 import {
-  Camera, CheckCircle, ArrowLeft, Image as ImageIcon,
+  Camera, CameraOff, CheckCircle, ArrowLeft, Image as ImageIcon,
   User, Building, MapPin, Zap, Tag, Cloud, AlertTriangle, AlertCircle, Clock, Calendar, RotateCcw
 } from 'lucide-react'
 import { formatDate } from '../../utils/constants'
 import { useDepartments } from '../../contexts/DepartmentContext'
-import { getChecklistForType, getDefaultChecklist } from '../../utils/checklists'
+import { getChecklistForType } from '../../utils/checklists'
 import { isDailyEquipment, getBangkokTodayDate, formatPdLocationLabel } from '../../utils/pdGroups'
 import { buildMonthlyInspectionMap } from '../../utils/inspectionStatus'
+
+const MAX_ITEM_PHOTOS = 3
+
+function isDefaultAudioItem(text = '') {
+  return /^\s*(?:ไม่มี)?เสียง(?:ผิดปกติ|ดัง|มอเตอร์)/i.test(String(text || '').trim())
+}
 
 export default function InspectionFormPage() {
   const { equipmentId } = useParams()
@@ -39,13 +45,21 @@ export default function InspectionFormPage() {
   const [responsibleAreaInput, setResponsibleAreaInput] = useState('')
 
   const [previewAfter, setPreviewAfter] = useState([])
-  const [compressingPhotos, setCompressingPhotos] = useState(false)
+  const [compressingCount, setCompressingCount] = useState(0)
+  const compressingPhotos = compressingCount > 0
   const previewUrlsRef = useRef([])
   const photosAfterRef = useRef([])
+  const [itemPhotos, setItemPhotos] = useState({}) // { [idx]: { files: File[], previews: string[] } }
+  const itemPhotosRef = useRef({})
+  const [optionalPhotoExpanded, setOptionalPhotoExpanded] = useState(() => new Set())
   const [photoViewerIndex, setPhotoViewerIndex] = useState(null)
   const [submitting, setSubmitting] = useState(false)
   const [crossDeptConfirmed, setCrossDeptConfirmed] = useState(() => Boolean(location.state?.confirmedCrossDept))
   const [crossDeptReason, setCrossDeptReason] = useState(() => location.state?.crossDepartmentReason || '')
+
+  const handleCompressingChange = (busy) => {
+    setCompressingCount(prev => Math.max(0, prev + (busy ? 1 : -1)))
+  }
 
   useEffect(() => {
     return () => {
@@ -71,10 +85,16 @@ export default function InspectionFormPage() {
         const dynamicItems = Array.isArray(tplRes?.data?.data) && tplRes.data.data.length > 0
           ? tplRes.data.data
           : getChecklistForType(eq.type, eq.name)
+        const itemPhotoFlags = Array.isArray(template?.itemPhotoRequired) ? template.itemPhotoRequired : []
+        const tplReqPhoto = template ? template.requirePhoto !== false : true
+
         setChecklist(dynamicItems.map((item, idx) => ({
           item: `${idx + 1}. ${item}`,
           status: '',
-          note: ''
+          note: '',
+          requirePhoto: typeof itemPhotoFlags[idx] === 'boolean'
+            ? itemPhotoFlags[idx]
+            : (tplReqPhoto && !isDefaultAudioItem(item))
         })))
       })
       .catch(() => {
@@ -161,6 +181,47 @@ export default function InspectionFormPage() {
     setPreviewAfter(prev => prev.filter((_, i) => i !== index))
   }
 
+  const handleItemPhotoSelect = async (idx, files) => {
+    const current = itemPhotosRef.current[idx] || { files: [], previews: [] }
+    const accepted = await prepareValidCompressedImages(files, current.files.length, MAX_ITEM_PHOTOS)
+    if (accepted.length === 0) return
+
+    const urls = accepted.map(f => URL.createObjectURL(f))
+    previewUrlsRef.current.push(...urls)
+    const nextEntry = {
+      files: [...current.files, ...accepted].slice(0, MAX_ITEM_PHOTOS),
+      previews: [...current.previews, ...urls].slice(0, MAX_ITEM_PHOTOS)
+    }
+    itemPhotosRef.current = { ...itemPhotosRef.current, [idx]: nextEntry }
+    setItemPhotos(prev => ({ ...prev, [idx]: nextEntry }))
+  }
+
+  const removeItemPhoto = (idx, photoIndex) => {
+    const current = itemPhotosRef.current[idx] || { files: [], previews: [] }
+    const urlToRevoke = current.previews[photoIndex]
+    if (urlToRevoke) {
+      URL.revokeObjectURL(urlToRevoke)
+      previewUrlsRef.current = previewUrlsRef.current.filter(u => u !== urlToRevoke)
+    }
+    const nextEntry = {
+      files: current.files.filter((_, i) => i !== photoIndex),
+      previews: current.previews.filter((_, i) => i !== photoIndex)
+    }
+    itemPhotosRef.current = { ...itemPhotosRef.current, [idx]: nextEntry }
+    setItemPhotos(prev => ({ ...prev, [idx]: nextEntry }))
+  }
+
+  const totalAttachedItemPhotos = checklist.reduce((sum, c, idx) => {
+    if (c.status !== 'pass' && c.status !== 'fail') return sum
+    return sum + (itemPhotos[idx]?.files?.length || 0)
+  }, 0)
+  const hasAnyActiveItemRequiringPhoto = checklist.some(
+    c => (c.status === 'pass' || c.status === 'fail') && c.requirePhoto
+  )
+  const isAllNa = checklist.length > 0 && checklist.every(c => c.status === 'na')
+  const mustHaveBottomPhoto =
+    requirePhoto && totalAttachedItemPhotos === 0 && !hasAnyActiveItemRequiringPhoto && !isAllNa
+
   const handleSubmit = async (e) => {
     e.preventDefault()
 
@@ -185,9 +246,29 @@ export default function InspectionFormPage() {
       return
     }
 
-    // บังคับแนบภาพถ่ายหลังการตรวจอย่างน้อย 1 ภาพ (ตามการตั้งค่าของเช็คลิสต์)
+    // ตรวจสอบการแนบรูปภาพรายข้อสำหรับข้อที่เลือก ผ่าน/ปกติ หรือ ไม่ผ่าน/ผิดปกติ และกำหนดให้แนบรูป (ยกเว้นข้อ N/A และข้อที่ปิดการแนบรูป)
+    const missingItemPhotoIdxs = []
+    for (let idx = 0; idx < checklist.length; idx++) {
+      const c = checklist[idx]
+      if ((c.status === 'pass' || c.status === 'fail') && c.requirePhoto) {
+        const files = itemPhotosRef.current[idx]?.files || []
+        if (files.length === 0) {
+          missingItemPhotoIdxs.push(idx)
+        }
+      }
+    }
+    if (missingItemPhotoIdxs.length > 0) {
+      document.getElementById(`checklist-item-${missingItemPhotoIdxs[0]}`)?.scrollIntoView({
+        behavior: 'smooth',
+        block: 'center'
+      })
+      const nums = missingItemPhotoIdxs.map(i => i + 1).join(', ')
+      toast.error(`⚠️ กรุณาถ่ายหรือแนบรูปภาพประกอบข้อที่ ${nums} ก่อนบันทึกผล`)
+      return
+    }
+
     const filesToSend = photosAfterRef.current
-    if (requirePhoto && filesToSend.length === 0) {
+    if (mustHaveBottomPhoto && filesToSend.length === 0) {
       toast.error('⚠️ กรุณาแนบภาพถ่ายหลังการตรวจอย่างน้อย 1 ภาพเพื่อยืนยันการตรวจจริงหน้างาน')
       return
     }
@@ -213,7 +294,25 @@ export default function InspectionFormPage() {
     try {
       const fd = new FormData()
       fd.append('equipmentId', equipmentId)
-      fd.append('checklist', JSON.stringify(checklist))
+      const checklistPayload = checklist.map(({ item, status, note }) => ({
+        item,
+        status,
+        note: note || '',
+        photos: []
+      }))
+      const itemPhotoCounts = checklist.map((c, idx) => {
+        if (c.status !== 'pass' && c.status !== 'fail') return 0
+        const files = itemPhotosRef.current[idx]?.files || []
+        return files.length
+      })
+      fd.append('checklist', JSON.stringify(checklistPayload))
+      fd.append('itemPhotoCounts', JSON.stringify(itemPhotoCounts))
+      checklist.forEach((c, idx) => {
+        if (c.status !== 'pass' && c.status !== 'fail') return
+        const files = itemPhotosRef.current[idx]?.files || []
+        files.forEach(f => fd.append('itemPhotos', f))
+      })
+
       fd.append('overallResult', overallResult)
       fd.append('hasDefect', hasDefect)
       fd.append('defectDescription', defectDescription)
@@ -535,9 +634,15 @@ export default function InspectionFormPage() {
           <div className="space-y-3">
             {checklist.map((c, idx) => {
               const isSelected = c.status === 'pass' || c.status === 'fail' || c.status === 'na'
+              const itemEntry = itemPhotos[idx] || { files: [], previews: [] }
+              const showItemPhotoPicker =
+                (c.status === 'pass' || c.status === 'fail') &&
+                (c.requirePhoto || itemEntry.previews.length > 0 || optionalPhotoExpanded.has(idx))
+
               return (
                 <div
                   key={idx}
+                  id={`checklist-item-${idx}`}
                   className={`p-4 rounded-2xl border-2 transition-all ${
                     c.status === 'pass'
                       ? 'border-green-300 bg-green-50/50 shadow-xs'
@@ -550,12 +655,35 @@ export default function InspectionFormPage() {
                 >
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div className="flex items-start gap-2.5 flex-1">
-                      <span className={`mt-0.5 w-2 h-2 rounded-full flex-shrink-0 ${
+                      <span className={`mt-1.5 w-2 h-2 rounded-full flex-shrink-0 ${
                         c.status === 'pass' ? 'bg-green-500' : c.status === 'fail' ? 'bg-red-500' : c.status === 'na' ? 'bg-slate-500' : 'bg-gray-300'
                       }`} />
-                      <span className="text-xs sm:text-sm font-semibold text-gray-800 leading-snug">
-                        {c.item}
-                      </span>
+                      <div className="space-y-1">
+                        <span className="text-xs sm:text-sm font-semibold text-gray-800 leading-snug block">
+                          {c.item}
+                        </span>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          {c.status === 'na' ? (
+                            <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-200/80 text-slate-600">
+                              <CameraOff className="w-3 h-3" /> เลือก N/A · ไม่ต้องแนบรูป
+                            </span>
+                          ) : c.requirePhoto ? (
+                            itemEntry.previews.length > 0 ? (
+                              <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 border border-emerald-200">
+                                <Camera className="w-3 h-3" /> แนบรูปข้อนี้แล้ว ({itemEntry.previews.length} รูป)
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200">
+                                <Camera className="w-3 h-3" /> ต้องแนบรูปภาพข้อนี้
+                              </span>
+                            )
+                          ) : (
+                            <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 border border-slate-200">
+                              <CameraOff className="w-3 h-3" /> ไม่ต้องแนบรูป
+                            </span>
+                          )}
+                        </div>
+                      </div>
                     </div>
 
                     {/* RESPONSE BUTTONS */}
@@ -620,8 +748,56 @@ export default function InspectionFormPage() {
                     </div>
                   )}
 
+                  {/* Per-item Photo Upload when pass / fail */}
+                  {(c.status === 'pass' || c.status === 'fail') && (
+                    <div className="mt-3 pt-2.5 border-t border-gray-200/70">
+                      {showItemPhotoPicker ? (
+                        <div className="space-y-1.5">
+                          <PhotoAttachmentField
+                            compact
+                            label={`ภาพถ่ายประกอบข้อที่ ${idx + 1}`}
+                            required={c.requirePhoto}
+                            maxPhotos={MAX_ITEM_PHOTOS}
+                            newPhotoPreviews={itemEntry.previews}
+                            cameraLabel="ถ่ายรูปข้อนี้"
+                            uploadLabel="เลือกไฟล์"
+                            onSelectFiles={(files) => handleItemPhotoSelect(idx, files)}
+                            onRemoveNew={(pIdx) => removeItemPhoto(idx, pIdx)}
+                            onCompressingChange={handleCompressingChange}
+                          />
+                          {c.requirePhoto && itemEntry.previews.length === 0 && (
+                            <p className="text-[11px] font-semibold text-amber-700 flex items-center gap-1">
+                              <Camera className="w-3.5 h-3.5 flex-shrink-0" />
+                              กรุณาถ่ายหรือแนบรูปภาพของส่วนที่ตรวจเช็คในข้อนี้
+                            </p>
+                          )}
+                        </div>
+                      ) : (
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
+                          <span className="inline-flex items-center gap-1">
+                            <CameraOff className="w-3.5 h-3.5 text-slate-400" />
+                            ข้อนี้ตั้งค่าไว้ว่าไม่ต้องแนบรูปภาพ (เช่น เสียง / จุดที่อยู่สูง)
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => setOptionalPhotoExpanded(prev => new Set([...prev, idx]))}
+                            className="font-bold text-blue-600 hover:underline"
+                          >
+                            + แนบรูปเพิ่มเติม
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {c.status === 'na' && (
+                    <div className="mt-2.5 text-[11px] text-slate-500 italic">
+                      เลือก N/A — ไม่ต้องแนบรูปภาพสำหรับข้อนี้
+                    </div>
+                  )}
+
                   {!isSelected && (
-                    <div className="text-[11px] text-gray-400 mt-1 italic flex items-center gap-1">
+                    <div className="text-[11px] text-gray-400 mt-1.5 italic flex items-center gap-1">
                       <Clock className="w-3 h-3 text-amber-500" /> ยังไม่ได้ตรวจข้อนี้ (กรุณาแตะเลือก {optionStyle === 'normal_abnormal' ? 'ปกติ หรือ ผิดปกติ' : 'ผ่าน หรือ ไม่ผ่าน'}{allowNa ? ' หรือ N/A' : ''})
                     </div>
                   )}
@@ -648,30 +824,32 @@ export default function InspectionFormPage() {
           </div>
         )}
 
-        {/* PHOTO UPLOADS - ONLY ภาพหลังการตรวจ */}
+        {/* PHOTO UPLOADS - ภาพถ่ายภาพรวมเพิ่มเติม */}
         <div className="bg-white p-5 sm:p-6 rounded-3xl border border-gray-200 shadow-sm space-y-4">
           <div className="pb-3 border-b border-gray-100">
             <h2 className="font-bold text-gray-900 text-base flex items-center gap-2">
               <Camera className="w-5 h-5 text-blue-600" />
-              ภาพถ่ายหลักฐานหน้างาน
+              ภาพถ่ายภาพรวมเพิ่มเติม (ถ้ามี)
             </h2>
             <p className="text-xs text-gray-500 mt-0.5">
-              ถ่ายภาพเครื่องใช้ไฟฟ้าหน้างานหลังการตรวจเช็ค เพื่อบันทึกเป็นหลักฐานความปลอดภัย
+              {totalAttachedItemPhotos > 0
+                ? `แนบรูปภาพรายข้อแล้วทั้งหมด ${totalAttachedItemPhotos} ภาพ · สามารถถ่ายภาพรวมหน้างานเพิ่มเติมได้ที่นี่`
+                : 'ถ่ายภาพเครื่องใช้ไฟฟ้าภาพรวมหน้างานหลังการตรวจเช็ค (กรณีต้องการแนบเพิ่มจากรายข้อ)'}
             </p>
           </div>
 
-          {/* Photos After (Only) */}
+          {/* Photos After (General) */}
           <PhotoAttachmentField
-            label="ภาพหลังการตรวจ (แนบภาพถ่ายจริงหลังการตรวจเช็ค)"
-            required={requirePhoto}
+            label="ภาพรวมหลังการตรวจเช็ค"
+            required={mustHaveBottomPhoto}
             newPhotoPreviews={previewAfter}
             maxPhotos={MAX_UPLOAD_PHOTOS}
-            cameraLabel="ถ่ายรูปภาพหลังการตรวจ"
+            cameraLabel="ถ่ายรูปภาพรวม"
             uploadLabel="เลือกรูปภาพจากเครื่อง"
             helperText={`รองรับกล้องสมาร์ตโฟนและการเลือกไฟล์ ระบบจะย่อขนาดรูปภาพให้อัตโนมัติ (สูงสุด ${MAX_UPLOAD_PHOTOS} ภาพ)`}
             onSelectFiles={handlePhotoSelect}
             onRemoveNew={removePhoto}
-            onCompressingChange={setCompressingPhotos}
+            onCompressingChange={handleCompressingChange}
           />
         </div>
 

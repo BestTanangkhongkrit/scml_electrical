@@ -11,6 +11,31 @@ const { DAILY_EQUIPMENT_TYPES } = require('./inspectionSummary');
 const VALID_FREQUENCIES = new Set(['monthly', 'daily']);
 const VALID_OPTION_STYLES = new Set(['pass_fail', 'normal_abnormal']);
 
+function isNonVisualChecklistItem(itemText = '') {
+  const s = String(itemText || '').trim();
+  return /^\s*(?:ไม่มี)?เสียง(?:ผิดปกติ|ดัง|มอเตอร์)/i.test(s);
+}
+
+function resolveItemPhotoRequired(items = [], rawFlags = null, defaultRequirePhoto = true) {
+  let parsedFlags = rawFlags;
+  if (typeof parsedFlags === 'string') {
+    try {
+      parsedFlags = JSON.parse(parsedFlags);
+    } catch {
+      parsedFlags = null;
+    }
+  }
+  const flagList = Array.isArray(parsedFlags) ? parsedFlags : [];
+  return (Array.isArray(items) ? items : []).map((text, idx) => {
+    const raw = idx < flagList.length ? flagList[idx] : undefined;
+    if (typeof raw === 'boolean') return raw;
+    if (raw === 'true' || raw === '1' || raw === 1) return true;
+    if (raw === 'false' || raw === '0' || raw === 0) return false;
+    if (!defaultRequirePhoto) return false;
+    return !isNonVisualChecklistItem(text);
+  });
+}
+
 function getBuiltinIdForIndex(index) {
   return `builtin-${String(index + 1).padStart(2, '0')}`;
 }
@@ -41,6 +66,7 @@ function buildDefaultTemplateForBuiltin(typeName, index) {
       ? "ตรวจเช็ครายวันและสรุปผลเป็นรายเดือนตามมาตรฐาน SCML / JDE Peet's"
       : "ตามมาตรฐาน SCML / JDE Peet's Inspection Check Sheet",
     items,
+    itemPhotoRequired: resolveItemPhotoRequired(items, null, true),
     sortOrder: index + 1,
     isActive: true,
     updatedBy: ''
@@ -108,7 +134,14 @@ function sortEquipmentTypes(rows = []) {
 async function listEquipmentTypes({ activeOnly = false } = {}) {
   const rows = await ensureDefaultEquipmentTypesSeeded();
   const filtered = activeOnly ? rows.filter(r => r && r.isActive !== false) : rows;
-  return sortEquipmentTypes(filtered);
+  return sortEquipmentTypes(filtered).map(row => {
+    const items = Array.isArray(row.items) ? row.items : [];
+    const reqPhoto = row.requirePhoto !== false;
+    return {
+      ...row,
+      itemPhotoRequired: resolveItemPhotoRequired(items, row.itemPhotoRequired, reqPhoto)
+    };
+  });
 }
 
 async function getDailyTypeSet() {
@@ -132,6 +165,7 @@ function formatTemplateResponse(row, fallbackTypeName = '') {
       requirePhoto: true,
       description: "ตามมาตรฐาน SCML / JDE Peet's Inspection Check Sheet",
       items,
+      itemPhotoRequired: resolveItemPhotoRequired(items, null, true),
       isBuiltin: false,
       matchedTypeId: null
     };
@@ -140,15 +174,17 @@ function formatTemplateResponse(row, fallbackTypeName = '') {
   const items = Array.isArray(row.items) && row.items.length > 0
     ? row.items
     : getDefaultChecklist();
+  const requirePhoto = row.requirePhoto !== false;
 
   return {
     equipmentType: row.name || fallbackTypeName,
     frequency: row.frequency === 'daily' ? 'daily' : 'monthly',
     optionStyle: row.optionStyle === 'normal_abnormal' ? 'normal_abnormal' : 'pass_fail',
     allowNa: row.allowNa !== false,
-    requirePhoto: row.requirePhoto !== false,
+    requirePhoto,
     description: row.description || '',
     items,
+    itemPhotoRequired: resolveItemPhotoRequired(items, row.itemPhotoRequired, requirePhoto),
     isBuiltin: Boolean(row.isBuiltin),
     matchedTypeId: row._id || row.id || null
   };
@@ -193,6 +229,7 @@ async function resolveChecklistTemplate(typeName = '', equipName = '') {
     requirePhoto: true,
     description: "ตามมาตรฐาน SCML / JDE Peet's Inspection Check Sheet",
     items: fallbackItems,
+    itemPhotoRequired: resolveItemPhotoRequired(fallbackItems, null, true),
     isBuiltin: false,
     matchedTypeId: null
   };
@@ -216,13 +253,26 @@ function normalizeChecklistItemsInput(rawItems) {
   }
   if (!Array.isArray(list)) return null;
 
-  const cleaned = list
-    .map(entry => (typeof entry === 'object' && entry !== null ? entry.item || entry.label || '' : entry))
-    .map(str => String(str || '').trim())
-    .filter(Boolean);
+  const items = [];
+  const extractedFlags = [];
+  let hasExtractedFlags = false;
+  for (const entry of list) {
+    const isObj = typeof entry === 'object' && entry !== null;
+    const text = String(isObj ? (entry.item || entry.label || '') : (entry || '')).trim();
+    if (!text) continue;
+    items.push(text);
+    if (isObj && entry.requirePhoto !== undefined) {
+      hasExtractedFlags = true;
+      extractedFlags.push(parseBooleanInput(entry.requirePhoto, true));
+    } else {
+      extractedFlags.push(undefined);
+    }
+  }
 
-  if (cleaned.length === 0) return [];
-  return cleaned;
+  return {
+    items,
+    extractedFlags: hasExtractedFlags ? extractedFlags : null
+  };
 }
 
 function validateAndNormalizeEquipmentTypeInput(body = {}, existing = null) {
@@ -253,19 +303,21 @@ function validateAndNormalizeEquipmentTypeInput(body = {}, existing = null) {
     optionStyle = style;
   }
 
-  let items = existing?.items;
+  let items = Array.isArray(existing?.items) ? [...existing.items] : [];
+  let extractedFlags = null;
   if (body.items !== undefined || !isUpdate) {
-    const parsedItems = normalizeChecklistItemsInput(body.items);
-    if (parsedItems === null) {
+    const parsed = normalizeChecklistItemsInput(body.items);
+    if (parsed === null) {
       return { error: 'ข้อมูลรายการเช็คลิสต์ไม่ถูกต้อง' };
     }
-    if (parsedItems.length === 0) {
+    if (parsed.items.length === 0) {
       return { error: 'ต้องมีหัวข้อตรวจเช็คอย่างน้อย 1 ข้อ' };
     }
-    if (parsedItems.length > 60) {
+    if (parsed.items.length > 60) {
       return { error: 'หัวข้อตรวจเช็คต้องไม่เกิน 60 ข้อต่อประเภท' };
     }
-    items = parsedItems;
+    items = parsed.items;
+    extractedFlags = parsed.extractedFlags;
   }
 
   const allowNa = parseBooleanInput(body.allowNa, existing ? existing.allowNa !== false : true);
@@ -274,6 +326,19 @@ function validateAndNormalizeEquipmentTypeInput(body = {}, existing = null) {
   const description = body.description !== undefined
     ? String(body.description || '').trim().slice(0, 255)
     : (existing?.description || '');
+
+  let rawFlags = body.itemPhotoRequired !== undefined ? body.itemPhotoRequired : extractedFlags;
+  if (rawFlags === null && existing && Array.isArray(existing.items) && Array.isArray(existing.itemPhotoRequired)) {
+    // Preserve previous per-item photo settings matched by exact item text when caller didn't resend flags
+    const existingByLabel = new Map();
+    existing.items.forEach((lbl, idx) => {
+      if (idx < existing.itemPhotoRequired.length && typeof existing.itemPhotoRequired[idx] === 'boolean') {
+        existingByLabel.set(String(lbl || '').trim(), existing.itemPhotoRequired[idx]);
+      }
+    });
+    rawFlags = items.map(lbl => existingByLabel.get(String(lbl || '').trim()));
+  }
+  const itemPhotoRequired = resolveItemPhotoRequired(items, rawFlags, requirePhoto);
 
   return {
     data: {
@@ -284,6 +349,7 @@ function validateAndNormalizeEquipmentTypeInput(body = {}, existing = null) {
       requirePhoto,
       description,
       items,
+      itemPhotoRequired,
       isActive
     }
   };
@@ -291,6 +357,8 @@ function validateAndNormalizeEquipmentTypeInput(body = {}, existing = null) {
 
 module.exports = {
   ALL_32_EQUIPMENT_TYPES,
+  isNonVisualChecklistItem,
+  resolveItemPhotoRequired,
   getBuiltinIdForIndex,
   getBuiltinNameById,
   buildDefaultTemplateForBuiltin,

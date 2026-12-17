@@ -38,6 +38,10 @@ const equipmentTypeSchema = new mongoose.Schema({
     type: [String],
     default: []
   },
+  itemPhotoRequired: {
+    type: [Boolean],
+    default: []
+  },
   sortOrder: {
     type: Number,
     default: 100

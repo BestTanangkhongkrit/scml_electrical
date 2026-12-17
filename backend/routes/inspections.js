@@ -24,29 +24,100 @@ const {
 } = require('../utils/equipmentTypeCatalog');
 
 const DEFAULT_CHECKLIST = getDefaultChecklist();
-const handleInspectionEditUpload = buildUploadFieldsMiddleware([{ name: 'photosAfter', maxCount: 5 }], 5);
+const MAX_ITEM_PHOTOS_TOTAL = 120;
+const handleInspectionSubmitUpload = buildUploadFieldsMiddleware([
+  { name: 'photosBefore', maxCount: 5 },
+  { name: 'photosAfter', maxCount: 10 },
+  { name: 'itemPhotos', maxCount: MAX_ITEM_PHOTOS_TOTAL }
+], MAX_ITEM_PHOTOS_TOTAL);
+const handleInspectionEditUpload = buildUploadFieldsMiddleware([
+  { name: 'photosAfter', maxCount: 10 },
+  { name: 'itemPhotos', maxCount: MAX_ITEM_PHOTOS_TOTAL }
+], MAX_ITEM_PHOTOS_TOTAL);
 
 const CHECKLIST_STATUS_LABELS = { pass: 'ผ่าน', fail: 'ไม่ผ่าน', na: 'N/A' };
 const REPAIR_STATUS_LABELS = { none: 'ไม่มีข้อบกพร่อง', pending: 'รอการซ่อม', repaired: 'ซ่อมแซมแล้ว' };
 const RESULT_LABELS = { pass: 'ผ่านเกณฑ์', fail: 'ไม่ผ่านเกณฑ์' };
 
-function normalizeChecklistInput(rawChecklist) {
+function stripChecklistPhotoUrls(photos) {
+  if (!Array.isArray(photos)) return [];
+  const seen = new Set();
+  const out = [];
+  for (const raw of photos) {
+    const clean = azureStorage.stripBlobSasUrl(raw);
+    if (clean && !seen.has(clean)) {
+      seen.add(clean);
+      out.push(clean);
+    }
+  }
+  return out;
+}
+
+function parseItemPhotoCounts(raw, checklistLen) {
+  if (raw === undefined || raw === null || raw === '') return null;
+  let parsed = raw;
+  if (typeof raw === 'string') {
+    try {
+      parsed = JSON.parse(raw);
+    } catch {
+      const err = new Error('ข้อมูลจำนวนรูปภาพรายข้อไม่ถูกต้อง');
+      err.statusCode = 400;
+      throw err;
+    }
+  }
+  if (!Array.isArray(parsed) || parsed.length !== checklistLen) {
+    const err = new Error('จำนวนรายการรูปภาพไม่ตรงกับหัวข้อตรวจเช็ค');
+    err.statusCode = 400;
+    throw err;
+  }
+  const counts = parsed.map(n => Number(n));
+  if (counts.some(n => !Number.isInteger(n) || n < 0 || n > 5)) {
+    const err = new Error('รูปภาพแต่ละข้อสามารถแนบได้สูงสุด 5 ภาพ');
+    err.statusCode = 400;
+    throw err;
+  }
+  return counts;
+}
+
+function normalizeChecklistInput(rawChecklist, existingChecklist = null) {
   let parsed = rawChecklist;
   if (typeof rawChecklist === 'string') {
     parsed = JSON.parse(rawChecklist);
   }
   if (!Array.isArray(parsed) || parsed.length === 0) return null;
 
+  const existingByLabel = new Map();
+  if (Array.isArray(existingChecklist)) {
+    for (const prev of existingChecklist) {
+      const key = String(prev?.item || '').trim();
+      if (key) existingByLabel.set(key, prev);
+    }
+  }
+
   const validStatuses = new Set(['pass', 'fail', 'na']);
   const normalized = [];
-  for (const entry of parsed) {
+  for (let idx = 0; idx < parsed.length; idx++) {
+    const entry = parsed[idx];
     const itemText = String(entry?.item || '').trim();
     const status = String(entry?.status || '').trim();
     if (!itemText || !validStatuses.has(status)) return null;
+
+    let photos = [];
+    if (Array.isArray(entry?.photos)) {
+      photos = stripChecklistPhotoUrls(entry.photos);
+    } else if (Array.isArray(existingChecklist)) {
+      const prevAtIdx = existingChecklist[idx];
+      const matched = String(prevAtIdx?.item || '').trim() === itemText
+        ? prevAtIdx
+        : existingByLabel.get(itemText);
+      photos = stripChecklistPhotoUrls(matched?.photos);
+    }
+
     normalized.push({
       item: itemText,
       status,
-      note: String(entry?.note ?? '').trim()
+      note: String(entry?.note ?? '').trim(),
+      photos
     });
   }
   return normalized;
@@ -81,6 +152,11 @@ function buildInspectionEditChanges(current, next, nextPhotosCanonical, currentP
       );
     } else if (String(oldItem.note || '').trim() !== String(newItem.note || '').trim()) {
       itemChanges.push(`หมายเหตุข้อ ${i + 1}`);
+    }
+    const oldItemPhotos = stripChecklistPhotoUrls(oldItem.photos);
+    const newItemPhotos = stripChecklistPhotoUrls(newItem.photos);
+    if (JSON.stringify(oldItemPhotos) !== JSON.stringify(newItemPhotos)) {
+      itemChanges.push(`รูปภาพข้อ ${i + 1} (${oldItemPhotos.length}→${newItemPhotos.length} ภาพ)`);
     }
   }
   if (itemChanges.length > 0) {
@@ -358,11 +434,8 @@ router.get('/:id', protect, async (req, res) => {
   }
 });
 
-// POST /api/inspections — submit inspection with Azure photos
-router.post('/', protect, upload.fields([
-  { name: 'photosBefore', maxCount: 5 },
-  { name: 'photosAfter', maxCount: 5 }
-]), async (req, res) => {
+// POST /api/inspections — submit inspection with Azure photos (supports per-item photos)
+router.post('/', protect, handleInspectionSubmitUpload, async (req, res) => {
   try {
     const { equipmentId, checklist, overallResult, hasDefect,
             defectDescription, notes, inspectionMonth, inspectionDate, responsibleArea,
@@ -370,9 +443,11 @@ router.post('/', protect, upload.fields([
 
     const equipment = await DB.Equipment.findById(equipmentId);
     if (!equipment || equipment.isActive === false) {
+      cleanupTempFiles(req.files);
       return res.status(404).json({ success: false, message: 'ไม่พบข้อมูลเครื่องใช้ไฟฟ้า' });
     }
     if (equipment.isSuspended) {
+      cleanupTempFiles(req.files);
       return res.status(400).json({
         success: false,
         message: 'อุปกรณ์นี้อยู่ระหว่างงดใช้งานชั่วคราว ไม่สามารถบันทึกผลการตรวจเช็คได้'
@@ -389,6 +464,7 @@ router.post('/', protect, upload.fields([
       crossDepartmentConfirmed === 1;
 
     if (req.user.role === 'representative' && isCrossDepartment && !isCrossConfirmed) {
+      cleanupTempFiles(req.files);
       return res.status(403).json({
         success: false,
         code: 'CROSS_DEPARTMENT_CONFIRM_REQUIRED',
@@ -396,13 +472,81 @@ router.post('/', protect, upload.fields([
       });
     }
 
-    const dailyTypes = await getDailyTypeSet();
+    // Parse & normalize checklist
+    let parsedChecklist = null;
+    if (checklist !== undefined) {
+      try {
+        parsedChecklist = normalizeChecklistInput(checklist);
+      } catch {
+        parsedChecklist = null;
+      }
+      if (!parsedChecklist) {
+        cleanupTempFiles(req.files);
+        return res.status(400).json({ success: false, message: 'ข้อมูลรายการตรวจเช็คไม่ถูกต้อง' });
+      }
+    } else {
+      parsedChecklist = DEFAULT_CHECKLIST.map(item => ({ item, status: 'pass', note: '', photos: [] }));
+    }
+
+    const [dailyTypes, template] = await Promise.all([
+      getDailyTypeSet(),
+      resolveChecklistTemplate(equipment.type, equipment.name)
+    ]);
+
+    const itemPhotoCounts = parseItemPhotoCounts(req.body.itemPhotoCounts, parsedChecklist.length);
+    const uploadedItemFiles = Array.isArray(req.files?.itemPhotos) ? req.files.itemPhotos : [];
+    if (itemPhotoCounts !== null) {
+      const totalExpected = itemPhotoCounts.reduce((acc, c) => acc + c, 0);
+      if (totalExpected !== uploadedItemFiles.length) {
+        cleanupTempFiles(req.files);
+        return res.status(400).json({ success: false, message: 'จำนวนไฟล์รูปภาพไม่ตรงกับข้อมูลรายการที่ส่งมา' });
+      }
+
+      const requiredFlags = Array.isArray(template?.itemPhotoRequired) ? template.itemPhotoRequired : [];
+      for (let i = 0; i < parsedChecklist.length; i++) {
+        const entry = parsedChecklist[i];
+        const mustAttachPhoto = typeof requiredFlags[i] === 'boolean' ? requiredFlags[i] : true;
+        if ((entry.status === 'pass' || entry.status === 'fail') && mustAttachPhoto) {
+          const totalForItem = (entry.photos?.length || 0) + itemPhotoCounts[i];
+          if (totalForItem === 0) {
+            cleanupTempFiles(req.files);
+            return res.status(400).json({
+              success: false,
+              message: `กรุณาแนบรูปภาพประกอบข้อที่ ${i + 1} (${entry.item})`
+            });
+          }
+        }
+      }
+    }
+
     const submittedAt = new Date().toISOString();
     const frequency = isDailyInspectionEquipment(equipment, dailyTypes) ? 'daily' : 'monthly';
     const resolvedDate = normalizeInspectionDate(inspectionDate, submittedAt);
     const month = inspectionMonth || (resolvedDate ? resolvedDate.slice(0, 7) : getBangkokDateString().slice(0, 7));
 
-    // Process photo uploads through Microsoft Azure Blob Storage Service
+    // Upload per-item photos mapped by itemPhotoCounts (skip unneeded files on N/A items)
+    if (itemPhotoCounts !== null && uploadedItemFiles.length > 0) {
+      let cursor = 0;
+      for (let i = 0; i < parsedChecklist.length; i++) {
+        const cnt = itemPhotoCounts[i];
+        const slice = uploadedItemFiles.slice(cursor, cursor + cnt);
+        cursor += cnt;
+        if (cnt === 0 || parsedChecklist[i].status === 'na') continue;
+        const urls = [];
+        for (const file of slice) {
+          const uploadResult = await azureStorage.uploadFile(file, {
+            department: equipment.department,
+            month,
+            uploader: req.user.name,
+            entityId: equipment.assetId
+          });
+          urls.push(azureStorage.stripBlobSasUrl(uploadResult.url) || uploadResult.url);
+        }
+        parsedChecklist[i].photos = [...(parsedChecklist[i].photos || []), ...urls];
+      }
+    }
+
+    // Process general photo uploads through Microsoft Azure Blob Storage Service
     const photosBefore = [];
     if (req.files?.photosBefore) {
       for (const file of req.files.photosBefore) {
@@ -427,14 +571,6 @@ router.post('/', protect, upload.fields([
         });
         photosAfter.push(uploadResult.url);
       }
-    }
-
-    // Parse checklist
-    let parsedChecklist;
-    try {
-      parsedChecklist = typeof checklist === 'string' ? JSON.parse(checklist) : checklist;
-    } catch {
-      parsedChecklist = DEFAULT_CHECKLIST.map(item => ({ item, status: 'pass', note: '' }));
     }
 
     const isDefective = hasDefect === 'true' || hasDefect === true || overallResult === 'fail';
@@ -479,8 +615,9 @@ router.post('/', protect, upload.fields([
       data: azureStorage.signInspectionPhotos(inspection)
     });
   } catch (err) {
+    cleanupTempFiles(req.files);
     console.error('Inspection submit error:', err);
-    res.status(500).json({ success: false, message: err.message });
+    res.status(err.statusCode || 500).json({ success: false, message: err.message });
   }
 });
 
@@ -542,7 +679,7 @@ router.put('/:id', protect, authorize('admin'), handleInspectionEditUpload, asyn
     let nextChecklist = Array.isArray(current.checklist) ? current.checklist : [];
     if (req.body.checklist !== undefined) {
       try {
-        nextChecklist = normalizeChecklistInput(req.body.checklist);
+        nextChecklist = normalizeChecklistInput(req.body.checklist, current.checklist);
       } catch {
         nextChecklist = null;
       }
@@ -627,8 +764,52 @@ router.put('/:id', protect, authorize('admin'), handleInspectionEditUpload, asyn
         department,
         month: nextInspectionMonth,
         uploader: req.user.name,
-        entityId: equipment?.assetId || current.equipmentAssetId
+        entityId: equipment?.assetId || current.equipmentAssetId,
+        maxPhotos: 10
       });
+    }
+
+    const editItemPhotoCounts = parseItemPhotoCounts(req.body.itemPhotoCounts, nextChecklist.length);
+    const editItemPhotoFiles = Array.isArray(req.files?.itemPhotos) ? req.files.itemPhotos : [];
+    if (editItemPhotoCounts !== null) {
+      const expectedTotal = editItemPhotoCounts.reduce((acc, c) => acc + c, 0);
+      if (expectedTotal !== editItemPhotoFiles.length) {
+        cleanupTempFiles(req.files);
+        return res.status(400).json({ success: false, message: 'จำนวนไฟล์รูปภาพรายข้อไม่ถูกต้อง' });
+      }
+      for (let i = 0; i < nextChecklist.length; i++) {
+        const existingCount = Array.isArray(nextChecklist[i].photos) ? nextChecklist[i].photos.length : 0;
+        if (existingCount + editItemPhotoCounts[i] > 5) {
+          cleanupTempFiles(req.files);
+          return res.status(400).json({
+            success: false,
+            message: `ข้อที่ ${i + 1} แนบรูปภาพได้สูงสุด 5 ภาพ`
+          });
+        }
+      }
+      let cursor = 0;
+      nextChecklist = await Promise.all(
+        nextChecklist.map(async (entry, i) => {
+          const cnt = editItemPhotoCounts[i];
+          const slice = editItemPhotoFiles.slice(cursor, cursor + cnt);
+          cursor += cnt;
+          if (cnt === 0) return entry;
+          const urls = [];
+          for (const file of slice) {
+            const up = await azureStorage.uploadFile(file, {
+              department,
+              month: nextInspectionMonth,
+              uploader: req.user.name,
+              entityId: equipment?.assetId || current.equipmentAssetId
+            });
+            urls.push(azureStorage.stripBlobSasUrl(up.url) || up.url);
+          }
+          return {
+            ...entry,
+            photos: [...(entry.photos || []), ...urls]
+          };
+        })
+      );
     }
 
     const editReason = String(req.body.editReason ?? '').trim();
