@@ -4,6 +4,8 @@
  * and daily-to-monthly inspection rollup (specifically Cranes & Hoists).
  */
 
+const { equipmentMatchesStickerUnit, normalizeSubUnit } = require('./stickerUnits');
+
 const VALID_PD_SUB_DEPARTMENTS = ['PD1', 'PD2'];
 const VALID_WORK_ZONES = ['Mixing', 'Packing'];
 const VALID_QAQC_SUB_DEPARTMENTS = ['QA', 'QC'];
@@ -319,9 +321,16 @@ function summarizeSlice(equipments, monthInspections, dailyTypes = null) {
  */
 function isStickerRecordActive(record, activeEquipments = [], monthInspections = []) {
   if (!record) return false;
+  const recSubUnit = normalizeSubUnit(record.subUnit);
   const activeIds = new Set(
     activeEquipments
-      .filter(e => e && e.isActive !== false)
+      .filter(e => {
+        if (!e || e.isActive === false) return false;
+        if (recSubUnit) {
+          return equipmentMatchesStickerUnit(e, record.department, recSubUnit);
+        }
+        return true;
+      })
       .map(e => String(e._id || e.id || ''))
       .filter(Boolean)
   );

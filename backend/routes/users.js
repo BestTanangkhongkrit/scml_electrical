@@ -56,7 +56,7 @@ router.post('/', protect, authorize('admin'), async (req, res) => {
       return res.status(400).json({ success: false, message: 'รหัสพนักงานนี้มีในระบบแล้ว' });
     }
 
-    const assignedRole = normalizeUserRole(role || 'representative');
+    const assignedRole = normalizeUserRole(role || 'inspector');
     const permOverrides = extractPermissionOverridesFromBody(req.body, assignedRole);
 
     let normalizedDept = null;

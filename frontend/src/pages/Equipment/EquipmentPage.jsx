@@ -15,7 +15,7 @@ import { useDepartments } from '../../contexts/DepartmentContext'
 import { useEquipmentDisplay } from '../../contexts/EquipmentDisplayContext'
 import EquipmentDisplaySettingsModal from '../../components/EquipmentDisplaySettingsModal'
 import EquipmentHiddenDetailsToggle from '../../components/EquipmentHiddenDetailsToggle'
-import { getUserEquipmentPermissions, canUserCrossDepartmentInspect } from '../../utils/permissions'
+import { getUserEquipmentPermissions, canUserCrossDepartmentInspect, isDepartmentScopedRole } from '../../utils/permissions'
 import { ALL_32_EQUIPMENT_TYPES } from '../../utils/checklists'
 import {
   PD_SUB_DEPARTMENTS,
@@ -365,7 +365,7 @@ function EquipmentModal({ eq, defaultDepartment, defaultPdGroup, defaultQaqcGrou
                     }
                   })
                 }}
-                disabled={user.role === 'representative' && Boolean(user.department)}
+                disabled={isDepartmentScopedRole(user.role) && Boolean(user.department)}
               >
                 {departments.map(d => (
                   <option key={d.code} value={d.code}>{d.code} — {getDeptShortName(d.code, d.shortName)}</option>
@@ -1023,7 +1023,7 @@ export default function EquipmentPage() {
   const canDeleteEquipment = equipPerms.canDeleteEquipment
   const canCrossDeptInspect = canUserCrossDepartmentInspect(user)
   const isAdmin = user.role === 'admin'
-  const isDeptScopedRep = Boolean(user?.role === 'representative' && user?.department)
+  const isDeptScopedRep = Boolean(isDepartmentScopedRole(user?.role) && user?.department)
   const canSeeOtherDeptButtons = isAdmin || canCrossDeptInspect || !user?.department
   const visibleDepartments = canSeeOtherDeptButtons
     ? departments
@@ -1829,7 +1829,7 @@ export default function EquipmentPage() {
                         <button
                           onClick={() => setModal(eq)}
                           className="p-1.5 text-gray-500 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
-                          title={user.role === 'representative' ? 'แก้ไขข้อมูลอุปกรณ์' : 'แก้ไข / ย้ายแผนก'}
+                          title={isDepartmentScopedRole(user.role) ? 'แก้ไขข้อมูลอุปกรณ์' : 'แก้ไข / ย้ายแผนก'}
                         >
                           <Pencil className="w-4 h-4" />
                         </button>

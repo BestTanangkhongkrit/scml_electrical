@@ -65,9 +65,18 @@ function parsePermissionDuration(raw) {
   return null;
 }
 
+const VALID_ROLES = ['admin', 'she', 'representative', 'inspector'];
+
 function normalizeUserRole(role) {
   if (role === 'she_officer') return 'she';
-  return role || 'representative';
+  const norm = String(role || '').trim();
+  if (VALID_ROLES.includes(norm)) return norm;
+  return 'inspector';
+}
+
+function isDepartmentScopedRole(role) {
+  const normRole = normalizeUserRole(role);
+  return normRole === 'representative' || normRole === 'inspector';
 }
 
 function getDefaultEquipmentPermissions(role) {
@@ -257,7 +266,7 @@ function buildAuthUserPayload(user, nowMs = Date.now()) {
   };
 }
 
-function extractPermissionOverridesFromBody(body = {}, targetRole = 'representative', existingUser = null, nowMs = Date.now()) {
+function extractPermissionOverridesFromBody(body = {}, targetRole = 'inspector', existingUser = null, nowMs = Date.now()) {
   const role = normalizeUserRole(targetRole);
   if (role === 'admin') {
     return {
@@ -371,11 +380,13 @@ function requireEquipmentPermission(action) {
 
 module.exports = {
   ALL_PERMISSION_KEYS,
+  VALID_ROLES,
   PERMISSION_UNIT_MS,
   PERMISSION_DURATION_MS,
   MAX_DURATION_AMOUNT,
   parsePermissionDuration,
   normalizeUserRole,
+  isDepartmentScopedRole,
   getDefaultEquipmentPermissions,
   getDefaultCrossDeptPermission,
   parseNullableBoolean,

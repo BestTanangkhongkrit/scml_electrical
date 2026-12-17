@@ -11,7 +11,7 @@ import EquipmentPhotoViewerModal from '../../components/EquipmentPhotoViewerModa
 import InspectionPhotoPair from '../../components/InspectionPhotoPair'
 import EquipmentHiddenDetailsToggle from '../../components/EquipmentHiddenDetailsToggle'
 import { useEquipmentDisplay } from '../../contexts/EquipmentDisplayContext'
-import { canUserCrossDepartmentInspect } from '../../utils/permissions'
+import { canUserCrossDepartmentInspect, isDepartmentScopedRole } from '../../utils/permissions'
 import {
   buildMonthlyInspectionMap,
   getInspectionEquipId,
@@ -276,8 +276,8 @@ export default function InspectionListPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const isAdmin = user?.role === 'admin'
   const canCrossDeptInspect = canUserCrossDepartmentInspect(user)
-  const isDeptScopedRep = Boolean(user?.role === 'representative' && user?.department)
-  const isRestrictedUser = Boolean(user?.role !== 'admin' && user?.department && (user?.role === 'representative' || !canCrossDeptInspect))
+  const isDeptScopedRep = Boolean(isDepartmentScopedRole(user?.role) && user?.department)
+  const isRestrictedUser = Boolean(user?.role !== 'admin' && user?.department && (isDepartmentScopedRole(user?.role) || !canCrossDeptInspect))
 
   const [activeTab, setActiveTab] = useState(() => (searchParams.get('tab') === 'daily' ? 'daily' : 'list'))
   const [selectedTypeTab, setSelectedTypeTab] = useState('')

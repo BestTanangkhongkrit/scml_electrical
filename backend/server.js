@@ -8,6 +8,7 @@ const DB = require('./database');
 const azureStorage = require('./middleware/azureStorage');
 const { protect, getJwtSecret } = require('./middleware/auth');
 const { getValidDepartmentCodes } = require('./utils/departmentCatalog');
+const { ensureRoleSplitMigration } = require('./utils/roleMigration');
 
 const app = express();
 const isProd = process.env.NODE_ENV === 'production';
@@ -196,6 +197,8 @@ async function startServer() {
       }
     }
   }
+
+  await ensureRoleSplitMigration();
 
   const server = app.listen(PORT, () => {
     console.log(`🚀 E-Electrical Safety Server running on port ${PORT} (${process.env.NODE_ENV || 'development'})`);

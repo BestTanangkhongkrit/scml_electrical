@@ -28,7 +28,7 @@ export default function LoginPage() {
     position: '',
     responsibleArea: '',
     phone: '',
-    role: 'representative'
+    role: 'inspector'
   })
 
   useEffect(() => {

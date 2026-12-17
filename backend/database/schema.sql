@@ -13,7 +13,7 @@ BEGIN
         name NVARCHAR(150) NOT NULL,
         username NVARCHAR(80) NOT NULL UNIQUE,
         password_hash NVARCHAR(255) NOT NULL,
-        role NVARCHAR(30) NOT NULL CONSTRAINT DF_users_role DEFAULT N'representative',
+        role NVARCHAR(30) NOT NULL CONSTRAINT DF_users_role DEFAULT N'inspector',
         department NVARCHAR(20) NULL,
         responsible_area NVARCHAR(255) NULL CONSTRAINT DF_users_area DEFAULT N'',
         position NVARCHAR(150) NULL CONSTRAINT DF_users_position DEFAULT N'',
@@ -167,6 +167,7 @@ BEGIN
     CREATE TABLE dbo.stickers (
         id NVARCHAR(50) NOT NULL PRIMARY KEY,
         department NVARCHAR(20) NOT NULL,
+        sub_unit NVARCHAR(20) NOT NULL CONSTRAINT DF_stickers_sub_unit DEFAULT N'',
         month NVARCHAR(10) NOT NULL,
         quantity_requested INT NOT NULL CONSTRAINT DF_stickers_qty_req DEFAULT 0,
         quantity_approved INT NOT NULL CONSTRAINT DF_stickers_qty_app DEFAULT 0,
@@ -183,8 +184,27 @@ BEGIN
         notes NVARCHAR(MAX) NULL CONSTRAINT DF_stickers_notes DEFAULT N'',
         created_at DATETIME2 NOT NULL CONSTRAINT DF_stickers_created DEFAULT SYSUTCDATETIME(),
         updated_at DATETIME2 NOT NULL CONSTRAINT DF_stickers_updated DEFAULT SYSUTCDATETIME(),
-        CONSTRAINT UQ_stickers_dept_month UNIQUE (department, month)
+        CONSTRAINT UQ_stickers_dept_sub_month UNIQUE (department, sub_unit, month)
     );
+END;
+
+IF COL_LENGTH(N'dbo.stickers', N'sub_unit') IS NULL
+    ALTER TABLE dbo.stickers ADD sub_unit NVARCHAR(20) NOT NULL CONSTRAINT DF_stickers_sub_unit DEFAULT N'';
+
+IF EXISTS (
+    SELECT 1 FROM sys.key_constraints
+    WHERE name = N'UQ_stickers_dept_month' AND parent_object_id = OBJECT_ID(N'dbo.stickers')
+)
+BEGIN
+    ALTER TABLE dbo.stickers DROP CONSTRAINT UQ_stickers_dept_month;
+END;
+
+IF NOT EXISTS (
+    SELECT 1 FROM sys.key_constraints
+    WHERE name = N'UQ_stickers_dept_sub_month' AND parent_object_id = OBJECT_ID(N'dbo.stickers')
+)
+BEGIN
+    EXEC sp_executesql N'ALTER TABLE dbo.stickers ADD CONSTRAINT UQ_stickers_dept_sub_month UNIQUE (department, sub_unit, month);';
 END;
 
 -- 5. ตารางบันทึก Metadata ไฟล์รูปภาพบน Microsoft Azure Blob Storage
@@ -283,3 +303,14 @@ IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'idx_inspections_equip' A
 
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'idx_stickers_dept_month' AND object_id = OBJECT_ID(N'dbo.stickers'))
     CREATE INDEX idx_stickers_dept_month ON dbo.stickers(department, month);
+
+-- One-time role split migration: convert pre-existing 'representative' accounts to 'inspector'
+IF NOT EXISTS (SELECT 1 FROM dbo.app_settings WHERE setting_key = N'role_split_rep_to_inspector_v1')
+BEGIN
+    UPDATE dbo.users
+    SET role = N'inspector', updated_at = SYSUTCDATETIME()
+    WHERE role = N'representative';
+
+    INSERT INTO dbo.app_settings (id, setting_key, setting_value, updated_by)
+    VALUES (N'mig_role_split_v1', N'role_split_rep_to_inspector_v1', N'"done"', N'system');
+END;

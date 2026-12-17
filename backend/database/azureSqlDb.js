@@ -107,6 +107,7 @@ const TABLE_SPECS = {
     fields: {
       id:                 { col: 'id',                   type: 'nvarchar', max: 50 },
       department:         { col: 'department',           type: 'nvarchar', max: 20 },
+      subUnit:            { col: 'sub_unit',             type: 'nvarchar', max: 20 },
       month:              { col: 'month',                type: 'nvarchar', max: 10 },
       quantityRequested:  { col: 'quantity_requested',   type: 'int' },
       quantityApproved:   { col: 'quantity_approved',    type: 'int' },
@@ -510,10 +511,15 @@ class AzureSqlTable {
       if (!data.responsibleArea) data.responsibleArea = '';
       if (!data.position) data.position = '';
       if (!data.phone) data.phone = '';
-      if (!data.role) data.role = 'representative';
+      if (!data.role) data.role = 'inspector';
       if (!data.permissionExpiries || Array.isArray(data.permissionExpiries) || typeof data.permissionExpiries !== 'object') {
         data.permissionExpiries = {};
       }
+    }
+
+    // Defaults for stickers
+    if (this.name === 'stickers') {
+      data.subUnit = data.subUnit ? String(data.subUnit).trim().toUpperCase() : '';
     }
 
     // Defaults for equipments

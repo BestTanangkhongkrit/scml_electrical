@@ -25,7 +25,8 @@ const mobileTopNav = [
 const ROLE_LABELS = {
   admin: 'ผู้ดูแลระบบ (Admin)',
   she: 'เจ้าหน้าที่ จป. (SHE)',
-  representative: 'ตัวแทนประจำแผนก'
+  representative: 'ตัวแทนแผนก',
+  inspector: 'ผู้ตรวจ'
 }
 
 export default function Layout() {

@@ -41,9 +41,9 @@ router.post('/register', async (req, res) => {
       return res.status(400).json({ success: false, message: 'รหัสพนักงานนี้มีในระบบแล้ว' });
     }
 
-    // Security: Public self-registration is strictly restricted to 'representative'.
-    // Admin / SHE roles can only be granted by an existing Admin via /api/users.
-    const assignedRole = 'representative';
+    // Security: Public self-registration is strictly restricted to 'inspector'.
+    // Admin / SHE / Representative roles can only be granted by an existing Admin via /api/users.
+    const assignedRole = 'inspector';
     let assignedDept = null;
     if (department !== undefined && department !== null && String(department).trim() !== '') {
       const requestedDept = String(department).trim().toUpperCase();

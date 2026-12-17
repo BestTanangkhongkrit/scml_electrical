@@ -677,6 +677,36 @@ export default function DashboardPage() {
                     <span className="text-amber-700 font-semibold">งดใช้: {d.suspendedCount}</span>
                   )}
                 </div>
+
+                {Array.isArray(d.stickerUnits) && d.stickerUnits.length > 1 && (
+                  <div className="flex flex-wrap gap-1.5 pt-2 border-t border-gray-100 mt-2">
+                    {d.stickerUnits.map(u => {
+                      const cls =
+                        u.stickerStatus === 'affixed'
+                          ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                          : u.stickerStatus === 'approved'
+                            ? 'bg-blue-50 text-blue-700 border-blue-200'
+                            : u.stickerStatus === 'pending'
+                              ? 'bg-amber-50 text-amber-800 border-amber-200'
+                              : u.allPassed100
+                                ? 'bg-indigo-50 text-indigo-700 border-indigo-200'
+                                : 'bg-slate-50 text-slate-500 border-slate-200'
+                      const stText =
+                        u.stickerStatus === 'not_requested'
+                          ? (u.allPassed100 ? 'พร้อมเบิก' : `${u.passed}/${u.totalEquipment}`)
+                          : (STICKER_STATUS_LABELS[u.stickerStatus] || u.stickerStatus)
+                      return (
+                        <span
+                          key={u.subUnit || u.label}
+                          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[10px] font-bold ${cls}`}
+                        >
+                          <span>{u.label}:</span>
+                          <span>{stText}</span>
+                        </span>
+                      )
+                    })}
+                  </div>
+                )}
               </div>
             )
           })}

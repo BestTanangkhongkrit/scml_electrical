@@ -24,17 +24,29 @@ import {
   Building, MapPin, Phone, Hash, Database, Cloud, ListChecks, Briefcase, LogOut, SlidersHorizontal, Check, XCircle, Clock
 } from 'lucide-react'
 
-const ROLE_LABELS = { admin: 'ผู้ดูแลระบบ (Admin)', she: 'เจ้าหน้าที่ จป. (SHE)', representative: 'ตัวแทนตรวจเช็คประจำแผนก' }
-const ROLE_SHORT_LABELS = { admin: 'Admin', she: 'จป. (SHE)', representative: 'ตัวแทนแผนก' }
+const ROLE_LABELS = {
+  admin: 'ผู้ดูแลระบบ (Admin)',
+  she: 'เจ้าหน้าที่ จป. (SHE)',
+  representative: 'ตัวแทนแผนก (ขอเบิกสติกเกอร์)',
+  inspector: 'ผู้ตรวจความปลอดภัย'
+}
+const ROLE_SHORT_LABELS = {
+  admin: 'Admin',
+  she: 'จป. (SHE)',
+  representative: 'ตัวแทนแผนก',
+  inspector: 'ผู้ตรวจ'
+}
 const ROLE_BADGES = {
   admin: 'bg-purple-50 text-purple-700 border-purple-200',
   she: 'bg-blue-50 text-blue-700 border-blue-200',
-  representative: 'bg-emerald-50 text-emerald-700 border-emerald-200'
+  representative: 'bg-teal-50 text-teal-700 border-teal-200',
+  inspector: 'bg-emerald-50 text-emerald-700 border-emerald-200'
 }
 const ROLE_AVATAR_GRADIENTS = {
   admin: 'from-purple-600 to-indigo-600 shadow-purple-500/20',
   she: 'from-blue-600 to-indigo-600 shadow-blue-500/20',
-  representative: 'from-emerald-600 to-teal-600 shadow-emerald-500/20'
+  representative: 'from-teal-600 to-cyan-600 shadow-teal-500/20',
+  inspector: 'from-emerald-600 to-teal-600 shadow-emerald-500/20'
 }
 
 export default function ManageAccountPage() {
@@ -581,7 +593,7 @@ export default function ManageAccountPage() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => setUserModal({ mode: 'create', data: { role: 'representative', department: '', isActive: true } })}
+                  onClick={() => setUserModal({ mode: 'create', data: { role: 'inspector', department: '', isActive: true } })}
                   className="h-9 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors shadow-sm shadow-blue-600/20"
                 >
                   <Plus className="w-4 h-4" /> เพิ่มผู้ใช้งานใหม่
@@ -596,7 +608,8 @@ export default function ManageAccountPage() {
               { key: '', label: `ทั้งหมด (${usersList.length})` },
               { key: 'admin', label: `Admin (${usersList.filter(u => u.role === 'admin').length})` },
               { key: 'she', label: `จป. SHE (${usersList.filter(u => u.role === 'she').length})` },
-              { key: 'representative', label: `ตัวแทนแผนก (${usersList.filter(u => u.role === 'representative').length})` }
+              { key: 'representative', label: `ตัวแทนแผนก (${usersList.filter(u => u.role === 'representative').length})` },
+              { key: 'inspector', label: `ผู้ตรวจ (${usersList.filter(u => u.role === 'inspector').length})` }
             ].map(tab => {
               const active = roleFilter === tab.key
               return (
@@ -1176,7 +1189,7 @@ function UserEditModal({ modal, departments, createdDeptEvent, onManageDepartmen
               </label>
               <select
                 className="input text-sm"
-                value={form.role || 'representative'}
+                value={form.role || 'inspector'}
                 onChange={e => {
                   const nextRole = e.target.value
                   const defaults = getDefaultEquipmentPermissions(nextRole)
@@ -1194,7 +1207,8 @@ function UserEditModal({ modal, departments, createdDeptEvent, onManageDepartmen
                   })
                 }}
               >
-                <option value="representative">ตัวแทนแผนก (Representative)</option>
+                <option value="inspector">ผู้ตรวจความปลอดภัย (Inspector)</option>
+                <option value="representative">ตัวแทนแผนก (ตรวจสอบและขอเบิกสติกเกอร์)</option>
                 <option value="she">เจ้าหน้าที่ จป. (SHE)</option>
                 <option value="admin">ผู้ดูแลระบบ (Admin)</option>
               </select>
@@ -1279,7 +1293,7 @@ function UserEditModal({ modal, departments, createdDeptEvent, onManageDepartmen
                 <Shield className="w-3.5 h-3.5 text-blue-600" />
                 สิทธิ์การใช้งานและระยะเวลา (กำหนดได้รายคน)
               </span>
-              {form.role === 'representative' && (
+              {(form.role === 'representative' || form.role === 'inspector') && (
                 <span className="text-[10px] font-semibold text-blue-700 bg-white px-2 py-0.5 rounded-full border border-blue-200">
                   {form.department ? `เฉพาะแผนก ${form.department}` : 'ไม่มีแผนกที่รับผิดชอบ'}
                 </span>

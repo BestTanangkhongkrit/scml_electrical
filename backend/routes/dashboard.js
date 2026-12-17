@@ -14,6 +14,12 @@ const {
 } = require('../utils/inspectionSummary');
 const { getDailyTypeSet } = require('../utils/equipmentTypeCatalog');
 const { listDepartments } = require('../utils/departmentCatalog');
+const {
+  getDepartmentStickerUnits,
+  equipmentMatchesStickerUnit,
+  buildStickerKey,
+  normalizeSubUnit
+} = require('../utils/stickerUnits');
 
 function resolveQueryMonth(rawMonth) {
   const trimmed = String(rawMonth || '').trim();
@@ -91,10 +97,13 @@ router.get('/summary', protect, async (req, res) => {
       inspsByDept.get(activeDept).push(insp);
     }
 
-    const stickerByDept = new Map();
+    const stickerByKey = new Map();
     for (const sr of allStickerRecords) {
-      if (sr && sr.department && !stickerByDept.has(sr.department)) {
-        stickerByDept.set(sr.department, sr);
+      if (sr && sr.department) {
+        const key = buildStickerKey(sr.department, sr.subUnit);
+        if (!stickerByKey.has(key)) {
+          stickerByKey.set(key, sr);
+        }
       }
     }
 
@@ -102,7 +111,6 @@ router.get('/summary', protect, async (req, res) => {
     const summary = activeDeptCodes.map((dept) => {
       const deptEquipments = equipsByDept.get(dept) || [];
       const deptInspections = inspsByDept.get(dept) || [];
-      const stickerRecord = stickerByDept.get(dept) || null;
       const deptMeta = deptMetaMap.get(dept);
 
       const rollup = summarizeEquipmentsForMonth(deptEquipments, deptInspections, dailyTypes);
@@ -112,7 +120,47 @@ router.get('/summary', protect, async (req, res) => {
         qaqcBreakdown = buildQaqcBreakdown(deptEquipments, deptInspections, dailyTypes);
       }
 
-      const stickerActive = isStickerRecordActive(stickerRecord, deptEquipments, deptInspections);
+      const unitDefs = getDepartmentStickerUnits(dept, deptEquipments, deptMeta?.shortName || dept);
+      const stickerUnits = unitDefs.map((u) => {
+        const uEquips = deptEquipments.filter(e => equipmentMatchesStickerUnit(e, dept, u.subUnit));
+        const uEquipIds = new Set(uEquips.map(e => String(e._id || e.id || '')));
+        const uInsps = deptInspections.filter(i => uEquipIds.has(extractEquipmentId(i)));
+        const uRollup = summarizeEquipmentsForMonth(uEquips, uInsps, dailyTypes);
+        const rec =
+          stickerByKey.get(buildStickerKey(dept, u.subUnit)) ||
+          (!u.subUnit ? stickerByKey.get(buildStickerKey(dept, '')) : null) ||
+          null;
+        const activeRec = rec && isStickerRecordActive(rec, uEquips, uInsps) ? rec : null;
+        return {
+          department: dept,
+          subUnit: u.subUnit,
+          label: u.label,
+          fullLabel: u.fullLabel,
+          totalEquipment: uRollup.totalEquipment,
+          inspected: uRollup.inspected,
+          passed: uRollup.passed,
+          failed: uRollup.failed,
+          allPassed100:
+            uRollup.totalEquipment > 0 &&
+            uRollup.passed === uRollup.totalEquipment &&
+            uRollup.failed === 0 &&
+            uRollup.pending === 0,
+          stickerStatus: activeRec ? activeRec.status : 'not_requested',
+          quantityRequested: activeRec?.quantityRequested || 0
+        };
+      });
+
+      const activeUnitStatuses = stickerUnits.filter(u => u.totalEquipment > 0).map(u => u.stickerStatus);
+      let rolledStickerStatus = 'not_requested';
+      if (activeUnitStatuses.length > 0) {
+        if (activeUnitStatuses.every(s => s === 'affixed')) {
+          rolledStickerStatus = 'affixed';
+        } else if (activeUnitStatuses.some(s => s === 'pending')) {
+          rolledStickerStatus = 'pending';
+        } else if (activeUnitStatuses.some(s => s === 'approved' || s === 'affixed')) {
+          rolledStickerStatus = 'approved';
+        }
+      }
 
       return {
         department: dept,
@@ -127,7 +175,8 @@ router.get('/summary', protect, async (req, res) => {
         defects: rollup.defects,
         pendingDefects: rollup.pendingDefects,
         completionRate: rollup.completionRate,
-        stickerStatus: stickerActive ? stickerRecord.status : 'not_requested',
+        stickerStatus: rolledStickerStatus,
+        stickerUnits,
         ...(dept === 'PD' ? { pdBreakdown } : {}),
         ...(dept === 'QAQC' ? { qaqcBreakdown } : {})
       };

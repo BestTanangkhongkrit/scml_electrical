@@ -66,9 +66,18 @@ export function formatDurationLabel(spec, { withTempPrefix = false } = {}) {
   return withTempPrefix ? `ชั่วคราว ${base}` : base
 }
 
+export const VALID_ROLES = ['admin', 'she', 'representative', 'inspector']
+
 export function normalizeUserRole(role) {
   if (role === 'she_officer') return 'she'
-  return role || 'representative'
+  const norm = String(role || '').trim()
+  if (VALID_ROLES.includes(norm)) return norm
+  return 'inspector'
+}
+
+export function isDepartmentScopedRole(role) {
+  const normRole = normalizeUserRole(role)
+  return normRole === 'representative' || normRole === 'inspector'
 }
 
 export function getDefaultEquipmentPermissions(role) {

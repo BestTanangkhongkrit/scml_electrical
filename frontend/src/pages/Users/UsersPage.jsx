@@ -4,12 +4,12 @@ import { useDepartments } from '../../contexts/DepartmentContext'
 import toast from 'react-hot-toast'
 import { Plus, Pencil, UserX, UserCheck, Shield } from 'lucide-react'
 
-const ROLE_LABELS = { admin: 'Admin', she: 'SHE', representative: 'ตัวแทนแผนก' }
-const ROLE_COLORS = { admin: 'bg-purple-100 text-purple-700', she: 'bg-blue-100 text-blue-700', representative: 'bg-green-100 text-green-700' }
+const ROLE_LABELS = { admin: 'Admin', she: 'SHE', representative: 'ตัวแทนแผนก', inspector: 'ผู้ตรวจ' }
+const ROLE_COLORS = { admin: 'bg-purple-100 text-purple-700', she: 'bg-blue-100 text-blue-700', representative: 'bg-teal-100 text-teal-700', inspector: 'bg-green-100 text-green-700' }
 
 function UserModal({ userData, onClose, onSaved }) {
   const { departments } = useDepartments()
-  const [form, setForm] = useState(userData || { employeeId:'', name:'', username:'', password:'', role:'representative', department: departments[0]?.code || 'PD', position:'', isActive:true })
+  const [form, setForm] = useState(userData || { employeeId:'', name:'', username:'', password:'', role:'inspector', department: departments[0]?.code || 'PD', position:'', isActive:true })
   const [saving, setSaving] = useState(false)
   const isEdit = !!userData?._id
 
@@ -56,12 +56,13 @@ function UserModal({ userData, onClose, onSaved }) {
           <div>
             <label className="block text-sm font-medium mb-1">Role *</label>
             <select className="input" value={form.role} onChange={e=>setForm(p=>({...p,role:e.target.value}))}>
-              <option value="admin">Admin</option>
+              <option value="inspector">ผู้ตรวจ</option>
+              <option value="representative">ตัวแทนแผนก (ขอเบิกสติกเกอร์)</option>
               <option value="she">SHE</option>
-              <option value="representative">ตัวแทนแผนก</option>
+              <option value="admin">Admin</option>
             </select>
           </div>
-          {form.role === 'representative' && (
+          {(form.role === 'representative' || form.role === 'inspector') && (
             <div>
               <label className="block text-sm font-medium mb-1">แผนกที่รับผิดชอบ</label>
               <select className="input" value={form.department || ''} onChange={e=>setForm(p=>({...p,department:e.target.value || null}))}>

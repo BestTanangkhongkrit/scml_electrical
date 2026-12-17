@@ -7,6 +7,12 @@ const stickerRecordSchema = new mongoose.Schema({
     uppercase: true,
     required: true
   },
+  subUnit: {
+    type: String,
+    trim: true,
+    uppercase: true,
+    default: ''
+  },
   month: {
     type: String,
     required: true  // "2024-06"
@@ -46,7 +52,7 @@ const stickerRecordSchema = new mongoose.Schema({
   notes: { type: String }
 }, { timestamps: true });
 
-// One sticker record per department per month
-stickerRecordSchema.index({ department: 1, month: 1 }, { unique: true });
+// One sticker record per department/sub-unit per month
+stickerRecordSchema.index({ department: 1, subUnit: 1, month: 1 }, { unique: true });
 
 module.exports = mongoose.model('StickerRecord', stickerRecordSchema);

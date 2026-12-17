@@ -2,7 +2,7 @@ const mongoose = require('mongoose');
 const bcrypt = require('bcryptjs');
 
 const DEPARTMENTS = ['PD', 'HR', 'MT1', 'UT', 'MT2', 'QAQC', 'SCWH'];
-const ROLES = ['admin', 'she', 'representative'];
+const ROLES = ['admin', 'she', 'representative', 'inspector'];
 
 const userSchema = new mongoose.Schema({
   employeeId: {
@@ -32,7 +32,7 @@ const userSchema = new mongoose.Schema({
   role: {
     type: String,
     enum: ROLES,
-    default: 'representative'
+    default: 'inspector'
   },
   department: {
     type: String,

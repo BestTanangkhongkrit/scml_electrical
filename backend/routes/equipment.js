@@ -3,7 +3,12 @@ const router = express.Router();
 const DB = require('../database');
 const azureStorage = require('../middleware/azureStorage');
 const { protect } = require('../middleware/auth');
-const { requireEquipmentPermission, canUserCrossDepartmentInspect } = require('../utils/permissions');
+const {
+  requireEquipmentPermission,
+  canUserCrossDepartmentInspect,
+  isDepartmentScopedRole
+} = require('../utils/permissions');
+const { equipmentMatchesStickerUnit } = require('../utils/stickerUnits');
 const {
   cleanupTempFiles,
   mergeRetainedAndUploadedPhotos,
@@ -77,8 +82,11 @@ async function cleanupDepartmentOrphanedStickers(department) {
   }));
 
   for (const sr of deptStickers) {
+    const srEquips = sr.subUnit
+      ? remainingEquips.filter(e => equipmentMatchesStickerUnit(e, sr.department, sr.subUnit))
+      : remainingEquips;
     const mInsps = inspsByMonth.get(sr.month) || [];
-    if (!isStickerRecordActive(sr, remainingEquips, mInsps)) {
+    if (!isStickerRecordActive(sr, srEquips, mInsps)) {
       await DB.StickerRecord.deleteMany({ _id: sr._id || sr.id });
     }
   }
@@ -113,7 +121,7 @@ router.get('/', protect, async (req, res) => {
       req.user.role !== 'admin' &&
       Boolean(userDept) &&
       !canUseForInspection &&
-      (req.user.role === 'representative' || !allowCrossDept);
+      (isDepartmentScopedRole(req.user.role) || !allowCrossDept);
 
     if (isRestrictedToOwnDept) {
       if (req.query.department && String(req.query.department).trim().toUpperCase() !== userDept) {
@@ -137,7 +145,7 @@ router.get('/', protect, async (req, res) => {
 router.get('/check-asset-id', protect, async (req, res) => {
   try {
     const department = normalizeDepartment(
-      req.user.role === 'representative' && req.user.department
+      isDepartmentScopedRole(req.user.role) && req.user.department
         ? req.user.department
         : (req.query.department || 'PD')
     );
@@ -174,14 +182,14 @@ router.post('/', protect, requireEquipmentPermission('add'), handleEquipmentUplo
   try {
     const userDept = req.user.department ? normalizeDepartment(req.user.department) : '';
     const requestedDept = req.body.department ? normalizeDepartment(req.body.department) : userDept;
-    if (req.user.role === 'representative' && userDept && requestedDept && requestedDept !== userDept) {
+    if (isDepartmentScopedRole(req.user.role) && userDept && requestedDept && requestedDept !== userDept) {
       cleanupTempFiles(req.files);
       return res.status(403).json({
         success: false,
-        message: 'ตัวแทนแผนกสามารถเพิ่มเครื่องใช้ไฟฟ้าได้เฉพาะในแผนกของตนเองเท่านั้น'
+        message: 'ผู้ใช้งานประจำแผนกสามารถเพิ่มเครื่องใช้ไฟฟ้าได้เฉพาะในแผนกของตนเองเท่านั้น'
       });
     }
-    const department = req.user.role === 'representative' && userDept ? userDept : normalizeDepartment(req.body.department);
+    const department = isDepartmentScopedRole(req.user.role) && userDept ? userDept : normalizeDepartment(req.body.department);
     const [deptEquips, validDepartments] = await Promise.all([
       DB.Equipment.find({ department }),
       getValidDepartmentCodes()
@@ -261,22 +269,22 @@ router.put('/:id', protect, requireEquipmentPermission('edit'), handleEquipmentU
     const updateData = extractSanitizedEquipmentInput(req.body);
     const currentDepartment = normalizeDepartment(current.department);
     const userDept = req.user.department ? normalizeDepartment(req.user.department) : '';
-    if (req.user.role === 'representative' && userDept && currentDepartment !== userDept) {
+    if (isDepartmentScopedRole(req.user.role) && userDept && currentDepartment !== userDept) {
       cleanupTempFiles(req.files);
       return res.status(403).json({
         success: false,
-        message: 'ตัวแทนแผนกสามารถแก้ไขอุปกรณ์ได้เฉพาะในแผนกของตนเองเท่านั้น'
+        message: 'ผู้ใช้งานประจำแผนกสามารถแก้ไขอุปกรณ์ได้เฉพาะในแผนกของตนเองเท่านั้น'
       });
     }
 
     const nextDepartment = req.body.department
       ? normalizeDepartment(req.body.department)
       : currentDepartment;
-    if (req.user.role === 'representative' && userDept && nextDepartment !== currentDepartment) {
+    if (isDepartmentScopedRole(req.user.role) && userDept && nextDepartment !== currentDepartment) {
       cleanupTempFiles(req.files);
       return res.status(403).json({
         success: false,
-        message: 'ตัวแทนแผนกไม่สามารถย้ายอุปกรณ์ข้ามแผนกได้'
+        message: 'ผู้ใช้งานประจำแผนกไม่สามารถย้ายอุปกรณ์ข้ามแผนกได้'
       });
     }
     updateData.department = nextDepartment;
@@ -421,10 +429,10 @@ router.patch('/:id/status', protect, requireEquipmentPermission('edit'), async (
       return res.status(404).json({ success: false, message: 'ไม่พบข้อมูลเครื่องใช้ไฟฟ้า' });
     }
     const userDept = req.user.department ? normalizeDepartment(req.user.department) : '';
-    if (req.user.role === 'representative' && userDept && normalizeDepartment(eq.department) !== userDept) {
+    if (isDepartmentScopedRole(req.user.role) && userDept && normalizeDepartment(eq.department) !== userDept) {
       return res.status(403).json({
         success: false,
-        message: 'ตัวแทนแผนกสามารถเปลี่ยนสถานะอุปกรณ์ได้เฉพาะในแผนกของตนเองเท่านั้น'
+        message: 'ผู้ใช้งานประจำแผนกสามารถเปลี่ยนสถานะอุปกรณ์ได้เฉพาะในแผนกของตนเองเท่านั้น'
       });
     }
 
@@ -461,10 +469,10 @@ router.delete('/:id', protect, requireEquipmentPermission('delete'), async (req,
       return res.status(404).json({ success: false, message: 'ไม่พบข้อมูลเครื่องใช้ไฟฟ้า' });
     }
     const userDept = req.user.department ? normalizeDepartment(req.user.department) : '';
-    if (req.user.role === 'representative' && userDept && normalizeDepartment(eq.department) !== userDept) {
+    if (isDepartmentScopedRole(req.user.role) && userDept && normalizeDepartment(eq.department) !== userDept) {
       return res.status(403).json({
         success: false,
-        message: 'ตัวแทนแผนกสามารถลบอุปกรณ์ได้เฉพาะในแผนกของตนเองเท่านั้น'
+        message: 'ผู้ใช้งานประจำแผนกสามารถลบอุปกรณ์ได้เฉพาะในแผนกของตนเองเท่านั้น'
       });
     }
 

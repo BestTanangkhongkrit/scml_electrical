@@ -167,6 +167,7 @@ class SqlTable {
       if (cloned.sortOrder === undefined) cloned.sortOrder = 100;
     }
     if (this.name === 'users') {
+      if (!cloned.role) cloned.role = 'inspector';
       if (cloned.position === undefined || cloned.position === null) cloned.position = '';
       for (const permKey of ['canAddEquipment', 'canEditEquipment', 'canDeleteEquipment', 'canCrossDepartmentInspect']) {
         if (cloned[permKey] === undefined || cloned[permKey] === null) {
@@ -187,6 +188,9 @@ class SqlTable {
       if (cloned.isBuiltin === undefined) cloned.isBuiltin = false;
       if (cloned.isActive === undefined) cloned.isActive = true;
       if (cloned.sortOrder === undefined) cloned.sortOrder = 100;
+    }
+    if (this.name === 'stickers') {
+      if (cloned.subUnit === undefined || cloned.subUnit === null) cloned.subUnit = '';
     }
     return cloned;
   }
@@ -239,6 +243,7 @@ class SqlTable {
 
     // Defaults for user
     if (this.name === 'users') {
+      if (!newDoc.role) newDoc.role = 'inspector';
       if (newDoc.isActive === undefined) newDoc.isActive = true;
       if (!newDoc.responsibleArea) newDoc.responsibleArea = '';
       if (!newDoc.position) newDoc.position = '';
@@ -256,6 +261,7 @@ class SqlTable {
 
     // Defaults for stickers
     if (this.name === 'stickers') {
+      newDoc.subUnit = newDoc.subUnit ? String(newDoc.subUnit).trim().toUpperCase() : '';
       if (newDoc.quantityRequested === undefined && newDoc.requestedCount !== undefined) {
         newDoc.quantityRequested = newDoc.requestedCount;
       }

@@ -4,7 +4,11 @@ const DB = require('../database');
 const upload = require('../middleware/upload');
 const azureStorage = require('../middleware/azureStorage');
 const { protect, authorize } = require('../middleware/auth');
-const { canUserCrossDepartmentInspect } = require('../utils/permissions');
+const { canUserCrossDepartmentInspect, isDepartmentScopedRole } = require('../utils/permissions');
+const {
+  resolveEquipmentStickerSubUnit,
+  equipmentMatchesStickerUnit
+} = require('../utils/stickerUnits');
 const {
   cleanupTempFiles,
   mergeRetainedAndUploadedPhotos,
@@ -206,34 +210,41 @@ async function reconcileAfterInspectionMutation({
     const activeEquipIds = new Set(activeEquips.map(e => String(e._id || e.id)));
 
     for (const month of uniqueMonths) {
-      const record = await DB.StickerRecord.findOne({ department, month });
-      if (!record) continue;
+      const records = await DB.StickerRecord.find({ department, month });
+      const recordList = Array.isArray(records) ? records : (records ? [records] : []);
+      if (recordList.length === 0) continue;
 
       const monthInsps = await DB.Inspection.find({ department, inspectionMonth: month });
-      const passInspMap = new Map();
-      for (const insp of monthInsps) {
-        const inspId = String(insp._id || insp.id || '');
-        const eqRef = String(insp.equipment?._id || insp.equipment?.id || insp.equipment || '');
-        if (inspId && activeEquipIds.has(eqRef) && insp.overallResult === 'pass') {
-          passInspMap.set(inspId, eqRef);
+      for (const record of recordList) {
+        const unitEquips = record.subUnit
+          ? activeEquips.filter(e => equipmentMatchesStickerUnit(e, department, record.subUnit))
+          : activeEquips;
+        const unitEquipIds = new Set(unitEquips.map(e => String(e._id || e.id)));
+        const passInspMap = new Map();
+        for (const insp of monthInsps) {
+          const inspId = String(insp._id || insp.id || '');
+          const eqRef = String(insp.equipment?._id || insp.equipment?.id || insp.equipment || '');
+          if (inspId && unitEquipIds.has(eqRef) && insp.overallResult === 'pass') {
+            passInspMap.set(inspId, eqRef);
+          }
         }
-      }
 
-      const origRefs = Array.isArray(record.inspections) ? record.inspections.map(id => String(id)) : [];
-      const keptRefs = origRefs.filter(id => passInspMap.has(id));
+        const origRefs = Array.isArray(record.inspections) ? record.inspections.map(id => String(id)) : [];
+        const keptRefs = origRefs.filter(id => passInspMap.has(id));
 
-      if (keptRefs.length === 0) {
-        await DB.StickerRecord.deleteMany({ _id: record._id || record.id });
-        removedStickerMonths.add(month);
-      } else if (keptRefs.length !== origRefs.length) {
-        const uniqueMachines = new Set(keptRefs.map(id => passInspMap.get(id))).size;
-        const srUpdate = { inspections: keptRefs };
-        if (record.status === 'pending') {
-          srUpdate.quantityRequested = uniqueMachines;
-        } else if (record.status === 'approved') {
-          srUpdate.quantityApproved = Math.min(Number(record.quantityApproved || uniqueMachines), uniqueMachines);
+        if (keptRefs.length === 0) {
+          await DB.StickerRecord.deleteMany({ _id: record._id || record.id });
+          removedStickerMonths.add(`${month}::${record.subUnit || ''}`);
+        } else if (keptRefs.length !== origRefs.length) {
+          const uniqueMachines = new Set(keptRefs.map(id => passInspMap.get(id))).size;
+          const srUpdate = { inspections: keptRefs };
+          if (record.status === 'pending') {
+            srUpdate.quantityRequested = uniqueMachines;
+          } else if (record.status === 'approved') {
+            srUpdate.quantityApproved = Math.min(Number(record.quantityApproved || uniqueMachines), uniqueMachines);
+          }
+          await DB.StickerRecord.findByIdAndUpdate(record._id || record.id, srUpdate);
         }
-        await DB.StickerRecord.findByIdAndUpdate(record._id || record.id, srUpdate);
       }
     }
   }
@@ -247,8 +258,15 @@ async function reconcileAfterInspectionMutation({
         lastInspectedAt: latestInsp ? latestInsp.submittedAt : null
       };
 
-      if (eq.currentStickerMonth && removedStickerMonths.has(eq.currentStickerMonth)) {
-        const affixedRecords = await DB.StickerRecord.find({ department: eq.department, status: 'affixed' });
+      const eqSubUnit = resolveEquipmentStickerSubUnit(eq);
+      const eqRemovedSticker =
+        eq.currentStickerMonth &&
+        (removedStickerMonths.has(`${eq.currentStickerMonth}::${eqSubUnit}`) ||
+          removedStickerMonths.has(`${eq.currentStickerMonth}::`));
+
+      if (eqRemovedSticker) {
+        const allAffixed = await DB.StickerRecord.find({ department: eq.department, status: 'affixed' });
+        const affixedRecords = allAffixed.filter(r => !r.subUnit || r.subUnit === eqSubUnit);
         const latestAffixedMonth = affixedRecords
           .map(r => r.month)
           .filter(Boolean)
@@ -275,7 +293,7 @@ router.get('/', protect, async (req, res) => {
       !effectiveForInspection &&
       req.user.role !== 'admin' &&
       Boolean(req.user.department) &&
-      (req.user.role === 'representative' || !allowCrossDept);
+      (isDepartmentScopedRole(req.user.role) || !allowCrossDept);
 
     if (req.query.equipmentId) {
       const targetEquip = await DB.Equipment.findById(req.query.equipmentId);
@@ -346,7 +364,7 @@ router.get('/daily-monthly-summary', protect, async (req, res) => {
       req.user.role !== 'admin' &&
       req.user.department &&
       !effectiveForInspection &&
-      (req.user.role === 'representative' || !allowCrossDept)
+      (isDepartmentScopedRole(req.user.role) || !allowCrossDept)
     ) {
       equipFilter.department = req.user.department;
       inspFilter.department = req.user.department;
@@ -431,7 +449,7 @@ router.get('/:id', protect, async (req, res) => {
     const currentUserId = String(req.user._id || req.user.id || '');
     const inspUserId = String(inspection.inspector?._id || inspection.inspector?.id || inspection.inspector || '');
     if (
-      req.user.role === 'representative' &&
+      isDepartmentScopedRole(req.user.role) &&
       req.user.department &&
       inspection.department !== req.user.department &&
       inspection.equipment?.department !== req.user.department &&
@@ -488,7 +506,7 @@ router.post('/', protect, handleInspectionSubmitUpload, async (req, res) => {
       crossDepartmentConfirmed === '1' ||
       crossDepartmentConfirmed === 1;
 
-    if (req.user.role === 'representative' && isCrossDepartment && !isCrossConfirmed) {
+    if (isDepartmentScopedRole(req.user.role) && isCrossDepartment && !isCrossConfirmed) {
       cleanupTempFiles(req.files);
       return res.status(403).json({
         success: false,
@@ -655,7 +673,7 @@ router.put('/:id/repair', protect, async (req, res) => {
     const currentUserId = String(req.user._id || req.user.id || '');
     const inspUserId = String(inspection.inspector?._id || inspection.inspector?.id || inspection.inspector || '');
     if (
-      req.user.role === 'representative' &&
+      isDepartmentScopedRole(req.user.role) &&
       req.user.department &&
       inspection.department !== req.user.department &&
       inspUserId !== currentUserId
