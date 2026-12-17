@@ -168,7 +168,7 @@ class SqlTable {
     }
     if (this.name === 'users') {
       if (cloned.position === undefined || cloned.position === null) cloned.position = '';
-      for (const permKey of ['canAddEquipment', 'canEditEquipment', 'canDeleteEquipment']) {
+      for (const permKey of ['canAddEquipment', 'canEditEquipment', 'canDeleteEquipment', 'canCrossDepartmentInspect']) {
         if (cloned[permKey] === undefined || cloned[permKey] === null) {
           cloned[permKey] = null;
         } else {

@@ -5,7 +5,12 @@ import { useDepartments } from '../../contexts/DepartmentContext'
 import api from '../../utils/api'
 import DepartmentManagerModal from '../../components/DepartmentManagerModal'
 import EquipmentDisplaySettingsModal from '../../components/EquipmentDisplaySettingsModal'
-import { getDefaultEquipmentPermissions, getUserEquipmentPermissions } from '../../utils/permissions'
+import {
+  getDefaultEquipmentPermissions,
+  getUserEquipmentPermissions,
+  getDefaultCrossDeptPermission,
+  canUserCrossDepartmentInspect
+} from '../../utils/permissions'
 import toast from 'react-hot-toast'
 import {
   User, Shield, KeyRound, Save, Plus, Pencil, UserX, UserCheck,
@@ -156,8 +161,10 @@ export default function ManageAccountPage() {
       return
     }
     if (targetUser.role === 'admin') return
-    const currentPerms = getUserEquipmentPermissions(targetUser)
-    const nextVal = !currentPerms[permKey]
+    const currentVal = permKey === 'canCrossDepartmentInspect'
+      ? canUserCrossDepartmentInspect(targetUser)
+      : Boolean(getUserEquipmentPermissions(targetUser)[permKey])
+    const nextVal = !currentVal
     try {
       await api.put(`/users/${targetUser._id || targetUser.id}`, { [permKey]: nextVal })
       toast.success(
@@ -541,14 +548,17 @@ export default function ManageAccountPage() {
                     <th className="p-3">Username</th>
                     <th className="p-3">แผนก & พื้นที่รับผิดชอบ</th>
                     <th className="p-3">สิทธิ์ (Role)</th>
-                    <th className="p-3">สิทธิ์จัดการอุปกรณ์ (เพิ่ม / แก้ไข / ลบ)</th>
+                    <th className="p-3">สิทธิ์จัดการอุปกรณ์ / ข้ามแผนก</th>
                     <th className="p-3 text-center">สถานะ</th>
                     {isAdmin && <th className="p-3 text-right">จัดการ</th>}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100">
                   {filteredUsers.map(u => {
-                    const perms = getUserEquipmentPermissions(u)
+                    const perms = {
+                      ...getUserEquipmentPermissions(u),
+                      canCrossDepartmentInspect: canUserCrossDepartmentInspect(u)
+                    }
                     const permButtons = [
                       {
                         key: 'canAddEquipment',
@@ -567,6 +577,12 @@ export default function ManageAccountPage() {
                         short: 'ลบ',
                         label: 'ลบอุปกรณ์',
                         activeCls: 'bg-rose-100 text-rose-800 border-rose-300'
+                      },
+                      {
+                        key: 'canCrossDepartmentInspect',
+                        short: 'ข้ามแผนก',
+                        label: 'ตรวจเช็คข้ามแผนก',
+                        activeCls: 'bg-amber-100 text-amber-800 border-amber-300'
                       }
                     ]
 
@@ -810,7 +826,11 @@ function UserEditModal({ modal, departments, createdDeptEvent, onManageDepartmen
   const [form, setForm] = useState(() => {
     const data = modal.data || {}
     const perms = getUserEquipmentPermissions(data)
-    return { ...data, ...perms }
+    return {
+      ...data,
+      ...perms,
+      canCrossDepartmentInspect: canUserCrossDepartmentInspect(data)
+    }
   })
   const [saving, setSaving] = useState(false)
 
@@ -828,11 +848,17 @@ function UserEditModal({ modal, departments, createdDeptEvent, onManageDepartmen
         ...form,
         department: form.department ? form.department : null,
         ...(form.role === 'admin'
-          ? { canAddEquipment: true, canEditEquipment: true, canDeleteEquipment: true }
+          ? {
+              canAddEquipment: true,
+              canEditEquipment: true,
+              canDeleteEquipment: true,
+              canCrossDepartmentInspect: true
+            }
           : {
               canAddEquipment: Boolean(form.canAddEquipment),
               canEditEquipment: Boolean(form.canEditEquipment),
-              canDeleteEquipment: Boolean(form.canDeleteEquipment)
+              canDeleteEquipment: Boolean(form.canDeleteEquipment),
+              canCrossDepartmentInspect: Boolean(form.canCrossDepartmentInspect)
             })
       }
       if (isCreate) {
@@ -911,7 +937,12 @@ function UserEditModal({ modal, departments, createdDeptEvent, onManageDepartmen
                 onChange={e => {
                   const nextRole = e.target.value
                   const defaults = getDefaultEquipmentPermissions(nextRole)
-                  setForm(p => ({ ...p, role: nextRole, ...defaults }))
+                  setForm(p => ({
+                    ...p,
+                    role: nextRole,
+                    ...defaults,
+                    canCrossDepartmentInspect: getDefaultCrossDeptPermission(nextRole)
+                  }))
                 }}
               >
                 <option value="representative">ตัวแทนแผนก (Representative)</option>
@@ -1027,6 +1058,11 @@ function UserEditModal({ modal, departments, createdDeptEvent, onManageDepartmen
                     key: 'canDeleteEquipment',
                     title: 'สิทธิ์ในการลบอุปกรณ์',
                     desc: 'สามารถลบรายการอุปกรณ์ออกจากทะเบียนได้'
+                  },
+                  {
+                    key: 'canCrossDepartmentInspect',
+                    title: 'สิทธิ์ในการตรวจเช็คข้ามแผนก',
+                    desc: 'สามารถดูและตรวจเช็คอุปกรณ์ของแผนกอื่นนอกเหนือจากแผนกประจำได้'
                   }
                 ].map(item => (
                   <label

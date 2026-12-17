@@ -7,7 +7,7 @@ import PhotoAttachmentField, { MAX_UPLOAD_PHOTOS, prepareValidCompressedImages }
 import InspectionEditModal, { confirmAndDeleteInspection } from '../../components/InspectionEditModal'
 import InspectionEditHistoryBox from '../../components/InspectionEditHistoryBox'
 import ReinspectConfirmModal from '../../components/ReinspectConfirmModal'
-import CrossDeptInspectModal, { isCrossDeptEquipment } from '../../components/CrossDeptInspectModal'
+import CrossDeptInspectModal, { isCrossDeptEquipment, isUnauthorizedCrossDeptInspection } from '../../components/CrossDeptInspectModal'
 import InspectionPhotoPair from '../../components/InspectionPhotoPair'
 import { buildMonthlyInspectionMap, collectInspectionPhotos } from '../../utils/inspectionStatus'
 import { formatDate, getCurrentMonth } from '../../utils/constants'
@@ -15,7 +15,7 @@ import { useDepartments } from '../../contexts/DepartmentContext'
 import { useEquipmentDisplay } from '../../contexts/EquipmentDisplayContext'
 import EquipmentDisplaySettingsModal from '../../components/EquipmentDisplaySettingsModal'
 import EquipmentHiddenDetailsToggle from '../../components/EquipmentHiddenDetailsToggle'
-import { getUserEquipmentPermissions } from '../../utils/permissions'
+import { getUserEquipmentPermissions, canUserCrossDepartmentInspect } from '../../utils/permissions'
 import { ALL_32_EQUIPMENT_TYPES } from '../../utils/checklists'
 import {
   PD_SUB_DEPARTMENTS,
@@ -1021,6 +1021,7 @@ export default function EquipmentPage() {
   const canAddEquipment = equipPerms.canAddEquipment
   const canEditEquipment = equipPerms.canEditEquipment
   const canDeleteEquipment = equipPerms.canDeleteEquipment
+  const canCrossDeptInspect = canUserCrossDepartmentInspect(user)
   const isAdmin = user.role === 'admin'
   const isDeptScopedRep = Boolean(user?.role === 'representative' && user?.department)
 
@@ -1030,7 +1031,7 @@ export default function EquipmentPage() {
       const currentMonth = getCurrentMonth()
       const eqParams = {}
       const inspParams = { month: currentMonth }
-      if (isDeptScopedRep && showCrossDeptEquip) {
+      if (isDeptScopedRep && canCrossDeptInspect && showCrossDeptEquip) {
         eqParams.forInspection = '1'
         inspParams.forInspection = '1'
       }
@@ -1227,7 +1228,7 @@ export default function EquipmentPage() {
             <Building className="w-3.5 h-3.5 text-blue-600" /> แผนกเป้าหมายทั้ง {departments.length} แผนก:
           </span>
           <div className="flex flex-wrap items-center gap-2">
-            {isDeptScopedRep && (
+            {isDeptScopedRep && canCrossDeptInspect && (
               <button
                 type="button"
                 onClick={() => {
@@ -1723,6 +1724,10 @@ export default function EquipmentPage() {
                     disabled={!!eq.isSuspended}
                     onClick={() => {
                       if (eq.isSuspended) return
+                      if (isUnauthorizedCrossDeptInspection(user, eq)) {
+                        toast.error('บัญชีของคุณไม่ได้รับสิทธิ์ให้ตรวจเช็คอุปกรณ์ข้ามแผนก กรุณาติดต่อ Admin เพื่อเปิดสิทธิ์')
+                        return
+                      }
                       if (isCrossDept) {
                         setCrossDeptTarget({
                           equipment: eq,

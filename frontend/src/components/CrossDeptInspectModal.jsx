@@ -1,11 +1,20 @@
 import { useState, useEffect } from 'react'
 import { useDepartments } from '../contexts/DepartmentContext'
+import { canUserCrossDepartmentInspect } from '../utils/permissions'
 import { AlertTriangle, ShieldAlert, CheckCircle, X } from 'lucide-react'
 
 export function isCrossDeptEquipment(user, equipment) {
   const userDept = String(user?.department || '').trim().toUpperCase()
   const equipDept = String(equipment?.department || '').trim().toUpperCase()
   return Boolean(user?.role === 'representative' && userDept && equipDept && userDept !== equipDept)
+}
+
+export function isUnauthorizedCrossDeptInspection(user, equipment) {
+  if (!user || !equipment || user.role === 'admin') return false
+  if (canUserCrossDepartmentInspect(user)) return false
+  const userDept = String(user?.department || '').trim().toUpperCase()
+  const equipDept = String(equipment?.department || '').trim().toUpperCase()
+  return Boolean(!userDept || (equipDept && userDept !== equipDept))
 }
 
 export default function CrossDeptInspectModal({

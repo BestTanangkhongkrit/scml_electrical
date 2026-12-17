@@ -60,6 +60,10 @@ const userSchema = new mongoose.Schema({
   canDeleteEquipment: {
     type: Boolean,
     default: null
+  },
+  canCrossDepartmentInspect: {
+    type: Boolean,
+    default: null
   }
 }, { timestamps: true });
 

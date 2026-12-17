@@ -3,7 +3,7 @@ const router = express.Router();
 const DB = require('../database');
 const azureStorage = require('../middleware/azureStorage');
 const { protect } = require('../middleware/auth');
-const { requireEquipmentPermission } = require('../utils/permissions');
+const { requireEquipmentPermission, canUserCrossDepartmentInspect } = require('../utils/permissions');
 const {
   cleanupTempFiles,
   mergeRetainedAndUploadedPhotos,
@@ -105,14 +105,23 @@ async function releaseInactiveAssetIdCollision(targetAssetId) {
 router.get('/', protect, async (req, res) => {
   try {
     const filter = { isActive: true };
-    const forInspection = req.query.forInspection === '1' || req.query.forInspection === 'true';
-    if (req.user.role === 'representative' && req.user.department && !forInspection) {
-      if (req.query.department && req.query.department !== req.user.department) {
+    const requestedForInspection = req.query.forInspection === '1' || req.query.forInspection === 'true';
+    const allowCrossDept = canUserCrossDepartmentInspect(req.user);
+    const canUseForInspection = requestedForInspection && allowCrossDept;
+    const userDept = req.user.department ? String(req.user.department).trim().toUpperCase() : '';
+    const isRestrictedToOwnDept =
+      req.user.role !== 'admin' &&
+      Boolean(userDept) &&
+      !canUseForInspection &&
+      (req.user.role === 'representative' || !allowCrossDept);
+
+    if (isRestrictedToOwnDept) {
+      if (req.query.department && String(req.query.department).trim().toUpperCase() !== userDept) {
         return res.json({ success: true, count: 0, data: [] });
       }
-      filter.department = req.user.department;
+      filter.department = userDept;
     } else if (req.query.department) {
-      filter.department = req.query.department;
+      filter.department = String(req.query.department).trim().toUpperCase();
     }
     if (req.query.subDepartment) filter.subDepartment = req.query.subDepartment;
     if (req.query.workZone) filter.workZone = req.query.workZone;

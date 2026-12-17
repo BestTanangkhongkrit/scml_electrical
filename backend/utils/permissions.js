@@ -40,6 +40,11 @@ function parseNullableBoolean(value) {
   return undefined;
 }
 
+function getDefaultCrossDeptPermission(role) {
+  const normRole = normalizeUserRole(role);
+  return normRole === 'admin' || normRole === 'she';
+}
+
 /**
  * Resolve effective equipment CRUD permissions for a user.
  * Admins always receive all three permissions; other roles use explicit per-user flags
@@ -67,10 +72,23 @@ function resolveUserEquipmentPermissions(user) {
   };
 }
 
+function canUserCrossDepartmentInspect(user) {
+  const role = normalizeUserRole(user?.role);
+  if (role === 'admin') return true;
+  if (typeof user?.canCrossDepartmentInspect === 'boolean') {
+    return user.canCrossDepartmentInspect;
+  }
+  if (typeof user?.permissions?.canCrossDepartmentInspect === 'boolean') {
+    return user.permissions.canCrossDepartmentInspect;
+  }
+  return getDefaultCrossDeptPermission(role);
+}
+
 function buildAuthUserPayload(user) {
   if (!user) return null;
   const role = normalizeUserRole(user.role);
   const permissions = resolveUserEquipmentPermissions({ ...user, role });
+  const canCrossDepartmentInspect = canUserCrossDepartmentInspect({ ...user, role });
   return {
     id: user._id || user.id,
     _id: user._id || user.id,
@@ -84,7 +102,11 @@ function buildAuthUserPayload(user) {
     phone: user.phone || '',
     isActive: user.isActive !== false,
     ...permissions,
-    permissions
+    canCrossDepartmentInspect,
+    permissions: {
+      ...permissions,
+      canCrossDepartmentInspect
+    }
   };
 }
 
@@ -94,13 +116,14 @@ function extractPermissionOverridesFromBody(body = {}, targetRole = 'representat
     return {
       canAddEquipment: true,
       canEditEquipment: true,
-      canDeleteEquipment: true
+      canDeleteEquipment: true,
+      canCrossDepartmentInspect: true
     };
   }
 
   const out = {};
   const source = body?.permissions && typeof body.permissions === 'object' ? body.permissions : body;
-  for (const key of ['canAddEquipment', 'canEditEquipment', 'canDeleteEquipment']) {
+  for (const key of ['canAddEquipment', 'canEditEquipment', 'canDeleteEquipment', 'canCrossDepartmentInspect']) {
     const raw = body[key] !== undefined ? body[key] : source[key];
     const parsed = parseNullableBoolean(raw);
     if (parsed !== undefined) {
@@ -134,8 +157,10 @@ function requireEquipmentPermission(action) {
 module.exports = {
   normalizeUserRole,
   getDefaultEquipmentPermissions,
+  getDefaultCrossDeptPermission,
   parseNullableBoolean,
   resolveUserEquipmentPermissions,
+  canUserCrossDepartmentInspect,
   buildAuthUserPayload,
   extractPermissionOverridesFromBody,
   requireEquipmentPermission

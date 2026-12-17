@@ -26,6 +26,23 @@ export function getDefaultEquipmentPermissions(role) {
   }
 }
 
+export function getDefaultCrossDeptPermission(role) {
+  const normRole = normalizeUserRole(role)
+  return normRole === 'admin' || normRole === 'she'
+}
+
+export function canUserCrossDepartmentInspect(user) {
+  const role = normalizeUserRole(user?.role)
+  if (role === 'admin') return true
+  if (typeof user?.canCrossDepartmentInspect === 'boolean') {
+    return user.canCrossDepartmentInspect
+  }
+  if (typeof user?.permissions?.canCrossDepartmentInspect === 'boolean') {
+    return user.permissions.canCrossDepartmentInspect
+  }
+  return getDefaultCrossDeptPermission(role)
+}
+
 export function getUserEquipmentPermissions(user) {
   const role = normalizeUserRole(user?.role)
   const defaults = getDefaultEquipmentPermissions(role)

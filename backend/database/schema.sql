@@ -22,6 +22,7 @@ BEGIN
         can_add_equipment BIT NULL,
         can_edit_equipment BIT NULL,
         can_delete_equipment BIT NULL,
+        can_cross_dept_inspect BIT NULL,
         created_at DATETIME2 NOT NULL CONSTRAINT DF_users_created DEFAULT SYSUTCDATETIME(),
         updated_at DATETIME2 NOT NULL CONSTRAINT DF_users_updated DEFAULT SYSUTCDATETIME()
     );
@@ -38,6 +39,9 @@ IF COL_LENGTH(N'dbo.users', N'can_edit_equipment') IS NULL
 
 IF COL_LENGTH(N'dbo.users', N'can_delete_equipment') IS NULL
     ALTER TABLE dbo.users ADD can_delete_equipment BIT NULL;
+
+IF COL_LENGTH(N'dbo.users', N'can_cross_dept_inspect') IS NULL
+    ALTER TABLE dbo.users ADD can_cross_dept_inspect BIT NULL;
 
 -- 2. ตารางทะเบียนเครื่องมือและอุปกรณ์เครื่องใช้ไฟฟ้า (Electrical Equipments)
 IF OBJECT_ID(N'dbo.equipments', N'U') IS NULL

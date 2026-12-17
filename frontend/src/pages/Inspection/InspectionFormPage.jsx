@@ -4,7 +4,7 @@ import api, { resolveAssetUrl } from '../../utils/api'
 import { useAuth } from '../../contexts/AuthContext'
 import EquipmentPhotoViewerModal from '../../components/EquipmentPhotoViewerModal'
 import PhotoAttachmentField, { MAX_UPLOAD_PHOTOS, prepareValidCompressedImages } from '../../components/PhotoAttachmentField'
-import CrossDeptInspectModal, { isCrossDeptEquipment } from '../../components/CrossDeptInspectModal'
+import CrossDeptInspectModal, { isCrossDeptEquipment, isUnauthorizedCrossDeptInspection } from '../../components/CrossDeptInspectModal'
 import toast from 'react-hot-toast'
 import {
   Camera, CameraOff, CheckCircle, ArrowLeft, Image as ImageIcon,
@@ -360,6 +360,29 @@ export default function InspectionFormPage() {
   const monthEntry = buildMonthlyInspectionMap(monthLogs).get(String(equipment._id || equipment.id || ''))
   const latestMonthInsp = monthEntry?.latest || null
   const isLatestPass = latestMonthInsp?.overallResult === 'pass'
+
+  if (isUnauthorizedCrossDeptInspection(user, equipment)) {
+    return (
+      <div className="max-w-lg mx-auto my-12 bg-white border-2 border-amber-200 rounded-3xl p-6 text-center space-y-4 shadow-sm">
+        <div className="w-12 h-12 rounded-2xl bg-amber-100 text-amber-700 flex items-center justify-center mx-auto">
+          <AlertTriangle className="w-6 h-6" />
+        </div>
+        <div className="space-y-1.5">
+          <h2 className="text-base font-bold text-gray-900">ไม่มีสิทธิ์ตรวจเช็คอุปกรณ์ข้ามแผนก</h2>
+          <p className="text-xs sm:text-sm text-gray-600 leading-relaxed">
+            บัญชีผู้ใช้นี้{user?.department ? ` (แผนก ${user.department})` : ''} ยังไม่ได้รับสิทธิ์ในการตรวจเช็คอุปกรณ์ของแผนก {equipment.department} กรุณาติดต่อผู้ดูแลระบบ (Admin) เพื่อเปิดสิทธิ์ตรวจข้ามแผนก
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => navigate(-1)}
+          className="btn-secondary px-5 py-2.5 text-sm font-semibold inline-flex items-center gap-2"
+        >
+          <ArrowLeft className="w-4 h-4" /> ย้อนกลับ
+        </button>
+      </div>
+    )
+  }
 
   return (
     <div className="max-w-3xl mx-auto space-y-5 pb-16">

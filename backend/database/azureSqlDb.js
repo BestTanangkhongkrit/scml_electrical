@@ -25,9 +25,10 @@ const TABLE_SPECS = {
       position:           { col: 'position',             type: 'nvarchar', max: 150 },
       phone:              { col: 'phone',                type: 'nvarchar', max: 50 },
       isActive:           { col: 'is_active',            type: 'bit' },
-      canAddEquipment:    { col: 'can_add_equipment',    type: 'nullableBit' },
-      canEditEquipment:   { col: 'can_edit_equipment',   type: 'nullableBit' },
-      canDeleteEquipment: { col: 'can_delete_equipment', type: 'nullableBit' },
+      canAddEquipment:           { col: 'can_add_equipment',      type: 'nullableBit' },
+      canEditEquipment:          { col: 'can_edit_equipment',     type: 'nullableBit' },
+      canDeleteEquipment:        { col: 'can_delete_equipment',   type: 'nullableBit' },
+      canCrossDepartmentInspect: { col: 'can_cross_dept_inspect', type: 'nullableBit' },
       createdAt:          { col: 'created_at',           type: 'datetime2' },
       updatedAt:          { col: 'updated_at',           type: 'datetime2' }
     }

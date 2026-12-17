@@ -4,6 +4,7 @@ const DB = require('../database');
 const upload = require('../middleware/upload');
 const azureStorage = require('../middleware/azureStorage');
 const { protect, authorize } = require('../middleware/auth');
+const { canUserCrossDepartmentInspect } = require('../utils/permissions');
 const {
   cleanupTempFiles,
   mergeRetainedAndUploadedPhotos,
@@ -266,12 +267,15 @@ router.get('/', protect, async (req, res) => {
   try {
     const filter = {};
     const forInspection = req.query.forInspection === '1' || req.query.forInspection === 'true';
+    const allowCrossDept = canUserCrossDepartmentInspect(req.user);
+    const effectiveForInspection = forInspection && allowCrossDept;
     const currentUserId = String(req.user._id || req.user.id || '');
     const restrictToOwnDeptOrSelf =
       !req.query.equipmentId &&
-      !forInspection &&
-      req.user.role === 'representative' &&
-      Boolean(req.user.department);
+      !effectiveForInspection &&
+      req.user.role !== 'admin' &&
+      Boolean(req.user.department) &&
+      (req.user.role === 'representative' || !allowCrossDept);
 
     if (req.query.equipmentId) {
       const targetEquip = await DB.Equipment.findById(req.query.equipmentId);
@@ -333,10 +337,17 @@ router.get('/daily-monthly-summary', protect, async (req, res) => {
   try {
     const month = req.query.month || getBangkokDateString().slice(0, 7);
     const forInspection = req.query.forInspection === '1' || req.query.forInspection === 'true';
+    const allowCrossDept = canUserCrossDepartmentInspect(req.user);
+    const effectiveForInspection = forInspection && allowCrossDept;
     const equipFilter = { isActive: true };
     const inspFilter = { inspectionMonth: month };
 
-    if (req.user.role === 'representative' && req.user.department && !forInspection) {
+    if (
+      req.user.role !== 'admin' &&
+      req.user.department &&
+      !effectiveForInspection &&
+      (req.user.role === 'representative' || !allowCrossDept)
+    ) {
       equipFilter.department = req.user.department;
       inspFilter.department = req.user.department;
     } else if (req.query.department) {
@@ -456,7 +467,21 @@ router.post('/', protect, handleInspectionSubmitUpload, async (req, res) => {
 
     const userDept = req.user.department ? String(req.user.department).trim().toUpperCase() : '';
     const equipDept = String(equipment.department || '').trim().toUpperCase();
+    const allowCrossDept = canUserCrossDepartmentInspect(req.user);
     const isCrossDepartment = Boolean(userDept && equipDept && userDept !== equipDept);
+    const requiresCrossDeptPermission = isCrossDepartment || (!userDept && req.user.role !== 'admin');
+
+    if (req.user.role !== 'admin' && requiresCrossDeptPermission && !allowCrossDept) {
+      cleanupTempFiles(req.files);
+      return res.status(403).json({
+        success: false,
+        code: 'CROSS_DEPARTMENT_PERMISSION_DENIED',
+        message: userDept
+          ? `บัญชีของคุณ (${userDept}) ไม่ได้รับสิทธิ์ในการตรวจเช็คอุปกรณ์ของแผนกอื่น (${equipDept}) กรุณาติดต่อ Admin เพื่อเปิดสิทธิ์`
+          : 'บัญชีของคุณยังไม่ได้รับสิทธิ์ในการตรวจเช็คอุปกรณ์ข้ามแผนก กรุณาติดต่อ Admin เพื่อเปิดสิทธิ์'
+      });
+    }
+
     const isCrossConfirmed =
       crossDepartmentConfirmed === true ||
       crossDepartmentConfirmed === 'true' ||
