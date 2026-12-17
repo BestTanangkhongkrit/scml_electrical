@@ -13,6 +13,7 @@ BEGIN
         name NVARCHAR(150) NOT NULL,
         username NVARCHAR(80) NOT NULL UNIQUE,
         password_hash NVARCHAR(255) NOT NULL,
+        encrypted_password NVARCHAR(500) NULL CONSTRAINT DF_users_enc_pwd DEFAULT N'',
         role NVARCHAR(30) NOT NULL CONSTRAINT DF_users_role DEFAULT N'inspector',
         department NVARCHAR(20) NULL,
         responsible_area NVARCHAR(255) NULL CONSTRAINT DF_users_area DEFAULT N'',
@@ -54,6 +55,9 @@ IF COL_LENGTH(N'dbo.users', N'is_pinned') IS NULL
 
 IF COL_LENGTH(N'dbo.users', N'pinned_at') IS NULL
     ALTER TABLE dbo.users ADD pinned_at DATETIME2 NULL;
+
+IF COL_LENGTH(N'dbo.users', N'encrypted_password') IS NULL
+    ALTER TABLE dbo.users ADD encrypted_password NVARCHAR(500) NULL CONSTRAINT DF_users_enc_pwd DEFAULT N'';
 
 -- 2. ตารางทะเบียนเครื่องมือและอุปกรณ์เครื่องใช้ไฟฟ้า (Electrical Equipments)
 IF OBJECT_ID(N'dbo.equipments', N'U') IS NULL

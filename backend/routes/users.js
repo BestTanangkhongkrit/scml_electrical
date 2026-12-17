@@ -1,7 +1,6 @@
 const express = require('express');
 const router = express.Router();
 const DB = require('../database');
-const bcrypt = require('bcryptjs');
 const { protect, authorize } = require('../middleware/auth');
 const {
   normalizeUserRole,
@@ -11,14 +10,59 @@ const {
   sortUsersForHierarchy
 } = require('../utils/permissions');
 const { getValidDepartmentCodes } = require('../utils/departmentCatalog');
+const { decryptUserPassword, prepareUserPasswordWrite } = require('../utils/passwordVault');
 
 // GET /api/users — Admin/SHE only
 router.get('/', protect, authorize('admin', 'she'), async (req, res) => {
   try {
-    const users = await DB.User.find().select('-password').sort({ createdAt: -1 });
+    const isAdminRequester = normalizeUserRole(req.user?.role) === 'admin';
+    const users = await DB.User.find()
+      .select(isAdminRequester ? '-password +encryptedPassword' : '-password')
+      .sort({ createdAt: -1 });
+
+    const viewablePasswordMap = new Map();
+    if (isAdminRequester) {
+      for (const u of users) {
+        viewablePasswordMap.set(
+          String(u._id || u.id),
+          Boolean(decryptUserPassword(u.encryptedPassword))
+        );
+      }
+    }
+
     const syncedUsers = await Promise.all(users.map(u => syncExpiredUserPermissions(DB, u)));
-    const payloads = sortUsersForHierarchy(syncedUsers.map(u => buildAuthUserPayload(u)));
+    const payloads = sortUsersForHierarchy(
+      syncedUsers.map(u => {
+        const payload = buildAuthUserPayload(u);
+        if (isAdminRequester) {
+          payload.hasViewablePassword = Boolean(viewablePasswordMap.get(String(u._id || u.id)));
+        }
+        return payload;
+      })
+    );
     res.json({ success: true, count: payloads.length, data: payloads });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+// GET /api/users/:id/password — Admin only (inspect decrypted stored password)
+router.get('/:id/password', protect, authorize('admin'), async (req, res) => {
+  try {
+    const targetUser = await DB.User.findById(req.params.id).select('-password +encryptedPassword');
+    if (!targetUser) {
+      return res.status(404).json({ success: false, message: 'ไม่พบผู้ใช้งาน' });
+    }
+    const plainPassword = decryptUserPassword(targetUser.encryptedPassword);
+    res.json({
+      success: true,
+      data: {
+        id: targetUser._id || targetUser.id,
+        username: targetUser.username,
+        hasPassword: plainPassword !== null,
+        password: plainPassword
+      }
+    });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
   }
@@ -84,10 +128,13 @@ router.post('/', protect, authorize('admin'), async (req, res) => {
       ...permOverrides
     });
 
+    const createdPayload = buildAuthUserPayload(user);
+    createdPayload.hasViewablePassword = true;
+
     res.status(201).json({
       success: true,
       message: 'สร้างบัญชีผู้ใช้สำเร็จ',
-      data: buildAuthUserPayload(user)
+      data: createdPayload
     });
   } catch (err) {
     res.status(400).json({ success: false, message: err.message });
@@ -97,7 +144,7 @@ router.post('/', protect, authorize('admin'), async (req, res) => {
 // PUT /api/users/:id — Admin only
 router.put('/:id', protect, authorize('admin'), async (req, res) => {
   try {
-    const current = await DB.User.findById(req.params.id);
+    const current = await DB.User.findById(req.params.id).select('-password +encryptedPassword');
     if (!current) {
       return res.status(404).json({ success: false, message: 'ไม่พบผู้ใช้งาน' });
     }
@@ -134,12 +181,14 @@ router.put('/:id', protect, authorize('admin'), async (req, res) => {
       updateData.role = nextRole;
     }
 
+    let passwordUpdated = false;
     if (req.body.password && String(req.body.password).trim().length > 0) {
-      if (String(req.body.password).trim().length < 6) {
+      const nextPlain = String(req.body.password).trim();
+      if (nextPlain.length < 6) {
         return res.status(400).json({ success: false, message: 'รหัสผ่านต้องมีความยาวอย่างน้อย 6 ตัวอักษร' });
       }
-      const salt = await bcrypt.genSalt(10);
-      updateData.password = await bcrypt.hash(String(req.body.password).trim(), salt);
+      Object.assign(updateData, await prepareUserPasswordWrite(nextPlain));
+      passwordUpdated = true;
     }
 
     const permOverrides = extractPermissionOverridesFromBody(req.body, nextRole, current);
@@ -148,10 +197,13 @@ router.put('/:id', protect, authorize('admin'), async (req, res) => {
     const user = await DB.User.findByIdAndUpdate(req.params.id, updateData, { new: true });
     if (!user) return res.status(404).json({ success: false, message: 'ไม่พบผู้ใช้งาน' });
 
+    const updatedPayload = buildAuthUserPayload(user);
+    updatedPayload.hasViewablePassword = passwordUpdated || Boolean(decryptUserPassword(current.encryptedPassword));
+
     res.json({
       success: true,
       message: 'อัปเดตข้อมูลบัญชีสำเร็จ',
-      data: buildAuthUserPayload(user)
+      data: updatedPayload
     });
   } catch (err) {
     res.status(400).json({ success: false, message: err.message });
@@ -196,9 +248,8 @@ router.post('/:id/reset-password', protect, authorize('admin'), async (req, res)
       return res.status(400).json({ success: false, message: 'รหัสผ่านใหม่ต้องมีความยาวอย่างน้อย 6 ตัวอักษร' });
     }
 
-    const salt = await bcrypt.genSalt(10);
-    const hashedPassword = await bcrypt.hash(newPassword, salt);
-    const user = await DB.User.findByIdAndUpdate(req.params.id, { password: hashedPassword }, { new: true });
+    const prepared = await prepareUserPasswordWrite(newPassword);
+    const user = await DB.User.findByIdAndUpdate(req.params.id, prepared, { new: true });
 
     if (!user) return res.status(404).json({ success: false, message: 'ไม่พบผู้ใช้งาน' });
     res.json({ success: true, message: 'รีเซ็ตรหัสผ่านสำเร็จ' });

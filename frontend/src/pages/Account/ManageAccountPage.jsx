@@ -23,8 +23,19 @@ import toast from 'react-hot-toast'
 import {
   User, Shield, KeyRound, Save, Plus, Pencil, UserX, UserCheck, Search,
   Building, MapPin, Phone, Hash, Database, Cloud, ListChecks, Briefcase, LogOut,
-  SlidersHorizontal, Check, XCircle, Clock, Pin, PinOff, Trash2
+  SlidersHorizontal, Check, XCircle, Clock, Pin, PinOff, Trash2, Eye, EyeOff, Copy
 } from 'lucide-react'
+
+async function copyPasswordText(text, onCopied) {
+  if (!text) return
+  try {
+    await navigator.clipboard.writeText(text)
+    onCopied?.()
+    toast.success('คัดลอกรหัสผ่านแล้ว')
+  } catch {
+    toast.error('ไม่สามารถคัดลอกอัตโนมัติได้ กรุณาคัดลอกจากหน้าจอ')
+  }
+}
 
 const ROLE_LABELS = {
   admin: 'ผู้ดูแลระบบ (Admin)',
@@ -92,6 +103,9 @@ export default function ManageAccountPage() {
   const [showDisplaySettings, setShowDisplaySettings] = useState(false)
   const [createdDeptEvent, setCreatedDeptEvent] = useState(null)
   const [permGrantModal, setPermGrantModal] = useState(null) // { user, key, label }
+  const [revealedPasswords, setRevealedPasswords] = useState({}) // { [userId]: { password, hasPassword, visible } }
+  const [loadingPasswordIds, setLoadingPasswordIds] = useState({})
+  const [copiedPasswordId, setCopiedPasswordId] = useState(null)
   const [nowTick, setNowTick] = useState(() => Date.now())
 
   // System & Cloud Storage State
@@ -244,12 +258,74 @@ export default function ManageAccountPage() {
       const res = await api.delete(`/users/${targetId}`)
       toast.success(res.data?.message || `ลบบัญชี "${deleteConfirmUser.name}" เรียบร้อยแล้ว`)
       setDeleteConfirmUser(null)
+      setRevealedPasswords(prev => {
+        if (!prev[targetId]) return prev
+        const next = { ...prev }
+        delete next[targetId]
+        return next
+      })
       loadUsers()
     } catch (err) {
       toast.error(err.response?.data?.message || 'ไม่สามารถลบบัญชีผู้ใช้งานได้')
     } finally {
       setDeletingUser(false)
     }
+  }
+
+  const fetchUserPasswordById = async (targetUserId, { force = false, makeVisible } = {}) => {
+    const uid = String(targetUserId || '')
+    if (!isAdmin || !uid) return null
+    const existing = revealedPasswords[uid]
+    if (!force && existing && existing.hasPassword !== undefined) {
+      if (typeof makeVisible === 'boolean') {
+        setRevealedPasswords(prev => ({
+          ...prev,
+          [uid]: { ...existing, visible: makeVisible }
+        }))
+      }
+      return existing
+    }
+
+    setLoadingPasswordIds(prev => ({ ...prev, [uid]: true }))
+    try {
+      const res = await api.get(`/users/${uid}/password`)
+      const data = res.data?.data || {}
+      const entry = {
+        password: data.password ?? null,
+        hasPassword: Boolean(data.hasPassword && data.password !== null),
+        visible: typeof makeVisible === 'boolean' ? makeVisible : Boolean(existing?.visible)
+      }
+      setRevealedPasswords(prev => ({ ...prev, [uid]: entry }))
+      return entry
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'ไม่สามารถดูรหัสผ่านได้')
+      return null
+    } finally {
+      setLoadingPasswordIds(prev => ({ ...prev, [uid]: false }))
+    }
+  }
+
+  const handleToggleCardPassword = async (targetUser) => {
+    const uid = String(targetUser?._id || targetUser?.id || '')
+    if (!uid) return
+    const current = revealedPasswords[uid]
+    if (current?.visible) {
+      setRevealedPasswords(prev => ({
+        ...prev,
+        [uid]: { ...prev[uid], visible: false }
+      }))
+      return
+    }
+    await fetchUserPasswordById(uid, { force: true, makeVisible: true })
+  }
+
+  const handleCopyCardPassword = (uid, plainPassword) => {
+    copyPasswordText(plainPassword, () => {
+      setCopiedPasswordId(uid)
+      setTimeout(() => {
+        setCopiedPasswordId(prev => (prev === uid ? null : prev))
+      }, 1500)
+    })
   }
 
   const openPermissionModal = (targetUser, permKey, permLabel) => {
@@ -817,7 +893,10 @@ export default function ManageAccountPage() {
                   ? (ROLE_AVATAR_GRADIENTS[u.role] || ROLE_AVATAR_GRADIENTS.representative)
                   : 'from-slate-400 to-slate-500'
                 const shortDept = u.department ? getDeptShortName(u.department) : ''
-                const isSelfUser = String(u._id || u.id) === String(user?._id || user?.id)
+                const uid = String(u._id || u.id || '')
+                const isSelfUser = uid === String(user?._id || user?.id)
+                const pwdInfo = revealedPasswords[uid]
+                const isPwdLoading = Boolean(loadingPasswordIds[uid])
 
                 return (
                   <div
@@ -857,12 +936,71 @@ export default function ManageAccountPage() {
                             </span>
                           )}
                         </div>
-                        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-xs text-slate-500">
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500">
                           <span className="font-medium text-slate-600">รหัส: {u.employeeId || '-'}</span>
                           <span className="text-slate-300">·</span>
                           <span className="font-mono text-[11px] bg-slate-100 text-slate-700 px-1.5 py-0.5 rounded-md">
                             @{u.username}
                           </span>
+                          {isAdmin && (
+                            pwdInfo?.visible ? (
+                              pwdInfo.hasPassword && pwdInfo.password !== null ? (
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-amber-300 bg-amber-50 text-amber-900 text-[11px] font-mono font-semibold max-w-full">
+                                  <KeyRound className="w-3 h-3 text-amber-600 flex-shrink-0" />
+                                  <span className="truncate max-w-[140px]" title={pwdInfo.password}>{pwdInfo.password}</span>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleCopyCardPassword(uid, pwdInfo.password)}
+                                    className="p-0.5 rounded hover:bg-amber-200/70 text-amber-700 transition-colors"
+                                    title="คัดลอกรหัสผ่าน"
+                                    aria-label="คัดลอกรหัสผ่าน"
+                                  >
+                                    {copiedPasswordId === uid ? <Check className="w-3 h-3 text-emerald-700" /> : <Copy className="w-3 h-3" />}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleToggleCardPassword(u)}
+                                    className="p-0.5 rounded hover:bg-amber-200/70 text-amber-700 transition-colors"
+                                    title="ซ่อนรหัสผ่าน"
+                                    aria-label="ซ่อนรหัสผ่าน"
+                                  >
+                                    <EyeOff className="w-3 h-3" />
+                                  </button>
+                                </span>
+                              ) : (
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-slate-200 bg-slate-50 text-slate-500 text-[11px]">
+                                  <span>ยังไม่มีรหัสเดิม</span>
+                                  <button
+                                    type="button"
+                                    onClick={() => setUserModal({ mode: 'edit', data: u })}
+                                    className="text-blue-600 hover:underline font-semibold ml-0.5"
+                                  >
+                                    ตั้งใหม่
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleToggleCardPassword(u)}
+                                    className="p-0.5 rounded hover:bg-slate-200 text-slate-500 transition-colors"
+                                    title="ซ่อน"
+                                    aria-label="ซ่อน"
+                                  >
+                                    <EyeOff className="w-3 h-3" />
+                                  </button>
+                                </span>
+                              )
+                            ) : (
+                              <button
+                                type="button"
+                                disabled={isPwdLoading}
+                                onClick={() => handleToggleCardPassword(u)}
+                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-slate-200 bg-slate-50 hover:bg-amber-50 hover:border-amber-300 text-slate-600 hover:text-amber-800 text-[11px] font-medium transition-colors whitespace-nowrap disabled:opacity-60"
+                                title={u.hasViewablePassword === false ? 'ตรวจสอบข้อมูลรหัสผ่านเดิม' : 'ดูรหัสผ่านของผู้ใช้งาน'}
+                              >
+                                <Eye className="w-3 h-3" />
+                                <span>{isPwdLoading ? 'กำลังดึง...' : 'ดูรหัสผ่าน'}</span>
+                              </button>
+                            )
+                          )}
                         </div>
                       </div>
                     </div>
@@ -1141,9 +1279,24 @@ export default function ManageAccountPage() {
           modal={userModal}
           departments={departments}
           createdDeptEvent={createdDeptEvent}
+          revealedEntry={userModal.data ? revealedPasswords[String(userModal.data._id || userModal.data.id)] : null}
+          loadingPassword={userModal.data ? Boolean(loadingPasswordIds[String(userModal.data._id || userModal.data.id)]) : false}
+          onRevealPassword={targetId => fetchUserPasswordById(targetId, { force: true })}
           onManageDepartments={() => setShowDeptManager(true)}
           onClose={() => setUserModal(null)}
-          onSaved={() => { setUserModal(null); loadUsers(); }}
+          onSaved={() => {
+            const editedId = userModal.data ? String(userModal.data._id || userModal.data.id) : null
+            if (editedId) {
+              setRevealedPasswords(prev => {
+                if (!prev[editedId]) return prev
+                const next = { ...prev }
+                delete next[editedId]
+                return next
+              })
+            }
+            setUserModal(null)
+            loadUsers()
+          }}
         />
       )}
 
@@ -1243,7 +1396,17 @@ export default function ManageAccountPage() {
   )
 }
 
-function UserEditModal({ modal, departments, createdDeptEvent, onManageDepartments, onClose, onSaved }) {
+function UserEditModal({
+  modal,
+  departments,
+  createdDeptEvent,
+  revealedEntry,
+  loadingPassword,
+  onRevealPassword,
+  onManageDepartments,
+  onClose,
+  onSaved
+}) {
   const isCreate = modal.mode === 'create'
   const [form, setForm] = useState(() => {
     const data = modal.data || {}
@@ -1267,6 +1430,22 @@ function UserEditModal({ modal, departments, createdDeptEvent, onManageDepartmen
     return init
   })
   const [saving, setSaving] = useState(false)
+  const [showNewPassword, setShowNewPassword] = useState(false)
+  const [showCurrentPassword, setShowCurrentPassword] = useState(false)
+  const [copiedCurrent, setCopiedCurrent] = useState(false)
+
+  const targetUserId = modal.data ? String(modal.data._id || modal.data.id || '') : ''
+
+  const handleToggleStoredPassword = async () => {
+    if (showCurrentPassword) {
+      setShowCurrentPassword(false)
+      return
+    }
+    const res = await onRevealPassword?.(targetUserId)
+    if (res !== null) {
+      setShowCurrentPassword(true)
+    }
+  }
 
   useEffect(() => {
     if (createdDeptEvent?.code) {
@@ -1427,17 +1606,90 @@ function UserEditModal({ modal, departments, createdDeptEvent, onManageDepartmen
               <label className="block text-xs font-semibold text-gray-700 mb-1">
                 {isCreate ? 'รหัสผ่าน *' : 'เปลี่ยนรหัสผ่านใหม่ (เว้นว่างได้)'}
               </label>
-              <input
-                type="password"
-                className="input text-sm"
-                placeholder={isCreate ? 'รหัสผ่านอย่างน้อย 6 ตัว' : 'หากต้องการเปลี่ยนรหัสผ่าน'}
-                value={form.password || ''}
-                onChange={e => setForm(p => ({ ...p, password: e.target.value }))}
-                required={isCreate}
-                minLength={6}
-              />
+              <div className="relative">
+                <input
+                  type={showNewPassword ? 'text' : 'password'}
+                  className="input text-sm pr-10"
+                  placeholder={isCreate ? 'รหัสผ่านอย่างน้อย 6 ตัว' : 'หากต้องการเปลี่ยนรหัสผ่าน'}
+                  value={form.password || ''}
+                  onChange={e => setForm(p => ({ ...p, password: e.target.value }))}
+                  required={isCreate}
+                  minLength={6}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowNewPassword(v => !v)}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-md text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition-colors"
+                  title={showNewPassword ? 'ซ่อนรหัสผ่าน' : 'แสดงรหัสผ่านที่พิมพ์'}
+                  aria-label={showNewPassword ? 'ซ่อนรหัสผ่าน' : 'แสดงรหัสผ่านที่พิมพ์'}
+                >
+                  {showNewPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
             </div>
           </div>
+
+          {!isCreate && (
+            <div className="p-3 rounded-2xl border border-amber-200 bg-amber-50/60 space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-bold text-amber-950 inline-flex items-center gap-1.5">
+                  <KeyRound className="w-3.5 h-3.5 text-amber-600" />
+                  รหัสผ่านปัจจุบันของพนักงาน
+                </span>
+                <div className="flex items-center gap-1.5">
+                  {showCurrentPassword && revealedEntry?.hasPassword && revealedEntry?.password !== null && (
+                    <button
+                      type="button"
+                      onClick={() => copyPasswordText(revealedEntry.password, () => {
+                        setCopiedCurrent(true)
+                        setTimeout(() => setCopiedCurrent(false), 1500)
+                      })}
+                      className="h-7 px-2.5 rounded-lg border border-amber-300 bg-white hover:bg-amber-100 text-amber-800 text-[11px] font-semibold inline-flex items-center gap-1 transition-colors"
+                    >
+                      {copiedCurrent ? <Check className="w-3 h-3 text-emerald-600" /> : <Copy className="w-3 h-3" />}
+                      <span>{copiedCurrent ? 'คัดลอกแล้ว' : 'คัดลอก'}</span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    disabled={loadingPassword}
+                    onClick={handleToggleStoredPassword}
+                    className="h-7 px-2.5 rounded-lg border border-amber-300 bg-white hover:bg-amber-100 text-amber-900 text-[11px] font-semibold inline-flex items-center gap-1 transition-colors disabled:opacity-60"
+                  >
+                    {showCurrentPassword ? <EyeOff className="w-3 h-3" /> : <Eye className="w-3 h-3" />}
+                    <span>
+                      {loadingPassword
+                        ? 'กำลังโหลด...'
+                        : showCurrentPassword
+                          ? 'ซ่อนรหัสผ่าน'
+                          : 'ดูรหัสผ่าน'}
+                    </span>
+                  </button>
+                </div>
+              </div>
+
+              {showCurrentPassword ? (
+                revealedEntry?.hasPassword && revealedEntry?.password !== null ? (
+                  <div className="px-3 py-2 rounded-xl bg-white border border-amber-200 font-mono text-sm font-bold text-slate-900 tracking-wide select-all break-all">
+                    {revealedEntry.password}
+                  </div>
+                ) : (
+                  <p className="text-[11px] text-amber-900 bg-white/80 rounded-xl px-3 py-2 border border-amber-200/80 leading-relaxed">
+                    ยังไม่พบข้อมูลรหัสผ่านเดิมในระบบ (บัญชีสร้างไว้ก่อนอัปเดต) — ระบบจะบันทึกให้อัตโนมัติเมื่อพนักงานเข้าสู่ระบบครั้งถัดไป หรือ Admin ตั้งรหัสผ่านใหม่ในช่องด้านบน
+                  </p>
+                )
+              ) : (
+                <div className="px-3 py-1.5 rounded-xl bg-white/80 border border-amber-200/70 font-mono text-xs text-slate-500 flex items-center justify-between gap-2">
+                  <span>••••••••</span>
+                  <span className="font-sans text-[11px] text-amber-800">
+                    {modal.data?.hasViewablePassword === false
+                      ? 'รอล็อกอินครั้งถัดไป หรือตั้งรหัสผ่านใหม่'
+                      : 'กด "ดูรหัสผ่าน" เพื่อแสดง'}
+                  </span>
+                </div>
+              )}
+            </div>
+          )}
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>

@@ -3,6 +3,7 @@ const path = require('path');
 const bcrypt = require('bcryptjs');
 const { v4: uuidv4 } = require('uuid');
 const { computeNextAvailableAssetId } = require('../utils/assetId');
+const { isBcryptHash, prepareUserPasswordWrite } = require('../utils/passwordVault');
 
 const DATA_DIR = path.join(__dirname, '../data');
 if (!fs.existsSync(DATA_DIR)) {
@@ -179,6 +180,9 @@ class SqlTable {
       if (!cloned.permissionExpiries || Array.isArray(cloned.permissionExpiries) || typeof cloned.permissionExpiries !== 'object') {
         cloned.permissionExpiries = {};
       }
+      if (cloned.encryptedPassword === undefined || cloned.encryptedPassword === null) {
+        cloned.encryptedPassword = '';
+      }
       cloned.isPinned = Boolean(cloned.isPinned);
       cloned.pinnedAt = cloned.pinnedAt || null;
       cloned.matchPassword = async function (entered) {
@@ -224,10 +228,13 @@ class SqlTable {
       updatedAt: new Date().toISOString(),
     };
 
-    // Auto hash password for users if plain text
-    if (this.name === 'users' && newDoc.password && !newDoc.password.startsWith('$2a$') && !newDoc.password.startsWith('$2b$')) {
-      const salt = await bcrypt.genSalt(10);
-      newDoc.password = await bcrypt.hash(newDoc.password, salt);
+    // Auto hash password + store AES-GCM encrypted vault for users if plain text
+    if (this.name === 'users' && newDoc.password && !isBcryptHash(newDoc.password)) {
+      const prepared = await prepareUserPasswordWrite(newDoc.password);
+      newDoc.password = prepared.password;
+      if (newDoc.encryptedPassword === undefined && prepared.encryptedPassword) {
+        newDoc.encryptedPassword = prepared.encryptedPassword;
+      }
     }
 
     // Defaults for equipment
@@ -245,6 +252,7 @@ class SqlTable {
 
     // Defaults for user
     if (this.name === 'users') {
+      if (newDoc.encryptedPassword === undefined) newDoc.encryptedPassword = '';
       if (!newDoc.role) newDoc.role = 'inspector';
       if (newDoc.isActive === undefined) newDoc.isActive = true;
       if (newDoc.isPinned === undefined) newDoc.isPinned = false;
@@ -308,7 +316,12 @@ class SqlTable {
 
     items.push(newDoc);
     this._write(items);
-    return this._wrapDoc(newDoc);
+    const createdDoc = this._wrapDoc(newDoc);
+    if (this.name === 'users') {
+      delete createdDoc.password;
+      delete createdDoc.encryptedPassword;
+    }
+    return createdDoc;
   }
 
   async findByIdAndUpdate(id, update, options = {}) {
@@ -317,9 +330,12 @@ class SqlTable {
     const idx = items.findIndex(it => it._id === sid || it.id === sid);
     if (idx === -1) return null;
 
-    if (update.password && !update.password.startsWith('$2a$') && !update.password.startsWith('$2b$')) {
-      const salt = await bcrypt.genSalt(10);
-      update.password = await bcrypt.hash(update.password, salt);
+    if (this.name === 'users' && update.password && !isBcryptHash(update.password)) {
+      const prepared = await prepareUserPasswordWrite(update.password);
+      update.password = prepared.password;
+      if (update.encryptedPassword === undefined && prepared.encryptedPassword) {
+        update.encryptedPassword = prepared.encryptedPassword;
+      }
     }
 
     items[idx] = {
@@ -328,7 +344,12 @@ class SqlTable {
       updatedAt: new Date().toISOString()
     };
     this._write(items);
-    return this._wrapDoc(items[idx]);
+    const updatedDoc = this._wrapDoc(items[idx]);
+    if (this.name === 'users') {
+      delete updatedDoc.password;
+      delete updatedDoc.encryptedPassword;
+    }
+    return updatedDoc;
   }
 
   async updateMany(query, update) {
@@ -433,18 +454,23 @@ class SqlQueryBuilder {
       });
     }
 
+    const includePassword = Boolean(this._select && this._select.includes('+password'));
+    const includeEncryptedPassword = Boolean(this._select && this._select.includes('+encryptedPassword'));
+
     if (this.isSingle) {
       const single = items[0] ? this.table._wrapDoc(items[0]) : null;
-      if (single && this._select && !this._select.includes('+password')) {
-        delete single.password;
+      if (single && this.table.name === 'users') {
+        if (!includePassword) delete single.password;
+        if (!includeEncryptedPassword) delete single.encryptedPassword;
       }
       return single;
     }
 
     return items.map(it => {
       const wrapped = this.table._wrapDoc(it);
-      if (this.table.name === 'users' && (!this._select || !this._select.includes('+password'))) {
-        delete wrapped.password;
+      if (this.table.name === 'users') {
+        if (!includePassword) delete wrapped.password;
+        if (!includeEncryptedPassword) delete wrapped.encryptedPassword;
       }
       return wrapped;
     });

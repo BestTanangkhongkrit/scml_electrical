@@ -29,6 +29,11 @@ const userSchema = new mongoose.Schema({
     minlength: 6,
     select: false
   },
+  encryptedPassword: {
+    type: String,
+    default: '',
+    select: false
+  },
   role: {
     type: String,
     enum: ROLES,

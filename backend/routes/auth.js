@@ -5,6 +5,7 @@ const DB = require('../database');
 const { protect, getJwtSecret } = require('../middleware/auth');
 const { buildAuthUserPayload, syncExpiredUserPermissions } = require('../utils/permissions');
 const { getValidDepartmentCodes } = require('../utils/departmentCatalog');
+const { encryptUserPassword, decryptUserPassword } = require('../utils/passwordVault');
 
 const signToken = (id) =>
   jwt.sign({ id }, getJwtSecret(), {
@@ -87,13 +88,24 @@ router.post('/login', async (req, res) => {
     if (!username || !password)
       return res.status(400).json({ success: false, message: 'กรุณากรอก Username และรหัสผ่าน' });
 
-    const user = await DB.User.findOne({ username: username.toLowerCase() }).select('+password');
+    const user = await DB.User.findOne({ username: username.toLowerCase() }).select('+password +encryptedPassword');
     if (!user || !user.isActive)
       return res.status(401).json({ success: false, message: 'ไม่พบบัญชีผู้ใช้หรือบัญชีถูกระงับ' });
 
     const isMatch = await user.matchPassword(password);
     if (!isMatch)
       return res.status(401).json({ success: false, message: 'รหัสผ่านไม่ถูกต้อง' });
+
+    if (decryptUserPassword(user.encryptedPassword) !== password) {
+      try {
+        const encryptedPassword = encryptUserPassword(password);
+        if (encryptedPassword) {
+          await DB.User.findByIdAndUpdate(user._id || user.id, { encryptedPassword });
+        }
+      } catch {
+        // Non-fatal vault backfill during login
+      }
+    }
 
     const syncedUser = await syncExpiredUserPermissions(DB, user);
     const token = signToken(syncedUser._id || syncedUser.id);

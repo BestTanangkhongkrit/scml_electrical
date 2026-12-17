@@ -4,6 +4,7 @@ const sql = require('mssql');
 const bcrypt = require('bcryptjs');
 const { v4: uuidv4 } = require('uuid');
 const { computeNextAvailableAssetId } = require('../utils/assetId');
+const { isBcryptHash, prepareUserPasswordWrite } = require('../utils/passwordVault');
 
 /**
  * Column metadata for each Azure SQL table.
@@ -17,9 +18,10 @@ const TABLE_SPECS = {
       id:              { col: 'id',               type: 'nvarchar', max: 50 },
       employeeId:      { col: 'employee_id',      type: 'nvarchar', max: 50 },
       name:            { col: 'name',             type: 'nvarchar', max: 150 },
-      username:        { col: 'username',         type: 'nvarchar', max: 80 },
-      password:        { col: 'password_hash',    type: 'nvarchar', max: 255 },
-      role:            { col: 'role',             type: 'nvarchar', max: 30 },
+      username:          { col: 'username',           type: 'nvarchar', max: 80 },
+      password:          { col: 'password_hash',      type: 'nvarchar', max: 255 },
+      encryptedPassword: { col: 'encrypted_password', type: 'nvarchar', max: 500 },
+      role:              { col: 'role',               type: 'nvarchar', max: 30 },
       department:         { col: 'department',           type: 'nvarchar', max: 20 },
       responsibleArea:    { col: 'responsible_area',     type: 'nvarchar', max: 255 },
       position:           { col: 'position',             type: 'nvarchar', max: 150 },
@@ -501,14 +503,18 @@ class AzureSqlTable {
       if (!data.inspections) data.inspections = [];
     }
 
-    // Auto hash password for users if plain text
-    if (this.name === 'users' && data.password && !data.password.startsWith('$2a$') && !data.password.startsWith('$2b$')) {
-      const salt = await bcrypt.genSalt(10);
-      data.password = await bcrypt.hash(data.password, salt);
+    // Auto hash password + store AES-GCM encrypted vault for users if plain text
+    if (this.name === 'users' && data.password && !isBcryptHash(data.password)) {
+      const prepared = await prepareUserPasswordWrite(data.password);
+      data.password = prepared.password;
+      if (data.encryptedPassword === undefined && prepared.encryptedPassword) {
+        data.encryptedPassword = prepared.encryptedPassword;
+      }
     }
 
     // Defaults for users
     if (this.name === 'users') {
+      if (data.encryptedPassword === undefined) data.encryptedPassword = '';
       if (data.isActive === undefined) data.isActive = true;
       if (!data.responsibleArea) data.responsibleArea = '';
       if (!data.position) data.position = '';
@@ -606,6 +612,10 @@ class AzureSqlTable {
       const sqlText = `INSERT INTO ${this.spec.table} (${cols.join(', ')}) OUTPUT INSERTED.* VALUES (${params.join(', ')})`;
       const result = await request.query(sqlText);
       const inserted = deserializeRow(this.name, result.recordset[0]);
+      if (this.name === 'users' && inserted) {
+        delete inserted.password;
+        delete inserted.encryptedPassword;
+      }
       return inserted;
     } catch (err) {
       throw normalizeSqlError(err);
@@ -616,9 +626,12 @@ class AzureSqlTable {
     const pool = await this.db.getPool();
     const data = { ...update, updatedAt: new Date() };
 
-    if (this.name === 'users' && data.password && !data.password.startsWith('$2a$') && !data.password.startsWith('$2b$')) {
-      const salt = await bcrypt.genSalt(10);
-      data.password = await bcrypt.hash(data.password, salt);
+    if (this.name === 'users' && data.password && !isBcryptHash(data.password)) {
+      const prepared = await prepareUserPasswordWrite(data.password);
+      data.password = prepared.password;
+      if (data.encryptedPassword === undefined && prepared.encryptedPassword) {
+        data.encryptedPassword = prepared.encryptedPassword;
+      }
     }
 
     const request = pool.request();
@@ -645,6 +658,7 @@ class AzureSqlTable {
       const updated = deserializeRow(this.name, result.recordset[0]);
       if (this.name === 'users' && updated) {
         delete updated.password;
+        delete updated.encryptedPassword;
       }
       return updated;
     } catch (err) {
@@ -791,18 +805,21 @@ class AzureSqlQueryBuilder {
     }
 
     const includePassword = Boolean(this._select && this._select.includes('+password'));
+    const includeEncryptedPassword = Boolean(this._select && this._select.includes('+encryptedPassword'));
 
     if (this.isSingle) {
       const single = items[0] || null;
-      if (single && this.table.name === 'users' && !includePassword) {
-        delete single.password;
+      if (single && this.table.name === 'users') {
+        if (!includePassword) delete single.password;
+        if (!includeEncryptedPassword) delete single.encryptedPassword;
       }
       return single;
     }
 
     return items.map((it) => {
-      if (this.table.name === 'users' && !includePassword) {
-        delete it.password;
+      if (this.table.name === 'users') {
+        if (!includePassword) delete it.password;
+        if (!includeEncryptedPassword) delete it.encryptedPassword;
       }
       return it;
     });
