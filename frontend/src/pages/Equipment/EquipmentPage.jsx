@@ -947,10 +947,6 @@ export default function EquipmentPage() {
       const currentMonth = getCurrentMonth()
       const eqParams = {}
       const inspParams = { month: currentMonth }
-      if (deptFilter) {
-        eqParams.department = deptFilter
-        inspParams.department = deptFilter
-      }
       if (isDeptScopedRep && showCrossDeptEquip) {
         eqParams.forInspection = '1'
         inspParams.forInspection = '1'
@@ -982,7 +978,7 @@ export default function EquipmentPage() {
 
   useEffect(() => {
     load()
-  }, [deptFilter, showCrossDeptEquip])
+  }, [showCrossDeptEquip])
 
   const handleToggleStatus = async (eq) => {
     try {
@@ -1009,8 +1005,8 @@ export default function EquipmentPage() {
     }
   }
 
-  const showPdGroups = deptFilter === 'PD' || user.department === 'PD'
-  const showQaqcGroups = deptFilter === 'QAQC' || user.department === 'QAQC'
+  const showPdGroups = deptFilter === 'PD' || (!deptFilter && user.department === 'PD')
+  const showQaqcGroups = deptFilter === 'QAQC' || (!deptFilter && user.department === 'QAQC')
   const activePdPreset = showPdGroups && pdGroupFilter
     ? PD_GROUP_PRESETS.find(p => p.key === pdGroupFilter)
     : null
@@ -1019,6 +1015,7 @@ export default function EquipmentPage() {
     : null
 
   const pdScopedItems = items.filter(eq => {
+    if (deptFilter && eq.department !== deptFilter) return false
     if (showPdGroups && pdGroupFilter) {
       if (eq.department !== 'PD') return false
       if (pdGroupFilter === 'PD1' || pdGroupFilter === 'PD2') {
@@ -1046,7 +1043,7 @@ export default function EquipmentPage() {
     if (!loading && typeFilter && !pdScopedItems.some(e => e.type === typeFilter)) {
       setTypeFilter('')
     }
-  }, [items, loading, pdGroupFilter, qaqcGroupFilter, typeFilter])
+  }, [items, loading, deptFilter, pdGroupFilter, qaqcGroupFilter, typeFilter])
 
   const filtered = pdScopedItems.filter(eq => {
     const q = search.toLowerCase()
@@ -1415,10 +1412,39 @@ export default function EquipmentPage() {
           <p className="text-gray-400 text-xs">กำลังโหลดทะเบียนเครื่องใช้ไฟฟ้า...</p>
         </div>
       ) : filtered.length === 0 ? (
-        <div className="bg-white rounded-3xl p-12 text-center border border-gray-200 shadow-sm space-y-2">
+        <div className="bg-white rounded-3xl p-10 text-center border border-gray-200 shadow-sm space-y-3">
           <Zap className="w-12 h-12 text-gray-300 mx-auto" />
-          <h3 className="font-bold text-gray-800 text-base">ไม่พบรายการเครื่องใช้ไฟฟ้า</h3>
-          <p className="text-xs text-gray-500">กรุณาปรับตัวกรองค้นหา หรือกดเพิ่มเครื่องใช้ไฟฟ้าใหม่</p>
+          {isDeptScopedRep && !showCrossDeptEquip && deptFilter && deptFilter !== user.department ? (
+            <>
+              <h3 className="font-bold text-gray-800 text-base">
+                ไม่พบรายการเครื่องใช้ไฟฟ้าแผนก {deptFilter} ในมุมมองแผนก {user.department}
+              </h3>
+              <p className="text-xs text-gray-500 max-w-md mx-auto">
+                ระบบจะแสดงเฉพาะเครื่องใช้ไฟฟ้าของแผนก {user.department} เท่านั้น หากจำเป็นต้องดูหรือตรวจแทนแผนก {deptFilter} สามารถกดเปิดโหมดตรวจแทนด้านล่างได้
+              </p>
+              <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => setShowCrossDeptEquip(true)}
+                  className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold inline-flex items-center gap-1.5 transition-colors"
+                >
+                  <ShieldAlert className="w-4 h-4" /> ดูเครื่องแผนก {deptFilter} เพื่อตรวจแทน
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setDeptFilter('')}
+                  className="px-4 py-2 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-bold transition-colors"
+                >
+                  กลับไปดูแผนก {user.department}
+                </button>
+              </div>
+            </>
+          ) : (
+            <>
+              <h3 className="font-bold text-gray-800 text-base">ไม่พบรายการเครื่องใช้ไฟฟ้า</h3>
+              <p className="text-xs text-gray-500">กรุณาปรับตัวกรองค้นหา หรือกดเพิ่มเครื่องใช้ไฟฟ้าใหม่</p>
+            </>
+          )}
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">

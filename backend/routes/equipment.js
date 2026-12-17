@@ -107,6 +107,9 @@ router.get('/', protect, async (req, res) => {
     const filter = { isActive: true };
     const forInspection = req.query.forInspection === '1' || req.query.forInspection === 'true';
     if (req.user.role === 'representative' && req.user.department && !forInspection) {
+      if (req.query.department && req.query.department !== req.user.department) {
+        return res.json({ success: true, count: 0, data: [] });
+      }
       filter.department = req.user.department;
     } else if (req.query.department) {
       filter.department = req.query.department;
