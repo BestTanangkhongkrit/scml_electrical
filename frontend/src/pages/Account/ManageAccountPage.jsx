@@ -813,7 +813,7 @@ export default function ManageAccountPage() {
                     key={u._id || u.id}
                     className={`rounded-2xl border p-3.5 sm:p-4 transition-all grid grid-cols-1 lg:grid-cols-12 lg:items-center gap-3.5 ${
                       !u.isActive
-                        ? 'bg-slate-50/80 border-slate-200/70 opacity-80'
+                        ? 'bg-rose-50/25 border-rose-200 hover:border-rose-300 hover:shadow-sm'
                         : u.isPinned
                           ? 'bg-amber-50/25 border-amber-300 hover:border-amber-400 hover:shadow-sm'
                           : 'bg-white border-slate-200/85 hover:border-blue-200 hover:shadow-sm'
@@ -840,7 +840,8 @@ export default function ManageAccountPage() {
                             </span>
                           )}
                           {!u.isActive && (
-                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 border border-rose-200 whitespace-nowrap">
+                            <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-600 text-white border border-rose-600 whitespace-nowrap shadow-2xs">
+                              <span className="w-1.5 h-1.5 rounded-full bg-white" />
                               ระงับใช้งาน
                             </span>
                           )}
@@ -961,7 +962,7 @@ export default function ManageAccountPage() {
                     {isAdmin && (
                       <div className="lg:col-span-2 flex items-center justify-between lg:justify-end gap-1.5 pt-2 lg:pt-0 border-t lg:border-t-0 border-slate-100">
                         <span className={`lg:hidden inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-bold ${
-                          u.isActive ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-rose-50 text-rose-700 border border-rose-200'
+                          u.isActive ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-rose-600 text-white border border-rose-600'
                         }`}>
                           {u.isActive ? '● ใช้งานปกติ' : '● ระงับใช้งาน'}
                         </span>
@@ -993,13 +994,13 @@ export default function ManageAccountPage() {
                             onClick={() => handleToggleUserStatus(u)}
                             className={`p-2 rounded-xl border transition-colors ${
                               u.isActive
-                                ? 'border-slate-200 bg-white hover:bg-amber-50 hover:border-amber-200 text-slate-500 hover:text-amber-700'
-                                : 'border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-700'
+                                ? 'border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-rose-50 hover:border-rose-200 hover:text-rose-600'
+                                : 'border-rose-600 bg-rose-600 hover:bg-rose-700 text-white shadow-2xs'
                             }`}
-                            title={u.isActive ? 'ระงับการใช้งาน' : 'เปิดใช้งาน'}
-                            aria-label={u.isActive ? 'ระงับการใช้งาน' : 'เปิดใช้งาน'}
+                            title={u.isActive ? 'ใช้งานปกติ (คลิกเพื่อระงับการใช้งาน)' : 'ถูกระงับใช้งาน (คลิกเพื่อเปิดใช้งาน)'}
+                            aria-label={u.isActive ? 'ใช้งานปกติ (คลิกเพื่อระงับการใช้งาน)' : 'ถูกระงับใช้งาน (คลิกเพื่อเปิดใช้งาน)'}
                           >
-                            {u.isActive ? <UserX className="w-3.5 h-3.5" /> : <UserCheck className="w-3.5 h-3.5" />}
+                            {u.isActive ? <UserCheck className="w-3.5 h-3.5" /> : <UserX className="w-3.5 h-3.5" />}
                           </button>
                           <button
                             type="button"
