@@ -1,3 +1,4 @@
+import { createElement } from 'react'
 import {
   LayoutDashboard,
   ClipboardCheck,
@@ -74,5 +75,5 @@ export function resolveIconComponent(iconKey, fallback = Sparkles) {
 
 export function AppSymbolIcon({ iconKey, fallback = Sparkles, className = 'w-5 h-5' }) {
   const IconComp = resolveIconComponent(iconKey, fallback)
-  return <IconComp className={className} />
+  return createElement(IconComp, { className })
 }
