@@ -7,6 +7,7 @@ const { GUEST_ROLE, buildAuthUserPayload, buildGuestUserPayload, syncExpiredUser
 const { getValidDepartmentCodes } = require('../utils/departmentCatalog');
 const { encryptUserPassword, decryptUserPassword } = require('../utils/passwordVault');
 const { createOrTouchPasswordResetRequest } = require('../utils/passwordResetRequests');
+const { getCustomizationSettings } = require('../utils/siteCustomization');
 
 const signToken = (id) =>
   jwt.sign({ id }, getJwtSecret(), {
@@ -16,6 +17,14 @@ const signToken = (id) =>
 // POST /api/auth/register - ลงทะเบียนผู้ใช้งาน/ผู้ตรวจความปลอดภัยใหม่
 router.post('/register', async (req, res) => {
   try {
+    const customCfg = await getCustomizationSettings();
+    if (customCfg?.modesAndRoles?.allowSelfRegister === false) {
+      return res.status(403).json({
+        success: false,
+        message: 'ผู้ดูแลระบบปิดการลงทะเบียนสมาชิกด้วยตนเองชั่วคราว กรุณาติดต่อ Admin'
+      });
+    }
+
     const { name, username, password, department, position, responsibleArea, employeeId, phone } = req.body;
 
     if (!name || !username || !password || !employeeId) {
@@ -122,8 +131,16 @@ router.post('/login', async (req, res) => {
 });
 
 // POST /api/auth/guest — Enter read-only Guest Mode (view Dashboard, Inspection & Equipment only)
-router.post('/guest', (req, res) => {
+router.post('/guest', async (req, res) => {
   try {
+    const customCfg = await getCustomizationSettings();
+    if (customCfg?.modesAndRoles?.guestEnabled === false) {
+      return res.status(403).json({
+        success: false,
+        message: 'ผู้ดูแลระบบปิดการใช้งานโหมดเยี่ยมชม (Guest Mode) ชั่วคราว'
+      });
+    }
+
     const token = jwt.sign(
       { id: GUEST_ROLE, role: GUEST_ROLE },
       getJwtSecret(),
@@ -142,6 +159,14 @@ router.post('/guest', (req, res) => {
 // POST /api/auth/forgot-password — Submit a password reset request notification to Admin
 router.post('/forgot-password', async (req, res) => {
   try {
+    const customCfg = await getCustomizationSettings();
+    if (customCfg?.modesAndRoles?.allowForgotPassword === false) {
+      return res.status(403).json({
+        success: false,
+        message: 'ผู้ดูแลระบบปิดฟังก์ชันขอรีเซ็ตรหัสผ่านชั่วคราว กรุณาติดต่อ Admin โดยตรง'
+      });
+    }
+
     const cleanUsername = String(req.body?.username || '').trim().toLowerCase();
     if (!cleanUsername) {
       return res.status(400).json({

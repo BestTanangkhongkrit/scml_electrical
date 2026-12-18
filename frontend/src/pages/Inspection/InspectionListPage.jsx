@@ -11,6 +11,7 @@ import EquipmentPhotoViewerModal from '../../components/EquipmentPhotoViewerModa
 import InspectionPhotoPair from '../../components/InspectionPhotoPair'
 import EquipmentHiddenDetailsToggle from '../../components/EquipmentHiddenDetailsToggle'
 import { useEquipmentDisplay } from '../../contexts/EquipmentDisplayContext'
+import { useCustomization } from '../../contexts/CustomizationContext'
 import { canUserCrossDepartmentInspect, isDepartmentScopedRole } from '../../utils/permissions'
 import {
   buildMonthlyInspectionMap,
@@ -276,6 +277,10 @@ export default function InspectionListPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const isAdmin = user?.role === 'admin'
   const isGuest = user?.role === 'guest'
+  const { customization } = useCustomization()
+  const uiBtns = customization?.labelsAndSymbols?.uiButtons || {}
+  const resSyms = customization?.labelsAndSymbols?.inspectionResults || {}
+  const listWidthCls = customization?.theme?.layoutWidth === 'wide' ? 'max-w-full' : 'max-w-6xl'
   const canCrossDeptInspect = canUserCrossDepartmentInspect(user)
   const isDeptScopedRep = Boolean(isDepartmentScopedRole(user?.role) && user?.department)
   const isRestrictedUser = Boolean(user?.role !== 'admin' && user?.department && (isDepartmentScopedRole(user?.role) || !canCrossDeptInspect))
@@ -677,7 +682,7 @@ export default function InspectionListPage() {
   ]
 
   return (
-    <div className="space-y-4 max-w-6xl mx-auto pb-8">
+    <div className={`space-y-4 ${listWidthCls} mx-auto pb-8`}>
       {/* Top Horizontal Underline Tabs: 1. All -> 2..N Department Types -> Last: Daily Cranes & Hoists */}
       <div className="relative border-b border-slate-200 bg-white/95 rounded-t-2xl flex items-center">
         {tabScrollState.canScrollLeft && (
@@ -1244,7 +1249,7 @@ export default function InspectionListPage() {
                                     >
                                       <span>{dayNum}</span>
                                       <span className="text-[9px] mt-0.5">
-                                        {!log ? '·' : log.status === 'fail' ? '✗' : '✓'}
+                                        {!log ? '·' : log.status === 'fail' ? (resSyms.failSymbol || '✗') : (resSyms.passSymbol || '✓')}
                                       </span>
                                     </button>
                                   )
@@ -1646,12 +1651,12 @@ export default function InspectionListPage() {
                           {status.checkedInPeriod ? (
                             <>
                               <RotateCcw className="w-4 h-4" />
-                              <span>ตรวจซ้ำ</span>
+                              <span>{uiBtns.reinspectAction || 'ตรวจซ้ำ'}</span>
                             </>
                           ) : (
                             <>
                               <Check className="w-4 h-4" />
-                              <span>ตรวจเช็คอุปกรณ์</span>
+                              <span>{uiBtns.inspectAction || 'ตรวจเช็คอุปกรณ์'}</span>
                             </>
                           )}
                         </button>

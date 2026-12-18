@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../../contexts/AuthContext'
 import { useDepartments } from '../../contexts/DepartmentContext'
+import { useCustomization } from '../../contexts/CustomizationContext'
 import api from '../../utils/api'
 import DepartmentManagerModal from '../../components/DepartmentManagerModal'
 import EquipmentDisplaySettingsModal from '../../components/EquipmentDisplaySettingsModal'
@@ -67,8 +68,10 @@ const ROLE_AVATAR_GRADIENTS = {
 export default function ManageAccountPage() {
   const { user, updateProfile, logout } = useAuth()
   const { departments, getDeptName, getDeptShortName } = useDepartments()
+  const { customization, getRoleLabel } = useCustomization()
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
+  const accountWidthCls = customization?.theme?.layoutWidth === 'wide' ? 'max-w-full' : 'max-w-6xl'
   const isAdminOrShe = user?.role === 'admin' || user?.role === 'she'
   const isAdmin = user?.role === 'admin'
 
@@ -464,7 +467,7 @@ export default function ManageAccountPage() {
   const pendingResetRequests = resetRequests.filter(r => r.status === 'pending')
 
   return (
-    <div className="space-y-6 max-w-6xl mx-auto pb-8">
+    <div className={`space-y-6 ${accountWidthCls} mx-auto pb-8`}>
       {/* Page Header (Admin only) */}
       {isAdmin && (
         <div className="bg-white p-4 sm:p-5 rounded-2xl border border-gray-200/80 shadow-sm space-y-4">
@@ -628,7 +631,7 @@ export default function ManageAccountPage() {
               <div>
                 <h2 className="font-bold text-gray-900 text-base">{user?.name}</h2>
                 <span className={`inline-block text-[11px] font-semibold px-2.5 py-0.5 rounded-full border mt-1 ${ROLE_BADGES[user?.role] || 'bg-gray-100'}`}>
-                  {ROLE_LABELS[user?.role] || user?.role}
+                  {getRoleLabel(user?.role) || ROLE_LABELS[user?.role] || user?.role}
                 </span>
               </div>
             </div>

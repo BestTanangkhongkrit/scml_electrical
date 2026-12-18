@@ -13,6 +13,7 @@ import { buildMonthlyInspectionMap, collectInspectionPhotos } from '../../utils/
 import { formatDate, getCurrentMonth } from '../../utils/constants'
 import { useDepartments } from '../../contexts/DepartmentContext'
 import { useEquipmentDisplay } from '../../contexts/EquipmentDisplayContext'
+import { useCustomization } from '../../contexts/CustomizationContext'
 import EquipmentDisplaySettingsModal from '../../components/EquipmentDisplaySettingsModal'
 import EquipmentHiddenDetailsToggle from '../../components/EquipmentHiddenDetailsToggle'
 import { getUserEquipmentPermissions, canUserCrossDepartmentInspect, isDepartmentScopedRole } from '../../utils/permissions'
@@ -1024,6 +1025,10 @@ export default function EquipmentPage() {
   const canCrossDeptInspect = canUserCrossDepartmentInspect(user)
   const isAdmin = user.role === 'admin'
   const isGuest = user.role === 'guest'
+  const { customization } = useCustomization()
+  const uiBtns = customization?.labelsAndSymbols?.uiButtons || {}
+  const guestViewHistory = customization?.modesAndRoles?.guestPermissions?.viewInspectionHistory !== false
+  const containerWidthCls = customization?.theme?.layoutWidth === 'wide' ? 'max-w-full' : 'max-w-6xl'
   const isDeptScopedRep = Boolean(isDepartmentScopedRole(user?.role) && user?.department)
   const canSeeOtherDeptButtons = isAdmin || canCrossDeptInspect || !user?.department
   const visibleDepartments = canSeeOtherDeptButtons
@@ -1185,13 +1190,13 @@ export default function EquipmentPage() {
   }, {})
 
   return (
-    <div className="space-y-6 max-w-6xl mx-auto pb-16">
+    <div className={`space-y-6 ${containerWidthCls} mx-auto pb-16`}>
       {/* Top Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-5 rounded-3xl border border-gray-200/80 shadow-sm">
         <div>
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="text-xl sm:text-2xl font-extrabold text-gray-900">
-              ทะเบียนเครื่องใช้ไฟฟ้าและเครื่องจักร
+              {uiBtns.equipmentRegistryTitle || 'ทะเบียนเครื่องใช้ไฟฟ้าและเครื่องจักร'}
             </h1>
             <span className="bg-blue-100 text-blue-800 text-xs font-bold px-2.5 py-0.5 rounded-full">
               รวม {items.length} เครื่อง ({canSeeOtherDeptButtons ? `${departments.length} แผนก` : `แผนก ${user.department}`})
@@ -1238,7 +1243,7 @@ export default function EquipmentPage() {
                 onClick={() => setModal('add')}
                 className="btn-primary py-2.5 px-4 rounded-2xl flex items-center justify-center gap-2 text-xs sm:text-sm font-bold shadow-md shadow-blue-500/20"
               >
-                <Plus className="w-4 h-4" /> เพิ่มเครื่องใช้ไฟฟ้าใหม่
+                <Plus className="w-4 h-4" /> {uiBtns.addEquipmentAction || 'เพิ่มเครื่องใช้ไฟฟ้าใหม่'}
               </button>
             )}
           </div>
@@ -1795,7 +1800,7 @@ export default function EquipmentPage() {
                   >
                     {alreadyChecked ? (
                       <>
-                        <RotateCcw className="w-3.5 h-3.5" /> ตรวจซ้ำ
+                        <RotateCcw className="w-3.5 h-3.5" /> {uiBtns.reinspectAction || 'ตรวจซ้ำ'}
                       </>
                     ) : (
                       <>
@@ -1804,13 +1809,15 @@ export default function EquipmentPage() {
                     )}
                   </button>
                   )}
-                  <button
-                    onClick={() => setHistoryEq(eq)}
-                    className="p-1.5 text-gray-500 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-colors flex items-center gap-1"
-                    title="ดูประวัติการตรวจเช็ค"
-                  >
-                    <History className="w-4 h-4" />
-                  </button>
+                  {(!isGuest || guestViewHistory) && (
+                    <button
+                      onClick={() => setHistoryEq(eq)}
+                      className="p-1.5 text-gray-500 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-colors flex items-center gap-1"
+                      title="ดูประวัติการตรวจเช็ค"
+                    >
+                      <History className="w-4 h-4" />
+                    </button>
+                  )}
                 </div>
 
                 {!isCrossDept && (canEditEquipment || canDeleteEquipment) && (

@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import api from '../../utils/api'
 import { useAuth } from '../../contexts/AuthContext'
 import { useDepartments } from '../../contexts/DepartmentContext'
+import { useCustomization } from '../../contexts/CustomizationContext'
 import { canUserCrossDepartmentInspect } from '../../utils/permissions'
 import { formatStickerUnitDisplay } from '../../utils/stickerUnits'
 import { STICKER_STATUS_LABELS, getCurrentMonth, formatMonth, formatDate } from '../../utils/constants'
@@ -26,7 +27,9 @@ const WORKFLOW_BADGE_MAP = {
 export default function StickerPage() {
   const { user } = useAuth()
   const { departments, getDeptName, getDeptShortName } = useDepartments()
+  const { customization, getRoleLabel, getStickerStatusLabel } = useCustomization()
   const navigate = useNavigate()
+  const containerWidthCls = customization?.theme?.layoutWidth === 'wide' ? 'max-w-full' : 'max-w-6xl'
 
   const canCrossDeptInspect = canUserCrossDepartmentInspect(user)
   const canSeeOtherDeptButtons = user.role === 'admin' || canCrossDeptInspect || !user?.department
@@ -116,17 +119,10 @@ export default function StickerPage() {
     setExpandedUnits(prev => ({ ...prev, [key]: !prev[key] }))
   }
 
-  const roleBadgeLabel =
-    user.role === 'admin'
-      ? 'Admin (อนุมัติ/ตรวจสอบ)'
-      : user.role === 'she'
-        ? 'จป. SHE (อนุมัติ/ตรวจสอบ)'
-        : isRepresentative
-          ? 'ตัวแทนแผนก (ตรวจสอบความเรียบร้อย & ขอเบิกสติกเกอร์)'
-          : 'ผู้ตรวจ (ตรวจเช็คอุปกรณ์ให้ครบ 100%)'
+  const roleBadgeLabel = getRoleLabel(user.role)
 
   return (
-    <div className="space-y-6 max-w-6xl mx-auto pb-16">
+    <div className={`space-y-6 ${containerWidthCls} mx-auto pb-16`}>
       {/* Top Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-5 rounded-3xl border border-gray-200/80 shadow-sm">
         <div className="space-y-1">
@@ -232,7 +228,7 @@ export default function StickerPage() {
                     <span className={`inline-block text-[10px] font-bold px-2 py-0.5 rounded-full border ${stageInfo.cls}`}>
                       {singleUnit
                         ? (singleUnit.record
-                            ? stageInfo.label
+                            ? (getStickerStatusLabel(singleUnit.workflowStage) || stageInfo.label)
                             : singleUnit.allPassed100
                               ? 'ครบ 100% · รอขอเบิก'
                               : `${singleUnit.passed}/${singleUnit.totalEquipment} เครื่อง`)

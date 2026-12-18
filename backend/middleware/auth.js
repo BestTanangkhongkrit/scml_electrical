@@ -25,7 +25,7 @@ const GUEST_ALLOWED_GET_PATTERNS = [
   /^\/api\/inspections\/[^/]+$/,
   /^\/api\/equipment-types$/,
   /^\/api\/departments$/,
-  /^\/api\/settings\/(branding|equipment-display)$/
+  /^\/api\/settings\/(branding|customization|equipment-display)$/
 ];
 
 function isGuestAllowedRequest(req) {

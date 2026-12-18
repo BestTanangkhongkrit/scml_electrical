@@ -14,6 +14,11 @@ const {
   saveBrandingSettings,
   resetBrandingSettings
 } = require('../utils/brandingSettings');
+const {
+  getCustomizationSettings,
+  saveCustomizationSettings,
+  resetCustomizationSettings
+} = require('../utils/siteCustomization');
 
 const handleBrandingUpload = buildUploadFieldsMiddleware([
   { name: 'primaryLogo', maxCount: 1 },
@@ -113,6 +118,47 @@ router.post('/branding/reset', protect, authorize('admin'), async (req, res) => 
     res.json({
       success: true,
       message: 'คืนค่าโลโก้และแบรนด์ระบบเป็นค่าเริ่มต้นเรียบร้อยแล้ว',
+      data
+    });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+// GET /api/settings/customization — Public site theme, layout, labels, dashboards & mode toggles
+router.get('/customization', async (req, res) => {
+  try {
+    const data = await getCustomizationSettings();
+    res.json({ success: true, data });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+// PUT /api/settings/customization — Admin updates theme, labels, dashboards, symbols & modes
+router.put('/customization', protect, authorize('admin'), async (req, res) => {
+  try {
+    const data = await saveCustomizationSettings(req.body || {}, req.user?.name || '');
+    res.json({
+      success: true,
+      message: 'บันทึกการปรับแต่งระบบเรียบร้อยแล้ว',
+      data
+    });
+  } catch (err) {
+    res.status(400).json({ success: false, message: err.message });
+  }
+});
+
+// POST /api/settings/customization/reset — Admin resets full customization or a specific section
+router.post('/customization/reset', protect, authorize('admin'), async (req, res) => {
+  try {
+    const section = String(req.body?.section || '').trim();
+    const data = await resetCustomizationSettings(section, req.user?.name || '');
+    res.json({
+      success: true,
+      message: section
+        ? `คืนค่าหมวด "${section}" เป็นค่าเริ่มต้นเรียบร้อยแล้ว`
+        : 'คืนค่าการปรับแต่งทั้งหมดเป็นค่าเริ่มต้นเรียบร้อยแล้ว',
       data
     });
   } catch (err) {

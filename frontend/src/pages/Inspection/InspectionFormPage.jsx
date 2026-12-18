@@ -13,6 +13,7 @@ import {
 import { formatDate } from '../../utils/constants'
 import { useDepartments } from '../../contexts/DepartmentContext'
 import { useEquipmentDisplay } from '../../contexts/EquipmentDisplayContext'
+import { useCustomization } from '../../contexts/CustomizationContext'
 import EquipmentHiddenDetailsToggle from '../../components/EquipmentHiddenDetailsToggle'
 import { getChecklistForType } from '../../utils/checklists'
 import { isDailyEquipment, getBangkokTodayDate, formatPdLocationLabel } from '../../utils/pdGroups'
@@ -32,6 +33,8 @@ export default function InspectionFormPage() {
   const { user } = useAuth()
   const { getDeptName } = useDepartments()
   const { isFieldVisible } = useEquipmentDisplay()
+  const { customization } = useCustomization()
+  const customRes = customization?.labelsAndSymbols?.inspectionResults || {}
 
   const [equipment, setEquipment] = useState(null)
   const [checklistTemplate, setChecklistTemplate] = useState(null)
@@ -114,8 +117,9 @@ export default function InspectionFormPage() {
   const optionStyle = checklistTemplate?.optionStyle === 'normal_abnormal' ? 'normal_abnormal' : 'pass_fail'
   const allowNa = checklistTemplate ? checklistTemplate.allowNa !== false : true
   const requirePhoto = checklistTemplate ? checklistTemplate.requirePhoto !== false : true
-  const passOptionText = optionStyle === 'normal_abnormal' ? 'ปกติ' : 'ผ่าน'
-  const failOptionText = optionStyle === 'normal_abnormal' ? 'ผิดปกติ' : 'ไม่ผ่าน'
+  const passOptionText = optionStyle === 'normal_abnormal' ? 'ปกติ' : (customRes.passLabel || 'ผ่าน')
+  const failOptionText = optionStyle === 'normal_abnormal' ? 'ผิดปกติ' : (customRes.failLabel || 'ไม่ผ่าน')
+  const naOptionText = customRes.naLabel || 'N/A'
   const selectedMonth = inspectionDate ? inspectionDate.slice(0, 7) : getBangkokTodayDate().slice(0, 7)
 
   useEffect(() => {
@@ -753,7 +757,7 @@ export default function InspectionFormPage() {
                         }`}
                       >
                         <CheckCircle className="w-4 h-4 flex-shrink-0" />
-                        <span>{passOptionText}</span>
+                        <span>{customRes.passSymbol && customRes.passSymbol !== '✓' ? `${customRes.passSymbol} ` : ''}{passOptionText}</span>
                       </button>
 
                       <button
@@ -766,7 +770,7 @@ export default function InspectionFormPage() {
                         }`}
                       >
                         <AlertCircle className="w-4 h-4 flex-shrink-0" />
-                        <span>{failOptionText}</span>
+                        <span>{customRes.failSymbol && customRes.failSymbol !== '✗' ? `${customRes.failSymbol} ` : ''}{failOptionText}</span>
                       </button>
 
                       {allowNa && (
@@ -779,7 +783,7 @@ export default function InspectionFormPage() {
                               : 'bg-white border-2 border-slate-200 text-slate-600 hover:border-slate-500 hover:text-slate-800 hover:bg-slate-50/50'
                           }`}
                         >
-                          <span>N/A</span>
+                          <span>{naOptionText}</span>
                         </button>
                       )}
                     </div>

@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { useAuth } from '../../contexts/AuthContext'
 import { useBranding } from '../../contexts/BrandingContext'
+import { useCustomization } from '../../contexts/CustomizationContext'
 import { useDepartments } from '../../contexts/DepartmentContext'
 import { useNavigate } from 'react-router-dom'
 import api from '../../utils/api'
@@ -111,8 +112,13 @@ function ForgotPasswordModal({ isOpen, initialUsername = '', isCoffee, onClose }
 export default function LoginPage() {
   const { login, loginAsGuest, register } = useAuth()
   const { branding } = useBranding()
+  const { customization } = useCustomization()
   const { departments } = useDepartments()
   const navigate = useNavigate()
+
+  const allowGuest = customization?.modesAndRoles?.guestEnabled !== false
+  const allowSelfRegister = customization?.modesAndRoles?.allowSelfRegister !== false
+  const allowForgotPassword = customization?.modesAndRoles?.allowForgotPassword !== false
 
   const [activeTab, setActiveTab] = useState('login') // 'login' | 'register'
   const [loading, setLoading] = useState(false)
@@ -316,13 +322,15 @@ export default function LoginPage() {
                   <label className="block text-sm font-bold text-slate-700">
                     รหัสผ่าน <span className="font-normal text-slate-500">(Password)</span>
                   </label>
-                  <button
-                    type="button"
-                    onClick={() => setShowForgotModal(true)}
-                    className={`text-xs ${accentLinkCls}`}
-                  >
-                    ลืมรหัสผ่าน?
-                  </button>
+                  {allowForgotPassword && (
+                    <button
+                      type="button"
+                      onClick={() => setShowForgotModal(true)}
+                      className={`text-xs ${accentLinkCls}`}
+                    >
+                      ลืมรหัสผ่าน?
+                    </button>
+                  )}
                 </div>
                 <div className="relative">
                   <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -358,39 +366,45 @@ export default function LoginPage() {
               </button>
             </form>
 
-            {/* Divider */}
-            <div className="relative flex items-center py-1">
-              <div className={`flex-grow border-t ${isCoffee ? 'border-[#ebe2d5]' : 'border-slate-200'}`} />
-              <span className="flex-shrink mx-3 text-xs text-slate-400 font-medium">หรือ</span>
-              <div className={`flex-grow border-t ${isCoffee ? 'border-[#ebe2d5]' : 'border-slate-200'}`} />
-            </div>
+            {allowGuest && (
+              <>
+                {/* Divider */}
+                <div className="relative flex items-center py-1">
+                  <div className={`flex-grow border-t ${isCoffee ? 'border-[#ebe2d5]' : 'border-slate-200'}`} />
+                  <span className="flex-shrink mx-3 text-xs text-slate-400 font-medium">หรือ</span>
+                  <div className={`flex-grow border-t ${isCoffee ? 'border-[#ebe2d5]' : 'border-slate-200'}`} />
+                </div>
 
-            {/* Guest Mode Button */}
-            <button
-              type="button"
-              disabled={loading || guestLoading}
-              onClick={handleGuestAccess}
-              className={`w-full h-12 rounded-xl text-sm font-bold border transition-colors flex items-center justify-center gap-2 disabled:opacity-60 ${
-                isCoffee
-                  ? 'bg-[#f6f1e4] hover:bg-[#ece2ca] border-[#e2d6bc] text-[#4c3423]'
-                  : 'bg-slate-50 hover:bg-slate-100 border-slate-200 text-slate-700'
-              }`}
-            >
-              <UserCheck className="w-4 h-4" />
-              <span>{guestLoading ? 'กำลังเข้าสู่โหมดเยี่ยมชม...' : 'กดเพื่อเข้าเยี่ยมชม (Guest Mode)'}</span>
-            </button>
+                {/* Guest Mode Button */}
+                <button
+                  type="button"
+                  disabled={loading || guestLoading}
+                  onClick={handleGuestAccess}
+                  className={`w-full h-12 rounded-xl text-sm font-bold border transition-colors flex items-center justify-center gap-2 disabled:opacity-60 ${
+                    isCoffee
+                      ? 'bg-[#f6f1e4] hover:bg-[#ece2ca] border-[#e2d6bc] text-[#4c3423]'
+                      : 'bg-slate-50 hover:bg-slate-100 border-slate-200 text-slate-700'
+                  }`}
+                >
+                  <UserCheck className="w-4 h-4" />
+                  <span>{guestLoading ? 'กำลังเข้าสู่โหมดเยี่ยมชม...' : 'กดเพื่อเข้าเยี่ยมชม (Guest Mode)'}</span>
+                </button>
+              </>
+            )}
 
             {/* Register Link Footer */}
-            <div className="text-center text-sm text-slate-500 pt-1">
-              ยังไม่มีบัญชีผู้ใช้งาน?{' '}
-              <button
-                type="button"
-                onClick={() => setActiveTab('register')}
-                className={accentLinkCls}
-              >
-                สมัครสมาชิกใหม่
-              </button>
-            </div>
+            {allowSelfRegister && (
+              <div className="text-center text-sm text-slate-500 pt-1">
+                ยังไม่มีบัญชีผู้ใช้งาน?{' '}
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('register')}
+                  className={accentLinkCls}
+                >
+                  สมัครสมาชิกใหม่
+                </button>
+              </div>
+            )}
 
             {/* Quick Demo Accounts (Development / Demo mode only) */}
             {showDemoAccounts && (

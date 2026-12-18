@@ -3,6 +3,7 @@ import { AuthProvider, useAuth } from './contexts/AuthContext'
 import { DepartmentProvider } from './contexts/DepartmentContext'
 import { EquipmentDisplayProvider } from './contexts/EquipmentDisplayContext'
 import { BrandingProvider } from './contexts/BrandingContext'
+import { CustomizationProvider } from './contexts/CustomizationContext'
 import Layout from './components/Layout'
 import LoginPage from './pages/Login/LoginPage'
 import DashboardPage from './pages/Dashboard/DashboardPage'
@@ -12,6 +13,7 @@ import InspectionFormPage from './pages/Inspection/InspectionFormPage'
 import StickerPage from './pages/Sticker/StickerPage'
 import ManageAccountPage from './pages/Account/ManageAccountPage'
 import EquipmentTypesPage from './pages/Admin/EquipmentTypesPage'
+import AdminStudioPage from './pages/Admin/AdminStudioPage'
 
 const PrivateRoute = ({ children, roles }) => {
   const { user, loading } = useAuth()
@@ -68,6 +70,14 @@ function AppRoutes() {
             </PrivateRoute>
           }
         />
+        <Route
+          path="admin-studio"
+          element={
+            <PrivateRoute roles={['admin']}>
+              <AdminStudioPage />
+            </PrivateRoute>
+          }
+        />
         <Route path="users" element={<Navigate to="/account" replace />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
@@ -79,11 +89,13 @@ export default function App() {
   return (
     <BrandingProvider>
       <AuthProvider>
-        <DepartmentProvider>
-          <EquipmentDisplayProvider>
-            <AppRoutes />
-          </EquipmentDisplayProvider>
-        </DepartmentProvider>
+        <CustomizationProvider>
+          <DepartmentProvider>
+            <EquipmentDisplayProvider>
+              <AppRoutes />
+            </EquipmentDisplayProvider>
+          </DepartmentProvider>
+        </CustomizationProvider>
       </AuthProvider>
     </BrandingProvider>
   )
