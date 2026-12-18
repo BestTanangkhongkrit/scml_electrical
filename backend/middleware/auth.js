@@ -1,14 +1,40 @@
 const jwt = require('jsonwebtoken');
 const DB = require('../database');
 const {
+  GUEST_ROLE,
+  isGuestRole,
   normalizeUserRole,
   resolveUserEquipmentPermissions,
   canUserCrossDepartmentInspect,
   resolveActivePermissionExpiries,
-  syncExpiredUserPermissions
+  syncExpiredUserPermissions,
+  buildGuestUserPayload
 } = require('../utils/permissions');
 
 const DEV_FALLBACK_SECRET = 'scml_jwt_secret_key_2024_electrical_safety';
+
+const GUEST_ALLOWED_GET_PATTERNS = [
+  /^\/api\/auth\/me$/,
+  /^\/api\/dashboard(\/.*)?$/,
+  /^\/api\/equipment$/,
+  /^\/api\/equipment\/(?!check-asset-id$)[^/]+$/,
+  /^\/api\/inspections$/,
+  /^\/api\/inspections\/daily-monthly-summary$/,
+  /^\/api\/inspections\/checklist-template$/,
+  /^\/api\/inspections\/checklist\/[^/]+$/,
+  /^\/api\/inspections\/[^/]+$/,
+  /^\/api\/equipment-types$/,
+  /^\/api\/departments$/,
+  /^\/api\/settings\/(branding|equipment-display)$/
+];
+
+function isGuestAllowedRequest(req) {
+  const method = String(req?.method || '').toUpperCase();
+  if (method !== 'GET' && method !== 'HEAD') return false;
+  const rawUrl = String(req?.originalUrl || `${req?.baseUrl || ''}${req?.path || ''}` || '');
+  const cleanPath = rawUrl.split('?')[0].replace(/\/+$/, '') || '/';
+  return GUEST_ALLOWED_GET_PATTERNS.some(re => re.test(cleanPath));
+}
 
 function getJwtSecret() {
   const secret = (process.env.JWT_SECRET || '').trim();
@@ -29,6 +55,7 @@ function normalizeRole(role) {
 
 exports.getJwtSecret = getJwtSecret;
 exports.normalizeRole = normalizeRole;
+exports.isGuestAllowedRequest = isGuestAllowedRequest;
 
 exports.protect = async (req, res, next) => {
   let token;
@@ -40,6 +67,19 @@ exports.protect = async (req, res, next) => {
   }
   try {
     const decoded = jwt.verify(token, getJwtSecret());
+
+    if (decoded?.id === GUEST_ROLE && isGuestRole(decoded?.role)) {
+      if (!isGuestAllowedRequest(req)) {
+        return res.status(403).json({
+          success: false,
+          code: 'GUEST_READ_ONLY',
+          message: 'โหมดเยี่ยมชม (Guest Mode) สามารถดูข้อมูลได้เท่านั้น ไม่มีสิทธิ์แก้ไขหรือดำเนินการในส่วนนี้'
+        });
+      }
+      req.user = buildGuestUserPayload();
+      return next();
+    }
+
     const user = await DB.User.findById(decoded.id);
     if (!user || !user.isActive) {
       return res.status(401).json({ success: false, message: 'บัญชีผู้ใช้ไม่มีในระบบหรือถูกระงับ' });

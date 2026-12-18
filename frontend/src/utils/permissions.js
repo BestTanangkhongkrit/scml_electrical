@@ -67,12 +67,18 @@ export function formatDurationLabel(spec, { withTempPrefix = false } = {}) {
 }
 
 export const VALID_ROLES = ['admin', 'she', 'representative', 'inspector']
+export const GUEST_ROLE = 'guest'
 
 export const ROLE_PRIORITY = {
   admin: 0,
   she: 1,
   representative: 2,
   inspector: 3
+}
+
+export function isGuestUser(userOrRole) {
+  const raw = typeof userOrRole === 'string' ? userOrRole : userOrRole?.role
+  return String(raw || '').trim().toLowerCase() === GUEST_ROLE
 }
 
 export function normalizeUserRole(role) {
@@ -110,11 +116,19 @@ export function sortUsersForHierarchy(users = []) {
 }
 
 export function isDepartmentScopedRole(role) {
+  if (isGuestUser(role)) return false
   const normRole = normalizeUserRole(role)
   return normRole === 'representative' || normRole === 'inspector'
 }
 
 export function getDefaultEquipmentPermissions(role) {
+  if (isGuestUser(role)) {
+    return {
+      canAddEquipment: false,
+      canEditEquipment: false,
+      canDeleteEquipment: false
+    }
+  }
   const normRole = normalizeUserRole(role)
   if (normRole === 'admin') {
     return {
@@ -138,6 +152,7 @@ export function getDefaultEquipmentPermissions(role) {
 }
 
 export function getDefaultCrossDeptPermission(role) {
+  if (isGuestUser(role)) return true
   const normRole = normalizeUserRole(role)
   return normRole === 'admin' || normRole === 'she'
 }
@@ -163,6 +178,9 @@ export function getUserPermissionExpiry(user, permKey, nowMs = Date.now()) {
 }
 
 export function getUserEquipmentPermissions(user, nowMs = Date.now()) {
+  if (isGuestUser(user)) {
+    return getDefaultEquipmentPermissions(GUEST_ROLE)
+  }
   const role = normalizeUserRole(user?.role)
   const defaults = getDefaultEquipmentPermissions(role)
   if (role === 'admin') {
@@ -187,6 +205,7 @@ export function getUserEquipmentPermissions(user, nowMs = Date.now()) {
 }
 
 export function canUserCrossDepartmentInspect(user, nowMs = Date.now()) {
+  if (isGuestUser(user)) return true
   const role = normalizeUserRole(user?.role)
   if (role === 'admin') return true
   const expiries = getPermissionExpiriesMap(user)

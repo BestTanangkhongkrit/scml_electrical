@@ -11,6 +11,11 @@ const {
 } = require('../utils/permissions');
 const { getValidDepartmentCodes } = require('../utils/departmentCatalog');
 const { decryptUserPassword, prepareUserPasswordWrite } = require('../utils/passwordVault');
+const {
+  listPasswordResetRequests,
+  updatePasswordResetRequestStatus,
+  resolvePendingRequestsForUser
+} = require('../utils/passwordResetRequests');
 
 // GET /api/users — Admin/SHE only
 router.get('/', protect, authorize('admin', 'she'), async (req, res) => {
@@ -41,6 +46,83 @@ router.get('/', protect, authorize('admin', 'she'), async (req, res) => {
       })
     );
     res.json({ success: true, count: payloads.length, data: payloads });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+// GET /api/users/password-reset-requests — Admin only
+router.get('/password-reset-requests', protect, authorize('admin'), async (req, res) => {
+  try {
+    const items = await listPasswordResetRequests();
+    const pendingCount = items.filter(it => it.status === 'pending').length;
+    res.json({
+      success: true,
+      pendingCount,
+      count: items.length,
+      data: items
+    });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+// POST /api/users/password-reset-requests/:id/resolve — Admin 1-click reset (defaults to "0000")
+router.post('/password-reset-requests/:id/resolve', protect, authorize('admin'), async (req, res) => {
+  try {
+    const all = await listPasswordResetRequests();
+    const targetReq = all.find(it => it.id === String(req.params.id));
+    if (!targetReq) {
+      return res.status(404).json({ success: false, message: 'ไม่พบคำขอรีเซ็ตรหัสผ่าน' });
+    }
+
+    const nextPlain =
+      req.body?.newPassword !== undefined && String(req.body.newPassword).trim() !== ''
+        ? String(req.body.newPassword).trim()
+        : '0000';
+    if (nextPlain.length < 4) {
+      return res.status(400).json({ success: false, message: 'รหัสผ่านที่รีเซ็ตต้องมีความยาวอย่างน้อย 4 ตัวอักษร' });
+    }
+
+    const targetUser =
+      (targetReq.userId && await DB.User.findById(targetReq.userId)) ||
+      await DB.User.findOne({ username: String(targetReq.username || '').toLowerCase() });
+    if (!targetUser) {
+      await updatePasswordResetRequestStatus(targetReq.id, 'dismissed', req.user?.name || 'Admin');
+      return res.status(404).json({ success: false, message: 'ไม่พบบัญชีผู้ใช้งานนี้ในระบบแล้ว' });
+    }
+
+    const userId = targetUser._id || targetUser.id;
+    const prepared = await prepareUserPasswordWrite(nextPlain);
+    await DB.User.findByIdAndUpdate(userId, prepared, { new: true });
+
+    const adminName = req.user?.name || 'Admin';
+    const updatedReq = await updatePasswordResetRequestStatus(targetReq.id, 'resolved', adminName);
+    await resolvePendingRequestsForUser(userId, adminName);
+
+    res.json({
+      success: true,
+      message: `รีเซ็ตรหัสผ่านของ "${targetUser.name}" เป็น "${nextPlain}" เรียบร้อยแล้ว`,
+      data: updatedReq,
+      resetPassword: nextPlain
+    });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+// POST /api/users/password-reset-requests/:id/dismiss — Admin dismisses notification
+router.post('/password-reset-requests/:id/dismiss', protect, authorize('admin'), async (req, res) => {
+  try {
+    const updated = await updatePasswordResetRequestStatus(req.params.id, 'dismissed', req.user?.name || 'Admin');
+    if (!updated) {
+      return res.status(404).json({ success: false, message: 'ไม่พบคำขอรีเซ็ตรหัสผ่าน' });
+    }
+    res.json({
+      success: true,
+      message: 'ปิดการแจ้งเตือนคำขอรีเซ็ตรหัสผ่านแล้ว',
+      data: updated
+    });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
   }
@@ -184,8 +266,8 @@ router.put('/:id', protect, authorize('admin'), async (req, res) => {
     let passwordUpdated = false;
     if (req.body.password && String(req.body.password).trim().length > 0) {
       const nextPlain = String(req.body.password).trim();
-      if (nextPlain.length < 6) {
-        return res.status(400).json({ success: false, message: 'รหัสผ่านต้องมีความยาวอย่างน้อย 6 ตัวอักษร' });
+      if (nextPlain.length < 4) {
+        return res.status(400).json({ success: false, message: 'รหัสผ่านต้องมีความยาวอย่างน้อย 4 ตัวอักษร' });
       }
       Object.assign(updateData, await prepareUserPasswordWrite(nextPlain));
       passwordUpdated = true;
@@ -196,6 +278,10 @@ router.put('/:id', protect, authorize('admin'), async (req, res) => {
 
     const user = await DB.User.findByIdAndUpdate(req.params.id, updateData, { new: true });
     if (!user) return res.status(404).json({ success: false, message: 'ไม่พบผู้ใช้งาน' });
+
+    if (passwordUpdated) {
+      await resolvePendingRequestsForUser(req.params.id, req.user?.name || 'Admin');
+    }
 
     const updatedPayload = buildAuthUserPayload(user);
     updatedPayload.hasViewablePassword = passwordUpdated || Boolean(decryptUserPassword(current.encryptedPassword));
@@ -244,14 +330,16 @@ router.patch('/:id/pin', protect, authorize('admin'), async (req, res) => {
 router.post('/:id/reset-password', protect, authorize('admin'), async (req, res) => {
   try {
     const { newPassword } = req.body;
-    if (!newPassword || newPassword.length < 6) {
-      return res.status(400).json({ success: false, message: 'รหัสผ่านใหม่ต้องมีความยาวอย่างน้อย 6 ตัวอักษร' });
+    const trimmed = String(newPassword || '').trim();
+    if (!trimmed || trimmed.length < 4) {
+      return res.status(400).json({ success: false, message: 'รหัสผ่านใหม่ต้องมีความยาวอย่างน้อย 4 ตัวอักษร' });
     }
 
-    const prepared = await prepareUserPasswordWrite(newPassword);
+    const prepared = await prepareUserPasswordWrite(trimmed);
     const user = await DB.User.findByIdAndUpdate(req.params.id, prepared, { new: true });
 
     if (!user) return res.status(404).json({ success: false, message: 'ไม่พบผู้ใช้งาน' });
+    await resolvePendingRequestsForUser(req.params.id, req.user?.name || 'Admin');
     res.json({ success: true, message: 'รีเซ็ตรหัสผ่านสำเร็จ' });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
@@ -292,6 +380,7 @@ router.delete('/:id', protect, authorize('admin'), async (req, res) => {
     }
 
     await DB.User.deleteMany({ _id: targetId });
+    await resolvePendingRequestsForUser(targetId, req.user?.name || 'Admin');
     res.json({
       success: true,
       message: `ลบบัญชีผู้ใช้งาน "${current.name}" เรียบร้อยแล้ว`

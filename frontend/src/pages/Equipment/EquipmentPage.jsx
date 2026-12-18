@@ -1023,6 +1023,7 @@ export default function EquipmentPage() {
   const canDeleteEquipment = equipPerms.canDeleteEquipment
   const canCrossDeptInspect = canUserCrossDepartmentInspect(user)
   const isAdmin = user.role === 'admin'
+  const isGuest = user.role === 'guest'
   const isDeptScopedRep = Boolean(isDepartmentScopedRole(user?.role) && user?.department)
   const canSeeOtherDeptButtons = isAdmin || canCrossDeptInspect || !user?.department
   const visibleDepartments = canSeeOtherDeptButtons
@@ -1753,6 +1754,11 @@ export default function EquipmentPage() {
               {/* Action buttons */}
               <div className="flex items-center justify-between gap-2 pt-2 border-t border-gray-100 text-xs">
                 <div className="flex items-center gap-1.5">
+                  {isGuest ? (
+                    <span className="px-2.5 py-1 rounded-lg bg-amber-50 text-amber-800 border border-amber-200 text-[11px] font-bold">
+                      ดูอย่างเดียว (Guest Mode)
+                    </span>
+                  ) : (
                   <button
                     type="button"
                     disabled={!!eq.isSuspended}
@@ -1797,6 +1803,7 @@ export default function EquipmentPage() {
                       </>
                     )}
                   </button>
+                  )}
                   <button
                     onClick={() => setHistoryEq(eq)}
                     className="p-1.5 text-gray-500 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-colors flex items-center gap-1"

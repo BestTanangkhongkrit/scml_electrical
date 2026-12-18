@@ -66,6 +66,7 @@ function parsePermissionDuration(raw) {
 }
 
 const VALID_ROLES = ['admin', 'she', 'representative', 'inspector'];
+const GUEST_ROLE = 'guest';
 
 const ROLE_PRIORITY = {
   admin: 0,
@@ -73,6 +74,11 @@ const ROLE_PRIORITY = {
   representative: 2,
   inspector: 3
 };
+
+function isGuestRole(userOrRole) {
+  const raw = typeof userOrRole === 'string' ? userOrRole : userOrRole?.role;
+  return String(raw || '').trim().toLowerCase() === GUEST_ROLE;
+}
 
 function normalizeUserRole(role) {
   if (role === 'she_officer') return 'she';
@@ -109,11 +115,19 @@ function sortUsersForHierarchy(users = []) {
 }
 
 function isDepartmentScopedRole(role) {
+  if (isGuestRole(role)) return false;
   const normRole = normalizeUserRole(role);
   return normRole === 'representative' || normRole === 'inspector';
 }
 
 function getDefaultEquipmentPermissions(role) {
+  if (isGuestRole(role)) {
+    return {
+      canAddEquipment: false,
+      canEditEquipment: false,
+      canDeleteEquipment: false
+    };
+  }
   const normRole = normalizeUserRole(role);
   if (normRole === 'admin') {
     return {
@@ -137,6 +151,7 @@ function getDefaultEquipmentPermissions(role) {
 }
 
 function getDefaultCrossDeptPermission(role) {
+  if (isGuestRole(role)) return true;
   const normRole = normalizeUserRole(role);
   return normRole === 'admin' || normRole === 'she';
 }
@@ -192,6 +207,9 @@ function pickRawBooleanPermission(user, key, roleDefault) {
  * Admins always receive all three permissions; other roles automatically lose expired temporary grants.
  */
 function resolveUserEquipmentPermissions(user, nowMs = Date.now()) {
+  if (isGuestRole(user)) {
+    return getDefaultEquipmentPermissions(GUEST_ROLE);
+  }
   const role = normalizeUserRole(user?.role);
   const defaults = getDefaultEquipmentPermissions(role);
   if (role === 'admin') {
@@ -208,6 +226,7 @@ function resolveUserEquipmentPermissions(user, nowMs = Date.now()) {
 }
 
 function canUserCrossDepartmentInspect(user, nowMs = Date.now()) {
+  if (isGuestRole(user)) return true;
   const role = normalizeUserRole(user?.role);
   if (role === 'admin') return true;
   const expiries = normalizePermissionExpiries(user?.permissionExpiries || user?.permissions?.expiries);
@@ -216,6 +235,7 @@ function canUserCrossDepartmentInspect(user, nowMs = Date.now()) {
 }
 
 function resolveActivePermissionExpiries(user, nowMs = Date.now()) {
+  if (isGuestRole(user)) return {};
   const role = normalizeUserRole(user?.role);
   if (role === 'admin') return {};
   const eqPerms = resolveUserEquipmentPermissions(user, nowMs);
@@ -416,14 +436,44 @@ function requireEquipmentPermission(action) {
   };
 }
 
+function buildGuestUserPayload() {
+  const permissions = getDefaultEquipmentPermissions(GUEST_ROLE);
+  return {
+    id: GUEST_ROLE,
+    _id: GUEST_ROLE,
+    name: 'ผู้เยี่ยมชม (Guest Mode)',
+    username: GUEST_ROLE,
+    role: GUEST_ROLE,
+    isGuest: true,
+    department: null,
+    position: 'Guest Viewer (ดูข้อมูลอย่างเดียว)',
+    responsibleArea: 'ทุกแผนก (อ่านอย่างเดียว)',
+    employeeId: 'GUEST',
+    phone: '',
+    isActive: true,
+    isPinned: false,
+    pinnedAt: null,
+    ...permissions,
+    canCrossDepartmentInspect: true,
+    permissionExpiries: {},
+    permissions: {
+      ...permissions,
+      canCrossDepartmentInspect: true,
+      expiries: {}
+    }
+  };
+}
+
 module.exports = {
   ALL_PERMISSION_KEYS,
   VALID_ROLES,
+  GUEST_ROLE,
   ROLE_PRIORITY,
   PERMISSION_UNIT_MS,
   PERMISSION_DURATION_MS,
   MAX_DURATION_AMOUNT,
   parsePermissionDuration,
+  isGuestRole,
   normalizeUserRole,
   getRoleSortPriority,
   sortUsersForHierarchy,
@@ -439,6 +489,7 @@ module.exports = {
   collectExpiredPermissionPatch,
   syncExpiredUserPermissions,
   buildAuthUserPayload,
+  buildGuestUserPayload,
   extractPermissionOverridesFromBody,
   requireEquipmentPermission
 };

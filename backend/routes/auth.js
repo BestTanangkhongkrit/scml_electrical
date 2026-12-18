@@ -3,9 +3,10 @@ const router = express.Router();
 const jwt = require('jsonwebtoken');
 const DB = require('../database');
 const { protect, getJwtSecret } = require('../middleware/auth');
-const { buildAuthUserPayload, syncExpiredUserPermissions } = require('../utils/permissions');
+const { GUEST_ROLE, buildAuthUserPayload, buildGuestUserPayload, syncExpiredUserPermissions } = require('../utils/permissions');
 const { getValidDepartmentCodes } = require('../utils/departmentCatalog');
 const { encryptUserPassword, decryptUserPassword } = require('../utils/passwordVault');
+const { createOrTouchPasswordResetRequest } = require('../utils/passwordResetRequests');
 
 const signToken = (id) =>
   jwt.sign({ id }, getJwtSecret(), {
@@ -85,10 +86,11 @@ router.post('/register', async (req, res) => {
 router.post('/login', async (req, res) => {
   try {
     const { username, password } = req.body;
-    if (!username || !password)
+    const normalizedUsername = String(username || '').trim().toLowerCase();
+    if (!normalizedUsername || !password)
       return res.status(400).json({ success: false, message: 'กรุณากรอก Username และรหัสผ่าน' });
 
-    const user = await DB.User.findOne({ username: username.toLowerCase() }).select('+password +encryptedPassword');
+    const user = await DB.User.findOne({ username: normalizedUsername }).select('+password +encryptedPassword');
     if (!user || !user.isActive)
       return res.status(401).json({ success: false, message: 'ไม่พบบัญชีผู้ใช้หรือบัญชีถูกระงับ' });
 
@@ -119,11 +121,54 @@ router.post('/login', async (req, res) => {
   }
 });
 
+// POST /api/auth/guest — Enter read-only Guest Mode (view Dashboard, Inspection & Equipment only)
+router.post('/guest', (req, res) => {
+  try {
+    const token = jwt.sign(
+      { id: GUEST_ROLE, role: GUEST_ROLE },
+      getJwtSecret(),
+      { expiresIn: '12h' }
+    );
+    res.json({
+      success: true,
+      token,
+      user: buildGuestUserPayload()
+    });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+// POST /api/auth/forgot-password — Submit a password reset request notification to Admin
+router.post('/forgot-password', async (req, res) => {
+  try {
+    const cleanUsername = String(req.body?.username || '').trim().toLowerCase();
+    if (!cleanUsername) {
+      return res.status(400).json({
+        success: false,
+        message: 'กรุณากรอกชื่อผู้ใช้งาน (Username) ที่ต้องการขอรีเซ็ตรหัสผ่าน'
+      });
+    }
+
+    const matchedUser = await DB.User.findOne({ username: cleanUsername });
+    if (matchedUser) {
+      await createOrTouchPasswordResetRequest(matchedUser);
+    }
+
+    res.json({
+      success: true,
+      message: 'ส่งแจ้งเตือนคำขอรีเซ็ตรหัสผ่านไปยังแอดมินเรียบร้อยแล้ว (Admin สามารถกดรีเซ็ตเป็น "0000" ให้คุณได้ทันที)'
+    });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
+});
+
 // GET /api/auth/me
 router.get('/me', protect, (req, res) => {
   res.json({
     success: true,
-    user: buildAuthUserPayload(req.user)
+    user: req.user?.role === GUEST_ROLE ? buildGuestUserPayload() : buildAuthUserPayload(req.user)
   });
 });
 

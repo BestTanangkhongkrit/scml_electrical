@@ -332,6 +332,7 @@ export default function DashboardPage() {
   const { user } = useAuth()
   const { getDeptName, getDeptHexColor } = useDepartments()
   const navigate = useNavigate()
+  const isGuest = user?.role === 'guest'
 
   const [month, setMonth] = useState(getCurrentMonth())
   const [data, setData] = useState(null)
@@ -497,55 +498,91 @@ export default function DashboardPage() {
       </div>
 
       {/* QUICK ACTIONS BANNER (Mobile-friendly) */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-        <button
-          onClick={() => navigate('/inspection')}
-          className="p-4 bg-gradient-to-r from-blue-600 to-indigo-600 text-white rounded-2xl shadow-md shadow-blue-500/20 hover:from-blue-700 hover:to-indigo-700 transition-all flex items-center justify-between text-left group"
-        >
-          <div className="flex items-center gap-3">
-            <div className="p-2.5 bg-white/20 rounded-xl">
-              <ClipboardCheck className="w-5 h-5 text-white" />
+      {isGuest ? (
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <button
+            onClick={() => navigate('/inspection')}
+            className="p-4 bg-gradient-to-r from-blue-600 to-indigo-600 text-white rounded-2xl shadow-md shadow-blue-500/20 hover:from-blue-700 hover:to-indigo-700 transition-all flex items-center justify-between text-left group"
+          >
+            <div className="flex items-center gap-3">
+              <div className="p-2.5 bg-white/20 rounded-xl">
+                <ClipboardCheck className="w-5 h-5 text-white" />
+              </div>
+              <div>
+                <div className="font-bold text-sm">ดูหน้าตรวจเช็คอุปกรณ์</div>
+                <div className="text-xs text-blue-100">ดูผลการตรวจเช็คและภาพถ่าย (โหมดเยี่ยมชม)</div>
+              </div>
             </div>
-            <div>
-              <div className="font-bold text-sm">เริ่มตรวจเช็คอุปกรณ์</div>
-              <div className="text-xs text-blue-100">บันทึกผลตรวจเช็ค + ภาพถ่ายจริง</div>
-            </div>
-          </div>
-          <ArrowRight className="w-4 h-4 text-white/70 group-hover:translate-x-1 transition-transform" />
-        </button>
+            <ArrowRight className="w-4 h-4 text-white/70 group-hover:translate-x-1 transition-transform" />
+          </button>
 
-        <button
-          onClick={() => navigate('/sticker')}
-          className="p-4 bg-gradient-to-r from-emerald-600 to-teal-600 text-white rounded-2xl shadow-md shadow-emerald-500/20 hover:from-emerald-700 hover:to-teal-700 transition-all flex items-center justify-between text-left group"
-        >
-          <div className="flex items-center gap-3">
-            <div className="p-2.5 bg-white/20 rounded-xl">
-              <Tag className="w-5 h-5 text-white" />
+          <button
+            onClick={() => navigate('/equipment')}
+            className="p-4 bg-gradient-to-r from-slate-700 to-slate-900 text-white rounded-2xl shadow-md shadow-slate-700/20 hover:from-slate-800 hover:to-black transition-all flex items-center justify-between text-left group"
+          >
+            <div className="flex items-center gap-3">
+              <div className="p-2.5 bg-white/20 rounded-xl">
+                <Zap className="w-5 h-5 text-white" />
+              </div>
+              <div>
+                <div className="font-bold text-sm">ดูทะเบียนอุปกรณ์ไฟฟ้า</div>
+                <div className="text-xs text-slate-300">สำรวจเครื่องใช้ไฟฟ้าทุกแผนก (ดูอย่างเดียว)</div>
+              </div>
             </div>
-            <div>
-              <div className="font-bold text-sm">ขอเบิกสติกเกอร์ประจำเดือน</div>
-              <div className="text-xs text-emerald-100">รับรองความปลอดภัยประจำเครื่อง</div>
+            <ArrowRight className="w-4 h-4 text-white/70 group-hover:translate-x-1 transition-transform" />
+          </button>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <button
+            onClick={() => navigate('/inspection')}
+            className="p-4 bg-gradient-to-r from-blue-600 to-indigo-600 text-white rounded-2xl shadow-md shadow-blue-500/20 hover:from-blue-700 hover:to-indigo-700 transition-all flex items-center justify-between text-left group"
+          >
+            <div className="flex items-center gap-3">
+              <div className="p-2.5 bg-white/20 rounded-xl">
+                <ClipboardCheck className="w-5 h-5 text-white" />
+              </div>
+              <div>
+                <div className="font-bold text-sm">เริ่มตรวจเช็คอุปกรณ์</div>
+                <div className="text-xs text-blue-100">บันทึกผลตรวจเช็ค + ภาพถ่ายจริง</div>
+              </div>
             </div>
-          </div>
-          <ArrowRight className="w-4 h-4 text-white/70 group-hover:translate-x-1 transition-transform" />
-        </button>
+            <ArrowRight className="w-4 h-4 text-white/70 group-hover:translate-x-1 transition-transform" />
+          </button>
 
-        <button
-          onClick={() => navigate('/account')}
-          className="p-4 bg-gradient-to-r from-slate-700 to-slate-900 text-white rounded-2xl shadow-md shadow-slate-700/20 hover:from-slate-800 hover:to-black transition-all flex items-center justify-between text-left group"
-        >
-          <div className="flex items-center gap-3">
-            <div className="p-2.5 bg-white/20 rounded-xl">
-              <UserCheck className="w-5 h-5 text-white" />
+          <button
+            onClick={() => navigate('/sticker')}
+            className="p-4 bg-gradient-to-r from-emerald-600 to-teal-600 text-white rounded-2xl shadow-md shadow-emerald-500/20 hover:from-emerald-700 hover:to-teal-700 transition-all flex items-center justify-between text-left group"
+          >
+            <div className="flex items-center gap-3">
+              <div className="p-2.5 bg-white/20 rounded-xl">
+                <Tag className="w-5 h-5 text-white" />
+              </div>
+              <div>
+                <div className="font-bold text-sm">ขอเบิกสติกเกอร์ประจำเดือน</div>
+                <div className="text-xs text-emerald-100">รับรองความปลอดภัยประจำเครื่อง</div>
+              </div>
             </div>
-            <div>
-              <div className="font-bold text-sm">จัดการบัญชีผู้ตรวจ</div>
-              <div className="text-xs text-slate-300">ข้อมูลส่วนตัวและสิทธิ์การใช้งาน</div>
+            <ArrowRight className="w-4 h-4 text-white/70 group-hover:translate-x-1 transition-transform" />
+          </button>
+
+          <button
+            onClick={() => navigate('/account')}
+            className="p-4 bg-gradient-to-r from-slate-700 to-slate-900 text-white rounded-2xl shadow-md shadow-slate-700/20 hover:from-slate-800 hover:to-black transition-all flex items-center justify-between text-left group"
+          >
+            <div className="flex items-center gap-3">
+              <div className="p-2.5 bg-white/20 rounded-xl">
+                <UserCheck className="w-5 h-5 text-white" />
+              </div>
+              <div>
+                <div className="font-bold text-sm">จัดการบัญชีผู้ตรวจ</div>
+                <div className="text-xs text-slate-300">ข้อมูลส่วนตัวและสิทธิ์การใช้งาน</div>
+              </div>
             </div>
-          </div>
-          <ArrowRight className="w-4 h-4 text-white/70 group-hover:translate-x-1 transition-transform" />
-        </button>
-      </div>
+            <ArrowRight className="w-4 h-4 text-white/70 group-hover:translate-x-1 transition-transform" />
+          </button>
+        </div>
+      )}
 
       {/* KPI STAT CARDS */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">

@@ -2,6 +2,7 @@ import { Routes, Route, Navigate } from 'react-router-dom'
 import { AuthProvider, useAuth } from './contexts/AuthContext'
 import { DepartmentProvider } from './contexts/DepartmentContext'
 import { EquipmentDisplayProvider } from './contexts/EquipmentDisplayContext'
+import { BrandingProvider } from './contexts/BrandingContext'
 import Layout from './components/Layout'
 import LoginPage from './pages/Login/LoginPage'
 import DashboardPage from './pages/Dashboard/DashboardPage'
@@ -34,10 +35,31 @@ function AppRoutes() {
       <Route path="/" element={<PrivateRoute><Layout /></PrivateRoute>}>
         <Route index element={<DashboardPage />} />
         <Route path="inspection" element={<InspectionListPage />} />
-        <Route path="inspection/new/:equipmentId" element={<InspectionFormPage />} />
+        <Route
+          path="inspection/new/:equipmentId"
+          element={
+            <PrivateRoute roles={['admin', 'she', 'representative', 'inspector']}>
+              <InspectionFormPage />
+            </PrivateRoute>
+          }
+        />
         <Route path="equipment" element={<EquipmentPage />} />
-        <Route path="sticker" element={<StickerPage />} />
-        <Route path="account" element={<ManageAccountPage />} />
+        <Route
+          path="sticker"
+          element={
+            <PrivateRoute roles={['admin', 'she', 'representative', 'inspector']}>
+              <StickerPage />
+            </PrivateRoute>
+          }
+        />
+        <Route
+          path="account"
+          element={
+            <PrivateRoute roles={['admin', 'she', 'representative', 'inspector']}>
+              <ManageAccountPage />
+            </PrivateRoute>
+          }
+        />
         <Route
           path="equipment-types"
           element={
@@ -55,12 +77,14 @@ function AppRoutes() {
 
 export default function App() {
   return (
-    <AuthProvider>
-      <DepartmentProvider>
-        <EquipmentDisplayProvider>
-          <AppRoutes />
-        </EquipmentDisplayProvider>
-      </DepartmentProvider>
-    </AuthProvider>
+    <BrandingProvider>
+      <AuthProvider>
+        <DepartmentProvider>
+          <EquipmentDisplayProvider>
+            <AppRoutes />
+          </EquipmentDisplayProvider>
+        </DepartmentProvider>
+      </AuthProvider>
+    </BrandingProvider>
   )
 }

@@ -275,6 +275,7 @@ export default function InspectionListPage() {
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
   const isAdmin = user?.role === 'admin'
+  const isGuest = user?.role === 'guest'
   const canCrossDeptInspect = canUserCrossDepartmentInspect(user)
   const isDeptScopedRep = Boolean(isDepartmentScopedRole(user?.role) && user?.department)
   const isRestrictedUser = Boolean(user?.role !== 'admin' && user?.department && (isDepartmentScopedRole(user?.role) || !canCrossDeptInspect))
@@ -579,6 +580,10 @@ export default function InspectionListPage() {
     })
 
   const handleInspectEquipment = (eq) => {
+    if (isGuest) {
+      toast('โหมดเยี่ยมชม (Guest Mode) สามารถดูข้อมูลได้อย่างเดียว')
+      return
+    }
     if (!eq || eq.isSuspended) return
     if (isUnauthorizedCrossDeptInspection(user, eq)) {
       toast.error('บัญชีของคุณไม่ได้รับสิทธิ์ให้ตรวจเช็คอุปกรณ์ข้ามแผนก กรุณาติดต่อ Admin เพื่อเปิดสิทธิ์')
@@ -601,6 +606,7 @@ export default function InspectionListPage() {
   }
 
   const hasDeptFilterDropdown =
+    isGuest ||
     user?.role === 'admin' ||
     (canCrossDeptInspect && (user?.role === 'she' || !user?.department || effectiveCrossDeptPicker))
   const hasPdSubFilters = deptFilter === 'PD' || (!effectiveCrossDeptPicker && user?.department === 'PD')
@@ -1095,7 +1101,20 @@ export default function InspectionListPage() {
                         const showDailyLocation = isFieldVisible('location')
                         const showDailyRespPerson = isFieldVisible('responsiblePerson')
 
-                        const openDailyRowInspect = ({ dateKey, dateLabel, logEntry = null } = {}) => {
+                        const openDailyRowInspect = async ({ dateKey, dateLabel, logEntry = null } = {}) => {
+                          if (isGuest) {
+                            if (logEntry?.id) {
+                              try {
+                                const res = await api.get(`/inspections/${logEntry.id}`)
+                                if (res.data?.data) setSelected(res.data.data)
+                              } catch {
+                                toast('โหมดเยี่ยมชมสามารถดูข้อมูลได้เท่านั้น')
+                              }
+                            } else {
+                              toast('โหมดเยี่ยมชม (Guest Mode) สามารถดูข้อมูลได้อย่างเดียว')
+                            }
+                            return
+                          }
                           if (row.isSuspended) return
                           const rowEquip = {
                             _id: row.equipmentId,
@@ -1176,19 +1195,21 @@ export default function InspectionListPage() {
                                 />
                               </div>
 
-                              <button
-                                type="button"
-                                disabled={row.isSuspended}
-                                onClick={() => openDailyRowInspect({ dateKey: todayStr })}
-                                className={`text-xs font-bold py-2 px-3.5 rounded-xl whitespace-nowrap flex items-center gap-1.5 self-start sm:self-auto ${
-                                  row.isSuspended
-                                    ? 'bg-gray-100 text-gray-400 border border-gray-200 cursor-not-allowed'
-                                    : 'btn-primary'
-                                }`}
-                              >
-                                <Plus className="w-3.5 h-3.5" />
-                                ตรวจวันนี้
-                              </button>
+                              {!isGuest && (
+                                <button
+                                  type="button"
+                                  disabled={row.isSuspended}
+                                  onClick={() => openDailyRowInspect({ dateKey: todayStr })}
+                                  className={`text-xs font-bold py-2 px-3.5 rounded-xl whitespace-nowrap flex items-center gap-1.5 self-start sm:self-auto ${
+                                    row.isSuspended
+                                      ? 'bg-gray-100 text-gray-400 border border-gray-200 cursor-not-allowed'
+                                      : 'btn-primary'
+                                  }`}
+                                >
+                                  <Plus className="w-3.5 h-3.5" />
+                                  ตรวจวันนี้
+                                </button>
+                              )}
                             </div>
 
                             {/* Day 1..31 status grid */}
@@ -1598,7 +1619,12 @@ export default function InspectionListPage() {
                         )}
                       </div>
 
-                      {status.isSuspended ? (
+                      {isGuest ? (
+                        <span className="px-3 py-1.5 rounded-xl bg-amber-50 text-amber-800 border border-amber-200 text-[11px] font-bold inline-flex items-center gap-1 whitespace-nowrap">
+                          <Eye className="w-3.5 h-3.5 text-amber-600" />
+                          <span>ดูอย่างเดียว</span>
+                        </span>
+                      ) : status.isSuspended ? (
                         <button
                           type="button"
                           disabled

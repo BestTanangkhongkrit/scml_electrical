@@ -1,10 +1,11 @@
 import { useState, useEffect } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../../contexts/AuthContext'
 import { useDepartments } from '../../contexts/DepartmentContext'
 import api from '../../utils/api'
 import DepartmentManagerModal from '../../components/DepartmentManagerModal'
 import EquipmentDisplaySettingsModal from '../../components/EquipmentDisplaySettingsModal'
+import BrandingSettingsModal from '../../components/BrandingSettingsModal'
 import {
   getDefaultEquipmentPermissions,
   getUserEquipmentPermissions,
@@ -23,7 +24,8 @@ import toast from 'react-hot-toast'
 import {
   User, Shield, KeyRound, Save, Plus, Pencil, UserX, UserCheck, Search,
   Building, MapPin, Phone, Hash, Database, Cloud, ListChecks, Briefcase, LogOut,
-  SlidersHorizontal, Check, XCircle, Clock, Pin, PinOff, Trash2, Eye, EyeOff, Copy
+  SlidersHorizontal, Check, XCircle, Clock, Pin, PinOff, Trash2, Eye, EyeOff, Copy,
+  Palette, Bell, RotateCcw
 } from 'lucide-react'
 
 async function copyPasswordText(text, onCopied) {
@@ -66,10 +68,14 @@ export default function ManageAccountPage() {
   const { user, updateProfile, logout } = useAuth()
   const { departments, getDeptName, getDeptShortName } = useDepartments()
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
   const isAdminOrShe = user?.role === 'admin' || user?.role === 'she'
   const isAdmin = user?.role === 'admin'
 
-  const [activeTab, setActiveTab] = useState('profile') // 'profile' | 'all-users' | 'system'
+  const [activeTab, setActiveTab] = useState(() => {
+    const requested = searchParams.get('tab')
+    return ['profile', 'all-users', 'system'].includes(requested) ? requested : 'profile'
+  }) // 'profile' | 'all-users' | 'system'
 
   // My Profile Form State
   const [profileForm, setProfileForm] = useState({
@@ -101,6 +107,9 @@ export default function ManageAccountPage() {
   const [deletingUser, setDeletingUser] = useState(false)
   const [showDeptManager, setShowDeptManager] = useState(false)
   const [showDisplaySettings, setShowDisplaySettings] = useState(false)
+  const [showBrandingModal, setShowBrandingModal] = useState(false)
+  const [resetRequests, setResetRequests] = useState([])
+  const [resolvingResetId, setResolvingResetId] = useState(null)
   const [createdDeptEvent, setCreatedDeptEvent] = useState(null)
   const [permGrantModal, setPermGrantModal] = useState(null) // { user, key, label }
   const [revealedPasswords, setRevealedPasswords] = useState({}) // { [userId]: { password, hasPassword, visible } }
@@ -124,8 +133,18 @@ export default function ManageAccountPage() {
   }, [user])
 
   useEffect(() => {
+    const requested = searchParams.get('tab')
+    if (isAdmin && ['profile', 'all-users', 'system'].includes(requested)) {
+      setActiveTab(requested)
+    }
+  }, [searchParams, isAdmin])
+
+  useEffect(() => {
     if (isAdminOrShe) {
       loadUsers()
+    }
+    if (isAdmin) {
+      loadResetRequests()
     }
     loadSystemStatus()
   }, [])
@@ -172,6 +191,56 @@ export default function ManageAccountPage() {
       // silent or handled
     } finally {
       setLoadingUsers(false)
+    }
+  }
+
+  const loadResetRequests = async () => {
+    if (!isAdmin) return
+    try {
+      const res = await api.get('/users/password-reset-requests')
+      setResetRequests(Array.isArray(res.data?.data) ? res.data.data : [])
+    } catch {
+      // ignore non-critical alert load error
+    }
+  }
+
+  const handleResolveResetRequest = async (reqItem, resetPassword = '0000') => {
+    if (!isAdmin || !reqItem?.id) return
+    setResolvingResetId(reqItem.id)
+    try {
+      const res = await api.post(`/users/password-reset-requests/${reqItem.id}/resolve`, {
+        newPassword: resetPassword
+      })
+      toast.success(res.data?.message || `รีเซ็ตรหัสผ่านของ "${reqItem.name}" เป็น "${resetPassword}" เรียบร้อย`)
+      if (reqItem.userId) {
+        setRevealedPasswords(prev => {
+          if (!prev[reqItem.userId]) return prev
+          const next = { ...prev }
+          delete next[reqItem.userId]
+          return next
+        })
+      }
+      await Promise.all([loadResetRequests(), loadUsers()])
+      window.dispatchEvent(new Event('scml-reset-requests-updated'))
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'ไม่สามารถรีเซ็ตรหัสผ่านได้')
+    } finally {
+      setResolvingResetId(null)
+    }
+  }
+
+  const handleDismissResetRequest = async (reqItem) => {
+    if (!isAdmin || !reqItem?.id) return
+    setResolvingResetId(reqItem.id)
+    try {
+      await api.post(`/users/password-reset-requests/${reqItem.id}/dismiss`)
+      toast.success('ปิดการแจ้งเตือนคำขอรีเซ็ตแล้ว')
+      await loadResetRequests()
+      window.dispatchEvent(new Event('scml-reset-requests-updated'))
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'ไม่สามารถปิดการแจ้งเตือนได้')
+    } finally {
+      setResolvingResetId(null)
     }
   }
 
@@ -392,6 +461,8 @@ export default function ManageAccountPage() {
     })
   )
 
+  const pendingResetRequests = resetRequests.filter(r => r.status === 'pending')
+
   return (
     <div className="space-y-6 max-w-6xl mx-auto pb-8">
       {/* Page Header (Admin only) */}
@@ -451,6 +522,96 @@ export default function ManageAccountPage() {
             >
               ฐานข้อมูล SQL & Azure
             </button>
+          </div>
+        </div>
+      )}
+
+      {/* Pending Password Reset Notifications (Admin Only) */}
+      {isAdmin && pendingResetRequests.length > 0 && (
+        <div className="bg-rose-50/90 border border-rose-200 rounded-2xl p-4 sm:p-5 shadow-xs space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-rose-900">
+              <div className="w-8 h-8 rounded-xl bg-rose-600 text-white flex items-center justify-center flex-shrink-0">
+                <Bell className="w-4 h-4" />
+              </div>
+              <div>
+                <h2 className="text-sm font-extrabold text-rose-950">
+                  แจ้งเตือนคำขอรีเซ็ตรหัสผ่านจากผู้ใช้งาน ({pendingResetRequests.length} รายการ)
+                </h2>
+                <p className="text-xs text-rose-700">
+                  กดปุ่ม &quot;รีเซ็ตเป็น 0000&quot; เพื่อตั้งรหัสผ่านให้พนักงานเข้าสู่ระบบได้ทันที หรือเลือกตั้งรหัสใหม่เอง
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            {pendingResetRequests.map(reqItem => {
+              const matchedUser = usersList.find(
+                u =>
+                  String(u._id || u.id) === String(reqItem.userId) ||
+                  String(u.username || '').toLowerCase() === String(reqItem.username || '').toLowerCase()
+              )
+              const busy = resolvingResetId === reqItem.id
+              return (
+                <div
+                  key={reqItem.id}
+                  className="bg-white rounded-xl border border-rose-200/80 p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                >
+                  <div className="min-w-0 space-y-0.5">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-bold text-sm text-slate-900">{reqItem.name || reqItem.username}</span>
+                      <span className="font-mono text-[11px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-700">
+                        @{reqItem.username}
+                      </span>
+                      {reqItem.department && (
+                        <span className="px-2 py-0.5 rounded-md bg-slate-900 text-white text-[10px] font-bold">
+                          {reqItem.department}
+                        </span>
+                      )}
+                    </div>
+                    <div className="text-[11px] text-slate-500">
+                      รหัสพนักงาน: {reqItem.employeeId || '-'} · ส่งคำขอเมื่อ{' '}
+                      {reqItem.requestedAt
+                        ? new Date(reqItem.requestedAt).toLocaleString('th-TH', { dateStyle: 'short', timeStyle: 'short' })
+                        : '-'}
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-1.5 flex-shrink-0">
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => handleResolveResetRequest(reqItem, '0000')}
+                      className="h-9 px-3 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold inline-flex items-center gap-1.5 transition-colors shadow-2xs disabled:opacity-60"
+                    >
+                      <RotateCcw className="w-3.5 h-3.5" />
+                      <span>{busy ? 'กำลังรีเซ็ต...' : 'รีเซ็ตเป็น "0000"'}</span>
+                    </button>
+                    {matchedUser && (
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => setUserModal({ mode: 'edit', data: matchedUser })}
+                        className="h-9 px-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold inline-flex items-center gap-1 transition-colors"
+                      >
+                        <Pencil className="w-3.5 h-3.5" />
+                        <span>ตั้งรหัสเอง</span>
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => handleDismissResetRequest(reqItem)}
+                      className="h-9 px-2.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-500 text-xs font-semibold"
+                      title="ปิดการแจ้งเตือน"
+                    >
+                      ปิด
+                    </button>
+                  </div>
+                </div>
+              )
+            })}
           </div>
         </div>
       )}
@@ -708,6 +869,13 @@ export default function ManageAccountPage() {
 
             {isAdmin && (
               <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowBrandingModal(true)}
+                  className="h-9 px-3.5 rounded-xl border border-amber-200 bg-amber-50 hover:bg-amber-100 text-amber-900 text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors shadow-2xs"
+                >
+                  <Palette className="w-3.5 h-3.5 text-amber-700" /> โลโก้ & ธีมระบบ
+                </button>
                 <button
                   type="button"
                   onClick={() => setShowDisplaySettings(true)}
@@ -1296,6 +1464,10 @@ export default function ManageAccountPage() {
             }
             setUserModal(null)
             loadUsers()
+            if (isAdmin) {
+              loadResetRequests()
+              window.dispatchEvent(new Event('scml-reset-requests-updated'))
+            }
           }}
         />
       )}
@@ -1389,6 +1561,10 @@ export default function ManageAccountPage() {
           <EquipmentDisplaySettingsModal
             isOpen={showDisplaySettings}
             onClose={() => setShowDisplaySettings(false)}
+          />
+          <BrandingSettingsModal
+            isOpen={showBrandingModal}
+            onClose={() => setShowBrandingModal(false)}
           />
         </>
       )}
@@ -1610,11 +1786,11 @@ function UserEditModal({
                 <input
                   type={showNewPassword ? 'text' : 'password'}
                   className="input text-sm pr-10"
-                  placeholder={isCreate ? 'รหัสผ่านอย่างน้อย 6 ตัว' : 'หากต้องการเปลี่ยนรหัสผ่าน'}
+                  placeholder={isCreate ? 'รหัสผ่านอย่างน้อย 6 ตัว' : 'หากต้องการเปลี่ยนรหัส (อย่างน้อย 4 ตัว)'}
                   value={form.password || ''}
                   onChange={e => setForm(p => ({ ...p, password: e.target.value }))}
                   required={isCreate}
-                  minLength={6}
+                  minLength={isCreate ? 6 : 4}
                 />
                 <button
                   type="button"
