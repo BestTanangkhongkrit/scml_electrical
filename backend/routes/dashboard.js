@@ -9,6 +9,7 @@ const {
   buildQaqcBreakdown,
   getBangkokDateString,
   isStickerRecordActive,
+  resolveUnitStickerStatus,
   compareInspectionActivity,
   pickLatestInspectionsByEquipment
 } = require('../utils/inspectionSummary');
@@ -131,6 +132,7 @@ router.get('/summary', protect, async (req, res) => {
           (!u.subUnit ? stickerByKey.get(buildStickerKey(dept, '')) : null) ||
           null;
         const activeRec = rec && isStickerRecordActive(rec, uEquips, uInsps) ? rec : null;
+        const effectiveStickerStatus = resolveUnitStickerStatus(activeRec, uRollup);
         return {
           department: dept,
           subUnit: u.subUnit,
@@ -145,22 +147,33 @@ router.get('/summary', protect, async (req, res) => {
             uRollup.passed === uRollup.totalEquipment &&
             uRollup.failed === 0 &&
             uRollup.pending === 0,
-          stickerStatus: activeRec ? activeRec.status : 'not_requested',
-          quantityRequested: activeRec?.quantityRequested || 0
+          stickerStatus: effectiveStickerStatus,
+          quantityRequested: activeRec?.quantityRequested || 0,
+          quantityApproved: activeRec?.quantityApproved || 0
         };
       });
 
-      const activeUnitStatuses = stickerUnits.filter(u => u.totalEquipment > 0).map(u => u.stickerStatus);
+      const activeUnits = stickerUnits.filter(u => u.totalEquipment > 0);
+      const activeUnitStatuses = activeUnits.map(u => u.stickerStatus);
+      const deptAllPassed100 =
+        rollup.totalEquipment > 0 &&
+        rollup.passed === rollup.totalEquipment &&
+        rollup.failed === 0 &&
+        rollup.pending === 0;
       let rolledStickerStatus = 'not_requested';
       if (activeUnitStatuses.length > 0) {
-        if (activeUnitStatuses.every(s => s === 'affixed')) {
+        if (deptAllPassed100 && activeUnitStatuses.every(s => s === 'affixed')) {
           rolledStickerStatus = 'affixed';
         } else if (activeUnitStatuses.some(s => s === 'pending')) {
           rolledStickerStatus = 'pending';
-        } else if (activeUnitStatuses.some(s => s === 'approved' || s === 'affixed')) {
+        } else if (activeUnitStatuses.some(s => s === 'approved')) {
           rolledStickerStatus = 'approved';
+        } else if (activeUnitStatuses.some(s => s === 'partial_affixed' || s === 'affixed')) {
+          rolledStickerStatus = 'partial_affixed';
         }
       }
+      const deptQuantityRequested = activeUnits.reduce((s, u) => s + Number(u.quantityRequested || 0), 0);
+      const deptQuantityApproved = activeUnits.reduce((s, u) => s + Number(u.quantityApproved || 0), 0);
 
       return {
         department: dept,
@@ -176,6 +189,8 @@ router.get('/summary', protect, async (req, res) => {
         pendingDefects: rollup.pendingDefects,
         completionRate: rollup.completionRate,
         stickerStatus: rolledStickerStatus,
+        quantityRequested: deptQuantityRequested,
+        quantityApproved: deptQuantityApproved,
         stickerUnits,
         ...(dept === 'PD' ? { pdBreakdown } : {}),
         ...(dept === 'QAQC' ? { qaqcBreakdown } : {})

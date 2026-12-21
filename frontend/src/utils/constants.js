@@ -35,6 +35,7 @@ export const STICKER_STATUS_LABELS = {
   pending: 'รอ จป. อนุมัติ',
   approved: 'อนุมัติแล้ว (รอติด)',
   rejected: 'ถูกปฏิเสธ',
+  partial_affixed: 'ติดแล้วบางส่วน (ยังไม่ครบ)',
   affixed: 'ติดสติกเกอร์ครบแล้ว',
 }
 

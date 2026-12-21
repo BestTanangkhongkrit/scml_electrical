@@ -83,6 +83,7 @@ const DEFAULT_CUSTOMIZATION = {
       not_requested: 'ยังไม่ขอเบิก',
       pending: 'รอ จป. อนุมัติ',
       approved: 'อนุมัติแล้ว (รอติด)',
+      partial_affixed: 'ติดแล้วบางส่วน (ยังไม่ครบ)',
       affixed: 'ติดสติกเกอร์ครบแล้ว'
     },
     uiButtons: {
@@ -303,6 +304,7 @@ function normalizeLabelsAndSymbols(raw = {}) {
       not_requested: cleanStr(rStick.not_requested, def.stickerStatuses.not_requested, 40),
       pending: cleanStr(rStick.pending, def.stickerStatuses.pending, 40),
       approved: cleanStr(rStick.approved, def.stickerStatuses.approved, 40),
+      partial_affixed: cleanStr(rStick.partial_affixed, def.stickerStatuses.partial_affixed, 40),
       affixed: cleanStr(rStick.affixed, def.stickerStatuses.affixed, 40)
     },
     uiButtons: {

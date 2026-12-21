@@ -48,14 +48,18 @@ const ANNOUNCEMENT_TONES = {
   danger: 'bg-rose-50 border-rose-200 text-rose-950'
 }
 
-const stickerBadge = (status, resolveLabel) => {
+const stickerBadge = (status, resolveLabel, dept = null) => {
   const map = {
     not_requested: 'bg-gray-100 text-gray-700 border-gray-200',
     pending: 'bg-amber-100 text-amber-800 border-amber-200',
     approved: 'bg-blue-100 text-blue-800 border-blue-200',
+    partial_affixed: 'bg-teal-50 text-teal-800 border-teal-200',
     affixed: 'bg-green-100 text-green-800 border-green-200',
   }
-  const text = resolveLabel ? resolveLabel(status) : (STICKER_STATUS_LABELS[status] || status)
+  const text =
+    status === 'partial_affixed' && dept?.quantityApproved > 0 && dept?.totalEquipment > 0
+      ? `ติดแล้ว ${dept.quantityApproved}/${dept.totalEquipment} (ยังไม่ครบ)`
+      : (resolveLabel ? resolveLabel(status) : (STICKER_STATUS_LABELS[status] || status))
   return (
     <span className={`inline-block text-[11px] font-bold px-2 py-0.5 rounded-full border ${map[status] || 'bg-gray-100'}`}>
       {text}
@@ -172,12 +176,14 @@ function PieChartCarousel({ overall, departments, defects, getDeptHexColor }) {
   // 3. Chart 3: สัดส่วนสถานะการควบคุมสติกเกอร์ประจำแผนก (Safety Stickers by Dept)
   const stickerCounts = {
     affixed: departments.filter(d => d.stickerStatus === 'affixed').length,
+    partial_affixed: departments.filter(d => d.stickerStatus === 'partial_affixed').length,
     approved: departments.filter(d => d.stickerStatus === 'approved').length,
     pending: departments.filter(d => d.stickerStatus === 'pending').length,
     not_requested: departments.filter(d => !d.stickerStatus || d.stickerStatus === 'not_requested').length,
   }
   const stickerPieData = [
     { name: 'ติดสติกเกอร์ครบแล้ว', value: stickerCounts.affixed, color: '#059669' },
+    { name: 'ติดแล้วบางส่วน (ยังไม่ครบ)', value: stickerCounts.partial_affixed, color: '#0d9488' },
     { name: 'อนุมัติแล้ว (รอติด)', value: stickerCounts.approved, color: '#2563eb' },
     { name: 'รอ จป. อนุมัติ', value: stickerCounts.pending, color: '#f59e0b' },
     { name: 'ยังไม่ขอเบิก', value: stickerCounts.not_requested, color: '#94a3b8' },
@@ -882,7 +888,7 @@ export default function DashboardPage() {
                           {getDeptName(d.department, d.departmentName)}
                         </span>
                       </div>
-                      {stickerBadge(d.stickerStatus, getStickerStatusLabel)}
+                      {stickerBadge(d.stickerStatus, getStickerStatusLabel, d)}
                     </div>
 
                     <div className="space-y-1">
@@ -922,17 +928,21 @@ export default function DashboardPage() {
                           const cls =
                             u.stickerStatus === 'affixed'
                               ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                              : u.stickerStatus === 'approved'
-                                ? 'bg-blue-50 text-blue-700 border-blue-200'
-                                : u.stickerStatus === 'pending'
-                                  ? 'bg-amber-50 text-amber-800 border-amber-200'
-                                  : u.allPassed100
-                                    ? 'bg-indigo-50 text-indigo-700 border-indigo-200'
-                                    : 'bg-slate-50 text-slate-500 border-slate-200'
+                              : u.stickerStatus === 'partial_affixed'
+                                ? 'bg-teal-50 text-teal-800 border-teal-200'
+                                : u.stickerStatus === 'approved'
+                                  ? 'bg-blue-50 text-blue-700 border-blue-200'
+                                  : u.stickerStatus === 'pending'
+                                    ? 'bg-amber-50 text-amber-800 border-amber-200'
+                                    : u.allPassed100
+                                      ? 'bg-indigo-50 text-indigo-700 border-indigo-200'
+                                      : 'bg-slate-50 text-slate-500 border-slate-200'
                           const stText =
                             u.stickerStatus === 'not_requested'
                               ? (u.allPassed100 ? 'พร้อมเบิก' : `${u.passed}/${u.totalEquipment}`)
-                              : (getStickerStatusLabel(u.stickerStatus) || STICKER_STATUS_LABELS[u.stickerStatus] || u.stickerStatus)
+                              : u.stickerStatus === 'partial_affixed' && u.quantityApproved > 0
+                                ? `ติดแล้ว ${u.quantityApproved}/${u.totalEquipment}`
+                                : (getStickerStatusLabel(u.stickerStatus) || STICKER_STATUS_LABELS[u.stickerStatus] || u.stickerStatus)
                           return (
                             <span
                               key={u.subUnit || u.label}

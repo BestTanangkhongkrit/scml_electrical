@@ -9,7 +9,9 @@ const {
 const {
   summarizeEquipmentsForMonth,
   getBangkokDateString,
-  isStickerRecordActive
+  isStickerRecordActive,
+  countPassedNoDefect,
+  resolveUnitStickerStatus
 } = require('../utils/inspectionSummary');
 const { getDailyTypeSet } = require('../utils/equipmentTypeCatalog');
 const { listDepartments } = require('../utils/departmentCatalog');
@@ -181,12 +183,16 @@ router.get('/readiness', protect, async (req, res) => {
           rollup.passed === rollup.totalEquipment &&
           rollup.failed === 0 &&
           rollup.pending === 0;
+        const passedNoDefectCount = countPassedNoDefect(rollup.perEquipment);
         const unissuedCount = rollup.perEquipment.filter(
           item => item.monthlyResult === 'pass' && item.unissuedPassIds.length > 0
         ).length;
+        const effectiveStickerStatus = resolveUnitStickerStatus(activeRecord, rollup);
 
         const workflowStage = activeRecord
-          ? activeRecord.status
+          ? (effectiveStickerStatus === 'partial_affixed' && allPassed100 && unissuedCount > 0
+              ? 'ready_for_rep'
+              : effectiveStickerStatus)
           : rollup.totalEquipment === 0
             ? 'no_equipment'
             : allPassed100
@@ -210,6 +216,8 @@ router.get('/readiness', protect, async (req, res) => {
             workZone: item.equipment?.workZone || '',
             isDaily: item.isDaily,
             monthlyResult: item.monthlyResult,
+            hasDefect: Boolean(latest?.hasDefect),
+            repairStatus: latest?.repairStatus || 'none',
             inspectorName: latest?.inspectorName || '',
             lastInspectedAt: latest?.submittedAt || null,
             checklistCount: checklistItems.length,
@@ -228,11 +236,13 @@ router.get('/readiness', protect, async (req, res) => {
           suspendedCount: rollup.suspendedCount,
           inspected: rollup.inspected,
           passed: rollup.passed,
+          passedNoDefectCount,
           failed: rollup.failed,
           pending: rollup.pending,
           completionRate: rollup.completionRate,
           allPassed100,
           unissuedCount,
+          effectiveStickerStatus,
           workflowStage,
           record: activeRecord,
           machines
@@ -301,19 +311,6 @@ router.post('/request', protect, async (req, res) => {
     const unitEquipIds = new Set(unitEquips.map(e => String(e._id || e.id || '')));
     const unitInspections = deptInspections.filter(i => unitEquipIds.has(getEquipRefId(i)));
 
-    const existingRecord = existingRecords.find(
-      r => normalizeSubUnit(r.subUnit) === targetSubUnit
-    );
-    if (existingRecord) {
-      if (isStickerRecordActive(existingRecord, unitEquips, unitInspections)) {
-        return res.status(400).json({
-          success: false,
-          message: `มีการเบิกสติกเกอร์ของ ${formatStickerUnitDisplay(dept, targetSubUnit)} ประจำเดือนนี้แล้ว`
-        });
-      }
-      await DB.StickerRecord.deleteMany({ _id: existingRecord._id || existingRecord.id });
-    }
-
     const rollup = summarizeEquipmentsForMonth(unitEquips, unitInspections, dailyTypes);
     if (rollup.totalEquipment === 0) {
       return res.status(400).json({
@@ -337,6 +334,24 @@ router.post('/request', protect, async (req, res) => {
     const passedMachines = rollup.perEquipment.filter(
       item => item.monthlyResult === 'pass' && item.unissuedPassIds.length > 0
     );
+
+    const existingRecord = existingRecords.find(
+      r => normalizeSubUnit(r.subUnit) === targetSubUnit
+    );
+    if (existingRecord) {
+      const activeExisting = isStickerRecordActive(existingRecord, unitEquips, unitInspections);
+      const effectiveExisting = activeExisting ? resolveUnitStickerStatus(existingRecord, rollup) : 'inactive';
+      const canReplacePartial =
+        effectiveExisting === 'partial_affixed' && passedMachines.length > 0;
+      if (activeExisting && !canReplacePartial) {
+        return res.status(400).json({
+          success: false,
+          message: `มีการเบิกสติกเกอร์ของ ${formatStickerUnitDisplay(dept, targetSubUnit)} ประจำเดือนนี้แล้ว`
+        });
+      }
+      await DB.StickerRecord.deleteMany({ _id: existingRecord._id || existingRecord.id });
+    }
+
     if (passedMachines.length === 0) {
       return res.status(400).json({
         success: false,
@@ -366,6 +381,7 @@ router.post('/request', protect, async (req, res) => {
 });
 
 // PATCH /api/stickers/:id/approve — SHE/Admin approves pending request
+// Supports approvalMode: 'all' | 'passed_no_defect' | 'custom'
 router.patch('/:id/approve', protect, authorize('admin', 'she'), async (req, res) => {
   try {
     const record = await DB.StickerRecord.findById(req.params.id);
@@ -374,17 +390,86 @@ router.patch('/:id/approve', protect, authorize('admin', 'she'), async (req, res
       return res.status(400).json({ success: false, message: 'รายการนี้ไม่ได้อยู่ในสถานะรออนุมัติ' });
     }
 
+    const approvalMode = String(req.body?.approvalMode || 'all').trim();
+    const VALID_MODES = ['all', 'passed_no_defect', 'custom'];
+    if (!VALID_MODES.includes(approvalMode)) {
+      return res.status(400).json({ success: false, message: 'รูปแบบการอนุมัติไม่ถูกต้อง' });
+    }
+
+    const recordSubUnit = normalizeSubUnit(record.subUnit);
+    const [deptEquipments, deptInspections, dailyTypes] = await Promise.all([
+      DB.Equipment.find({ department: record.department, isActive: true }),
+      DB.Inspection.find({ department: record.department, inspectionMonth: record.month }),
+      getDailyTypeSet()
+    ]);
+
+    const unitEquips = deptEquipments.filter(
+      e => e && e.isActive !== false && equipmentMatchesStickerUnit(e, record.department, recordSubUnit)
+    );
+    const unitEquipIds = new Set(unitEquips.map(e => String(e._id || e.id || '')));
+    const unitInspections = deptInspections.filter(i => unitEquipIds.has(getEquipRefId(i)));
+    const rollup = summarizeEquipmentsForMonth(unitEquips, unitInspections, dailyTypes);
+
+    const recordInspIds = Array.isArray(record.inspections) ? record.inspections.map(id => String(id)) : [];
+    const recordInspSet = new Set(recordInspIds);
+
+    let approvedQty = Number(record.quantityRequested || 0);
+    let issuedInspIds = [...recordInspIds];
+    let modeNote = `อนุมัติจำนวนทั้งหมด (${approvedQty} ดวง)`;
+
+    if (approvalMode === 'passed_no_defect') {
+      const cleanPassedMachines = rollup.perEquipment.filter(
+        item => item.monthlyResult === 'pass' && !item.latestInspection?.hasDefect
+      );
+      if (cleanPassedMachines.length === 0) {
+        return res.status(400).json({
+          success: false,
+          message: 'ไม่พบเครื่องใช้ไฟฟ้าที่ผ่านเกณฑ์และไม่มีข้อบกพร่องสำหรับอนุมัติในรายการนี้'
+        });
+      }
+      const cleanInspIds = cleanPassedMachines
+        .map(item => String(item.latestInspection?._id || item.latestInspection?.id || ''))
+        .filter(Boolean);
+      const intersectingIds = recordInspIds.length > 0
+        ? cleanInspIds.filter(id => recordInspSet.has(id))
+        : cleanInspIds;
+      issuedInspIds = intersectingIds.length > 0 ? intersectingIds : cleanInspIds;
+      approvedQty = cleanPassedMachines.length;
+      modeNote = `อนุมัติเฉพาะตัวที่ผ่าน/ไม่มีข้อบกพร่อง (${approvedQty} ดวง)`;
+    } else if (approvalMode === 'custom') {
+      const rawCustom = req.body?.quantityApproved;
+      const customQty = Number(rawCustom);
+      if (
+        rawCustom === undefined ||
+        rawCustom === null ||
+        String(rawCustom).trim() === '' ||
+        !Number.isInteger(customQty) ||
+        customQty < 1 ||
+        customQty > 9999
+      ) {
+        return res.status(400).json({
+          success: false,
+          message: 'กรุณาระบุจำนวนสติกเกอร์ที่อนุมัติเป็นตัวเลขจำนวนเต็มตั้งแต่ 1 ดวงขึ้นไป'
+        });
+      }
+      approvedQty = customQty;
+      issuedInspIds = recordInspIds.slice(0, Math.min(recordInspIds.length, approvedQty));
+      modeNote = `ระบุจำนวนสติกเกอร์เอง (${approvedQty} ดวง)`;
+    }
+
     const updated = await DB.StickerRecord.findByIdAndUpdate(req.params.id, {
       status: 'approved',
-      quantityApproved: record.quantityRequested,
+      quantityApproved: approvedQty,
+      inspections: issuedInspIds,
       approvedBy: req.user._id || req.user.id,
       approvedByName: req.user.name,
-      approvedAt: new Date().toISOString()
+      approvedAt: new Date().toISOString(),
+      notes: modeNote
     }, { new: true });
 
-    if (Array.isArray(record.inspections) && record.inspections.length > 0) {
+    if (issuedInspIds.length > 0) {
       await DB.Inspection.updateMany(
-        { _id: { $in: record.inspections } },
+        { _id: { $in: issuedInspIds } },
         { stickerIssued: true, stickerIssuedAt: new Date().toISOString() }
       );
     }
@@ -395,15 +480,15 @@ router.patch('/:id/approve', protect, authorize('admin', 'she'), async (req, res
   }
 });
 
-// PATCH /api/stickers/:id/affixed — representative (or SHE/Admin) confirms stickers affixed on equipment
+// PATCH /api/stickers/:id/affixed — representative, inspector, SHE, or Admin confirms stickers affixed on equipment
 router.patch('/:id/affixed', protect, async (req, res) => {
   try {
     const record = await DB.StickerRecord.findById(req.params.id);
     if (!record) return res.status(404).json({ success: false, message: 'ไม่พบรายการ' });
-    if (!['admin', 'she', 'representative'].includes(req.user.role)) {
+    if (!['admin', 'she', 'representative', 'inspector'].includes(req.user.role)) {
       return res.status(403).json({
         success: false,
-        message: 'เฉพาะผู้ดูแลระบบ จป. (SHE) หรือตัวแทนแผนกเท่านั้นที่สามารถยืนยันการติดสติกเกอร์ได้'
+        message: 'เฉพาะผู้ดูแลระบบ จป. (SHE) ตัวแทนแผนก หรือผู้ตรวจเท่านั้นที่สามารถยืนยันการติดสติกเกอร์ได้'
       });
     }
 
@@ -443,6 +528,52 @@ router.patch('/:id/affixed', protect, async (req, res) => {
     }
 
     res.json({ success: true, data: updated });
+  } catch (err) {
+    res.status(400).json({ success: false, message: err.message });
+  }
+});
+
+// DELETE /api/stickers/:id — Admin/SHE resets a sticker request or stale partial record for re-request
+router.delete('/:id', protect, authorize('admin', 'she'), async (req, res) => {
+  try {
+    const record = await DB.StickerRecord.findById(req.params.id);
+    if (!record) return res.status(404).json({ success: false, message: 'ไม่พบรายการ' });
+
+    const recSubUnit = normalizeSubUnit(record.subUnit);
+    const [deptEquipments, monthInspections] = await Promise.all([
+      DB.Equipment.find({ department: record.department, isActive: true }),
+      DB.Inspection.find({ department: record.department, inspectionMonth: record.month })
+    ]);
+    const unitEquipIds = new Set(
+      deptEquipments
+        .filter(e => e && e.isActive !== false && equipmentMatchesStickerUnit(e, record.department, recSubUnit))
+        .map(e => String(e._id || e.id || ''))
+        .filter(Boolean)
+    );
+    const idsToReset = new Set(
+      (Array.isArray(record.inspections) ? record.inspections : []).map(id => String(id)).filter(Boolean)
+    );
+    for (const insp of monthInspections) {
+      if (unitEquipIds.has(getEquipRefId(insp))) {
+        const iid = String(insp._id || insp.id || '');
+        if (iid) idsToReset.add(iid);
+      }
+    }
+
+    if (idsToReset.size > 0) {
+      await DB.Inspection.updateMany(
+        { _id: { $in: [...idsToReset] } },
+        {
+          stickerIssued: false,
+          stickerIssuedAt: null,
+          stickerAffixed: false,
+          stickerAffixedAt: null
+        }
+      );
+    }
+
+    await DB.StickerRecord.deleteMany({ _id: record._id || record.id });
+    res.json({ success: true, message: 'ล้างสถานะคำขอสติกเกอร์เรียบร้อยแล้ว' });
   } catch (err) {
     res.status(400).json({ success: false, message: err.message });
   }

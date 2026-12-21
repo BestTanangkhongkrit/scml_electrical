@@ -512,6 +512,51 @@ function buildDailyMonthlyMatrix(equipments = [], monthInspections = [], month, 
   };
 }
 
+function countPassedNoDefect(perEquipment = []) {
+  return (Array.isArray(perEquipment) ? perEquipment : []).filter(
+    item => item.monthlyResult === 'pass' && !item.latestInspection?.hasDefect
+  ).length;
+}
+
+/**
+ * Determine true sticker status for a unit:
+ * Returns 'affixed' only when 100% of active non-suspended equipment in the unit passed
+ * AND the approved/affixed sticker batch covers either totalEquipment or all remaining unissued equipment.
+ * Otherwise downgrades stale/partial 'affixed' records to 'partial_affixed'.
+ */
+function resolveUnitStickerStatus(record, rollup) {
+  if (!record) return 'not_requested';
+  const status = String(record.status || '').trim();
+  const totalEquip = Number(rollup?.totalEquipment || 0);
+  const allPassed100 =
+    totalEquip > 0 &&
+    Number(rollup?.passed || 0) === totalEquip &&
+    Number(rollup?.failed || 0) === 0 &&
+    Number(rollup?.pending || 0) === 0;
+  const approvedQty = Number(record.quantityApproved || 0);
+  const requestedQty = Number(record.quantityRequested || 0);
+  const effectiveQty = approvedQty > 0 ? approvedQty : requestedQty;
+  const unissuedCount = Array.isArray(rollup?.perEquipment)
+    ? rollup.perEquipment.filter(item => item.monthlyResult === 'pass' && item.unissuedPassIds.length > 0).length
+    : Math.max(0, totalEquip - effectiveQty);
+  const recordLinkedCount = Array.isArray(record.inspections) ? record.inspections.length : 0;
+
+  if (status === 'affixed') {
+    const coversAllByCount = allPassed100 && effectiveQty >= totalEquip;
+    const coversRemainderComplete =
+      allPassed100 &&
+      recordLinkedCount > 0 &&
+      requestedQty > 0 &&
+      effectiveQty >= requestedQty &&
+      unissuedCount === 0;
+    if (coversAllByCount || coversRemainderComplete) {
+      return 'affixed';
+    }
+    return 'partial_affixed';
+  }
+  return status || 'not_requested';
+}
+
 module.exports = {
   VALID_PD_SUB_DEPARTMENTS,
   VALID_WORK_ZONES,
@@ -533,5 +578,7 @@ module.exports = {
   buildPdBreakdown,
   buildQaqcBreakdown,
   buildDailyMonthlyMatrix,
-  isStickerRecordActive
+  isStickerRecordActive,
+  countPassedNoDefect,
+  resolveUnitStickerStatus
 };

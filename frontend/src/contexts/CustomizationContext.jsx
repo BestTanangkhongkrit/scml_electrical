@@ -70,6 +70,7 @@ export const DEFAULT_CUSTOMIZATION = {
       not_requested: 'ยังไม่ขอเบิก',
       pending: 'รอ จป. อนุมัติ',
       approved: 'อนุมัติแล้ว (รอติด)',
+      partial_affixed: 'ติดแล้วบางส่วน (ยังไม่ครบ)',
       affixed: 'ติดสติกเกอร์ครบแล้ว'
     },
     uiButtons: {

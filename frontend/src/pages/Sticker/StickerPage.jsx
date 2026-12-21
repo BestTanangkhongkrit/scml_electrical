@@ -10,7 +10,7 @@ import { STICKER_STATUS_LABELS, getCurrentMonth, formatMonth, formatDate } from 
 import toast from 'react-hot-toast'
 import {
   Tag, CheckCircle, Stamp, Building, Clock, AlertTriangle,
-  ChevronDown, ChevronUp, ClipboardCheck, ShieldCheck, Image
+  ChevronDown, ChevronUp, ClipboardCheck, ShieldCheck, Image, Trash2
 } from 'lucide-react'
 
 const WORKFLOW_BADGE_MAP = {
@@ -20,6 +20,7 @@ const WORKFLOW_BADGE_MAP = {
   ready_for_rep: { label: 'ครบ 100% · รอตัวแทนแผนกขอเบิก', cls: 'bg-indigo-100 text-indigo-800 border-indigo-200' },
   pending: { label: STICKER_STATUS_LABELS.pending, cls: 'bg-amber-100 text-amber-800 border-amber-200' },
   approved: { label: STICKER_STATUS_LABELS.approved, cls: 'bg-blue-100 text-blue-800 border-blue-200' },
+  partial_affixed: { label: STICKER_STATUS_LABELS.partial_affixed, cls: 'bg-teal-50 text-teal-800 border-teal-200' },
   rejected: { label: STICKER_STATUS_LABELS.rejected, cls: 'bg-red-100 text-red-800 border-red-200' },
   affixed: { label: STICKER_STATUS_LABELS.affixed, cls: 'bg-green-100 text-green-800 border-green-200' }
 }
@@ -42,6 +43,8 @@ export default function StickerPage() {
   const [month, setMonth] = useState(getCurrentMonth())
   const [deptFilter, setDeptFilter] = useState('')
   const [requestingKey, setRequestingKey] = useState('')
+  const [approvingId, setApprovingId] = useState('')
+  const [approvalDrafts, setApprovalDrafts] = useState({})
   const [expandedUnits, setExpandedUnits] = useState({})
 
   const isAdminOrShe = user.role === 'admin' || user.role === 'she'
@@ -80,12 +83,13 @@ export default function StickerPage() {
   const handleRequest = async (unit) => {
     setRequestingKey(unit.key)
     try {
-      await api.post('/stickers/request', {
+      const res = await api.post('/stickers/request', {
         month,
         department: unit.department,
         subUnit: unit.subUnit
       })
-      toast.success(`ส่งคำขอเบิกสติกเกอร์ ${unit.displayName} (${unit.totalEquipment} ดวง) ไปยัง จป./Admin สำเร็จ`)
+      const qtySent = res.data?.data?.quantityRequested || unit.totalEquipment
+      toast.success(`ส่งคำขอเบิกสติกเกอร์ ${unit.displayName} (${qtySent} ดวง) ไปยัง จป./Admin สำเร็จ`)
       load()
     } catch (err) {
       toast.error(err.response?.data?.message || 'เกิดข้อผิดพลาดในการขอเบิก')
@@ -94,21 +98,68 @@ export default function StickerPage() {
     }
   }
 
-  const handleApprove = async (id, label) => {
+  const getApprovalDraft = (unit) => {
+    const fallbackQty = String(unit.record?.quantityRequested || unit.totalEquipment || 1)
+    return approvalDrafts[unit.key] || { mode: 'all', customQty: fallbackQty }
+  }
+
+  const updateApprovalDraft = (unitKey, patch, fallbackQty = '1') => {
+    setApprovalDrafts(prev => ({
+      ...prev,
+      [unitKey]: {
+        mode: 'all',
+        customQty: String(fallbackQty),
+        ...(prev[unitKey] || {}),
+        ...patch
+      }
+    }))
+  }
+
+  const handleApprove = async (unit) => {
+    const record = unit.record
+    if (!record) return
+    const id = record._id || record.id
+    const draft = getApprovalDraft(unit)
+    const mode = draft.mode || 'all'
+    let payload = { approvalMode: mode }
+    if (mode === 'custom') {
+      const qty = Number(draft.customQty)
+      if (!Number.isInteger(qty) || qty < 1) {
+        toast.error('กรุณาระบุจำนวนสติกเกอร์เป็นตัวเลขจำนวนเต็มตั้งแต่ 1 ดวงขึ้นไป')
+        return
+      }
+      payload = { approvalMode: 'custom', quantityApproved: qty }
+    }
+
+    setApprovingId(id)
     try {
-      await api.patch(`/stickers/${id}/approve`)
-      toast.success(`อนุมัติสติกเกอร์ ${label} สำเร็จ`)
+      const res = await api.patch(`/stickers/${id}/approve`, payload)
+      const approvedNum = res.data?.data?.quantityApproved ?? record.quantityRequested
+      toast.success(`อนุมัติสติกเกอร์ ${unit.displayName} จำนวน ${approvedNum} ดวง สำเร็จ`)
       load()
     } catch (err) {
-      toast.error(err.response?.data?.message || 'เกิดข้อผิดพลาด')
+      toast.error(err.response?.data?.message || 'เกิดข้อผิดพลาดในการอนุมัติ')
+    } finally {
+      setApprovingId('')
+    }
+  }
+
+  const handleResetSticker = async (id, label) => {
+    if (!confirm(`ต้องการล้างสถานะการเบิกสติกเกอร์ของ ${label} เพื่อเริ่มขอเบิกใหม่ใช่หรือไม่?`)) return
+    try {
+      await api.delete(`/stickers/${id}`)
+      toast.success(`ล้างสถานะคำขอสติกเกอร์ ${label} เรียบร้อยแล้ว`)
+      load()
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'ไม่สามารถล้างสถานะสติกเกอร์ได้')
     }
   }
 
   const handleAffixed = async (id, label) => {
-    if (!confirm(`ยืนยันว่าได้นำสติกเกอร์ไปติดที่เครื่องใช้ไฟฟ้า ${label} ครบทุกเครื่องแล้ว?`)) return
+    if (!confirm(`ยืนยันว่าได้นำสติกเกอร์ไปติดที่เครื่องใช้ไฟฟ้า ${label} เรียบร้อยแล้ว?`)) return
     try {
       await api.patch(`/stickers/${id}/affixed`)
-      toast.success(`ยืนยันการติดสติกเกอร์ ${label} เรียบร้อย 100%`)
+      toast.success(`ยืนยันการติดสติกเกอร์ ${label} เรียบร้อยแล้ว`)
       load()
     } catch (err) {
       toast.error(err.response?.data?.message || 'เกิดข้อผิดพลาด')
@@ -180,7 +231,8 @@ export default function StickerPage() {
               if (activeUnits.length === 0) cardStage = 'no_equipment'
               else if (activeUnits.every(u => u.workflowStage === 'affixed')) cardStage = 'affixed'
               else if (activeUnits.some(u => u.workflowStage === 'pending')) cardStage = 'pending'
-              else if (activeUnits.some(u => u.workflowStage === 'approved' || u.workflowStage === 'affixed')) cardStage = 'approved'
+              else if (activeUnits.some(u => u.workflowStage === 'approved')) cardStage = 'approved'
+              else if (activeUnits.some(u => u.workflowStage === 'partial_affixed' || u.workflowStage === 'affixed')) cardStage = 'partial_affixed'
               else if (activeUnits.every(u => u.allPassed100)) cardStage = 'ready_for_rep'
               else if (activeUnits.some(u => u.failed > 0)) cardStage = 'has_defects'
               else cardStage = 'inspecting'
@@ -227,16 +279,20 @@ export default function StickerPage() {
                   <div className="space-y-1">
                     <span className={`inline-block text-[10px] font-bold px-2 py-0.5 rounded-full border ${stageInfo.cls}`}>
                       {singleUnit
-                        ? (singleUnit.record
-                            ? (getStickerStatusLabel(singleUnit.workflowStage) || stageInfo.label)
-                            : singleUnit.allPassed100
-                              ? 'ครบ 100% · รอขอเบิก'
-                              : `${singleUnit.passed}/${singleUnit.totalEquipment} เครื่อง`)
+                        ? (singleUnit.workflowStage === 'partial_affixed'
+                            ? `ติดแล้ว ${singleUnit.record?.quantityApproved || singleUnit.record?.quantityRequested || 0}/${singleUnit.totalEquipment} (ยังไม่ครบ)`
+                            : singleUnit.record
+                              ? (getStickerStatusLabel(singleUnit.workflowStage) || stageInfo.label)
+                              : singleUnit.allPassed100
+                                ? 'ครบ 100% · รอขอเบิก'
+                                : `${singleUnit.passed}/${singleUnit.totalEquipment} เครื่อง`)
                         : stageInfo.label}
                     </span>
                     {singleUnit?.record && (
                       <div className="text-[11px] font-bold text-blue-700">
-                        {singleUnit.record.quantityRequested} ดวง
+                        {singleUnit.record.quantityApproved > 0
+                          ? `อนุมัติ ${singleUnit.record.quantityApproved} ดวง`
+                          : `ขอเบิก ${singleUnit.record.quantityRequested} ดวง`}
                       </div>
                     )}
                   </div>
@@ -270,7 +326,7 @@ export default function StickerPage() {
           </span>
           <span className="text-blue-400">→</span>
           <span className="bg-green-100 text-green-800 px-2.5 py-1 rounded-lg border border-green-300 font-bold shadow-2xs">
-            5. กดยืนยันติดแล้ว (เสร็จสมบูรณ์)
+            5. ตัวแทนแผนก / ผู้ตรวจ กดยืนยันติดแล้ว (เสร็จสมบูรณ์)
           </span>
         </div>
       </div>
@@ -295,7 +351,18 @@ export default function StickerPage() {
             const isExpanded = Boolean(expandedUnits[unit.key])
             const canActForDept = !user.department || user.department === unit.department || canCrossDeptInspect
             const canRepRequest = isRepresentative && canActForDept && stage === 'ready_for_rep'
-            const canRepOrSheAffix = (isAdminOrShe || (isRepresentative && canActForDept)) && stage === 'approved'
+            const canConfirmAffix =
+              (isAdminOrShe || ((isRepresentative || isInspector) && canActForDept)) &&
+              stage === 'approved'
+            const draft = getApprovalDraft(unit)
+            const cleanPassQty = unit.passedNoDefectCount ?? unit.passed ?? 0
+            const requestedQty = record?.quantityRequested || unit.totalEquipment || 0
+            const selectedApproveQty =
+              draft.mode === 'passed_no_defect'
+                ? cleanPassQty
+                : draft.mode === 'custom'
+                  ? (parseInt(draft.customQty, 10) || 0)
+                  : requestedQty
             const unitHeading = unit.subUnit
               ? formatStickerUnitDisplay(unit.department, unit.subUnit)
               : unit.department
@@ -330,7 +397,9 @@ export default function StickerPage() {
                   </div>
 
                   <span className={`inline-block self-start sm:self-auto text-xs font-bold px-3 py-1 rounded-full border ${stageMeta.cls}`}>
-                    {stageMeta.label}
+                    {stage === 'partial_affixed' && record
+                      ? `ติดแล้ว ${record.quantityApproved || record.quantityRequested || 0}/${unit.totalEquipment} ดวง (ยังไม่ครบ)`
+                      : stageMeta.label}
                   </span>
                 </div>
 
@@ -358,34 +427,117 @@ export default function StickerPage() {
 
                 {/* Submitted Sticker Record Info (only visible after Representative submits) */}
                 {record && (
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs sm:text-sm bg-gray-50 p-4 rounded-2xl">
-                    <div>
-                      <div className="text-gray-400 text-xs">จำนวนที่ขอเบิก:</div>
-                      <div className="font-extrabold text-xl text-blue-600 mt-0.5">
-                        {record.quantityRequested} <span className="text-xs font-normal text-gray-500">ดวง</span>
+                  <div className="space-y-2 bg-gray-50 p-4 rounded-2xl">
+                    <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 text-xs sm:text-sm">
+                      <div>
+                        <div className="text-gray-400 text-xs">จำนวนที่ขอเบิก:</div>
+                        <div className="font-extrabold text-xl text-blue-600 mt-0.5">
+                          {record.quantityRequested} <span className="text-xs font-normal text-gray-500">ดวง</span>
+                        </div>
+                      </div>
+
+                      <div>
+                        <div className="text-gray-400 text-xs">จำนวนที่อนุมัติ:</div>
+                        <div className={`font-extrabold text-xl mt-0.5 ${record.quantityApproved > 0 ? 'text-emerald-600' : 'text-slate-400'}`}>
+                          {record.quantityApproved > 0 ? record.quantityApproved : '-'}
+                          {record.quantityApproved > 0 && (
+                            <span className="text-xs font-normal text-gray-500 ml-1">ดวง</span>
+                          )}
+                        </div>
+                      </div>
+
+                      <div>
+                        <div className="text-gray-400 text-xs">ผู้ตรวจสอบและขอเบิก (ตัวแทนแผนก):</div>
+                        <div className="font-semibold text-gray-800 mt-0.5">{record.requestedByName || '-'}</div>
+                        <div className="text-[11px] text-gray-400">{formatDate(record.requestedAt || record.createdAt)}</div>
+                      </div>
+
+                      <div>
+                        <div className="text-gray-400 text-xs">ผู้อนุมัติ (จป. SHE / Admin):</div>
+                        <div className="font-semibold text-gray-800 mt-0.5">{record.approvedByName || '-'}</div>
+                        {record.approvedAt && (
+                          <div className="text-[11px] text-gray-400">{formatDate(record.approvedAt)}</div>
+                        )}
+                      </div>
+
+                      <div>
+                        <div className="text-gray-400 text-xs">ยืนยันติดสติกเกอร์ที่เครื่อง:</div>
+                        <div className="font-semibold text-gray-800 mt-0.5">{record.affixedConfirmedBy || '-'}</div>
+                        {record.affixedAt && (
+                          <div className="text-[11px] text-gray-400">{formatDate(record.affixedAt)}</div>
+                        )}
                       </div>
                     </div>
+                    {record.notes && (
+                      <div className="text-[11px] font-medium text-slate-600 pt-2 border-t border-gray-200/70">
+                        รายละเอียดการอนุมัติ: {record.notes}
+                      </div>
+                    )}
+                  </div>
+                )}
 
-                    <div>
-                      <div className="text-gray-400 text-xs">ผู้ตรวจสอบและขอเบิก (ตัวแทนแผนก):</div>
-                      <div className="font-semibold text-gray-800 mt-0.5">{record.requestedByName || '-'}</div>
-                      <div className="text-[11px] text-gray-400">{formatDate(record.requestedAt || record.createdAt)}</div>
+                {/* Admin / SHE 3-mode approval options */}
+                {isAdminOrShe && stage === 'pending' && record && (
+                  <div className="bg-emerald-50/70 border border-emerald-200 rounded-2xl p-4 space-y-3">
+                    <div className="text-xs font-bold text-emerald-900 flex items-center gap-1.5">
+                      <CheckCircle className="w-4 h-4 text-emerald-600" />
+                      เลือกรูปแบบการอนุมัติการเบิกสติกเกอร์ (Admin / จป.)
                     </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
+                      <button
+                        type="button"
+                        onClick={() => updateApprovalDraft(unit.key, { mode: 'all' }, requestedQty)}
+                        className={`p-2.5 rounded-xl border text-left transition-all ${
+                          draft.mode === 'all'
+                            ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm'
+                            : 'bg-white text-slate-700 border-emerald-200 hover:border-emerald-400'
+                        }`}
+                      >
+                        <div className="font-bold">อนุมัติจำนวนทั้งหมด</div>
+                        <div className={`text-[11px] mt-0.5 ${draft.mode === 'all' ? 'text-emerald-100' : 'text-slate-500'}`}>
+                          อนุมัติ {requestedQty} ดวง (ครบทั้งรายการ)
+                        </div>
+                      </button>
 
-                    <div>
-                      <div className="text-gray-400 text-xs">ผู้อนุมัติ (จป. SHE / Admin):</div>
-                      <div className="font-semibold text-gray-800 mt-0.5">{record.approvedByName || '-'}</div>
-                      {record.approvedAt && (
-                        <div className="text-[11px] text-gray-400">{formatDate(record.approvedAt)}</div>
-                      )}
-                    </div>
+                      <button
+                        type="button"
+                        onClick={() => updateApprovalDraft(unit.key, { mode: 'passed_no_defect' }, requestedQty)}
+                        className={`p-2.5 rounded-xl border text-left transition-all ${
+                          draft.mode === 'passed_no_defect'
+                            ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm'
+                            : 'bg-white text-slate-700 border-emerald-200 hover:border-emerald-400'
+                        }`}
+                      >
+                        <div className="font-bold">เฉพาะตัวที่ผ่าน / ไม่มีข้อบกพร่อง</div>
+                        <div className={`text-[11px] mt-0.5 ${draft.mode === 'passed_no_defect' ? 'text-emerald-100' : 'text-slate-500'}`}>
+                          {cleanPassQty} เครื่อง (ผ่านโดยไม่พบข้อบกพร่อง)
+                        </div>
+                      </button>
 
-                    <div>
-                      <div className="text-gray-400 text-xs">ยืนยันติดสติกเกอร์ที่เครื่อง:</div>
-                      <div className="font-semibold text-gray-800 mt-0.5">{record.affixedConfirmedBy || '-'}</div>
-                      {record.affixedAt && (
-                        <div className="text-[11px] text-gray-400">{formatDate(record.affixedAt)}</div>
-                      )}
+                      <div
+                        onClick={() => updateApprovalDraft(unit.key, { mode: 'custom' }, requestedQty)}
+                        className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
+                          draft.mode === 'custom'
+                            ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm'
+                            : 'bg-white text-slate-700 border-emerald-200 hover:border-emerald-400'
+                        }`}
+                      >
+                        <div className="font-bold">ระบุจำนวนสติกเกอร์เอง</div>
+                        <div className="mt-1.5 flex items-center gap-1.5" onClick={e => e.stopPropagation()}>
+                          <input
+                            type="number"
+                            min={1}
+                            max={9999}
+                            value={draft.customQty}
+                            onFocus={() => updateApprovalDraft(unit.key, { mode: 'custom' }, requestedQty)}
+                            onChange={e => updateApprovalDraft(unit.key, { mode: 'custom', customQty: e.target.value }, requestedQty)}
+                            className="w-24 px-2.5 py-1 rounded-lg border border-slate-300 bg-white text-slate-900 text-xs font-bold focus:outline-none focus:ring-2 focus:ring-emerald-400"
+                          />
+                          <span className={`text-[11px] font-semibold ${draft.mode === 'custom' ? 'text-white' : 'text-slate-500'}`}>
+                            ดวง
+                          </span>
+                        </div>
+                      </div>
                     </div>
                   </div>
                 )}
@@ -476,10 +628,22 @@ export default function StickerPage() {
                         {unit.failed > 0 ? ` (ไม่ผ่าน ${unit.failed})` : ''}
                       </span>
                     )}
+                    {stage === 'approved' && (isRepresentative || isInspector) && (
+                      <span className="inline-flex items-center gap-1.5 text-blue-700 font-semibold">
+                        <Stamp className="w-4 h-4" />
+                        จป./Admin อนุมัติแล้ว {record?.quantityApproved || record?.quantityRequested || 0} ดวง — ตัวแทนแผนกหรือผู้ตรวจสามารถกดยืนยันการติดสติกเกอร์ได้
+                      </span>
+                    )}
+                    {stage === 'partial_affixed' && (
+                      <span className="inline-flex items-center gap-1.5 text-teal-800 font-medium">
+                        <AlertTriangle className="w-4 h-4 text-teal-600" />
+                        ติดสติกเกอร์แล้วบางส่วน ({record?.quantityApproved || record?.quantityRequested || 0}/{unit.totalEquipment} ดวง) — ยังตรวจ/ติดไม่ครบทั้ง {unit.totalEquipment} เครื่อง
+                      </span>
+                    )}
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2 ml-auto">
-                    {(stage === 'inspecting' || stage === 'has_defects') && (
+                    {(stage === 'inspecting' || stage === 'has_defects' || (stage === 'partial_affixed' && !unit.allPassed100)) && (
                       <button
                         type="button"
                         onClick={() => navigate('/inspection')}
@@ -500,22 +664,27 @@ export default function StickerPage() {
                         <Tag className="w-4 h-4" />
                         {requestingKey === unit.key
                           ? 'กำลังส่งคำขอ...'
-                          : `ตรวจสอบครบแล้ว · ขอเบิกสติกเกอร์ (${unit.totalEquipment} ดวง)`}
+                          : unit.unissuedCount > 0 && unit.unissuedCount < unit.totalEquipment
+                            ? `ตรวจสอบครบแล้ว · ขอเบิกส่วนที่เหลือ (${unit.unissuedCount} ดวง)`
+                            : `ตรวจสอบครบแล้ว · ขอเบิกสติกเกอร์ (${unit.totalEquipment} ดวง)`}
                       </button>
                     )}
 
                     {isAdminOrShe && stage === 'pending' && record && (
                       <button
                         type="button"
-                        onClick={() => handleApprove(record._id || record.id, unitHeading)}
-                        className="btn-success flex items-center gap-1.5 text-xs sm:text-sm py-2 px-4 rounded-xl"
+                        disabled={approvingId === (record._id || record.id)}
+                        onClick={() => handleApprove(unit)}
+                        className="btn-success flex items-center gap-1.5 text-xs sm:text-sm py-2 px-4 rounded-xl disabled:opacity-60"
                       >
                         <CheckCircle className="w-4 h-4" />
-                        อนุมัติการเบิก ({record.quantityRequested} ดวง)
+                        {approvingId === (record._id || record.id)
+                          ? 'กำลังอนุมัติ...'
+                          : `ยืนยันอนุมัติ (${selectedApproveQty} ดวง)`}
                       </button>
                     )}
 
-                    {canRepOrSheAffix && record && (
+                    {canConfirmAffix && record && (
                       <button
                         type="button"
                         onClick={() => handleAffixed(record._id || record.id, unitHeading)}
@@ -523,6 +692,18 @@ export default function StickerPage() {
                       >
                         <Stamp className="w-4 h-4" />
                         ยืนยันนำไปติดที่เครื่องจริงแล้ว
+                      </button>
+                    )}
+
+                    {isAdminOrShe && record && (stage === 'partial_affixed' || stage === 'pending' || stage === 'approved') && (
+                      <button
+                        type="button"
+                        onClick={() => handleResetSticker(record._id || record.id, unitHeading)}
+                        className="px-3 py-2 rounded-xl border border-slate-300 bg-white hover:bg-rose-50 hover:border-rose-300 hover:text-rose-700 text-slate-600 text-xs font-bold inline-flex items-center gap-1 transition-colors"
+                        title="ล้างสถานะคำขอสติกเกอร์นี้เพื่อเริ่มใหม่"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        <span>ล้างสถานะสติกเกอร์</span>
                       </button>
                     )}
 
