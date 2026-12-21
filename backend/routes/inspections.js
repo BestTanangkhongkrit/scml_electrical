@@ -118,11 +118,18 @@ function normalizeChecklistInput(rawChecklist, existingChecklist = null) {
       photos = stripChecklistPhotoUrls(matched?.photos);
     }
 
+    const photoUnavailable = status !== 'na' && Boolean(entry?.photoUnavailable);
+    const photoUnavailableReason = photoUnavailable
+      ? String(entry?.photoUnavailableReason ?? '').trim()
+      : '';
+
     normalized.push({
       item: itemText,
       status,
       note: String(entry?.note ?? '').trim(),
-      photos
+      photos,
+      photoUnavailable,
+      photoUnavailableReason
     });
   }
   return normalized;
@@ -162,6 +169,13 @@ function buildInspectionEditChanges(current, next, nextPhotosCanonical, currentP
     const newItemPhotos = stripChecklistPhotoUrls(newItem.photos);
     if (JSON.stringify(oldItemPhotos) !== JSON.stringify(newItemPhotos)) {
       itemChanges.push(`รูปภาพข้อ ${i + 1} (${oldItemPhotos.length}→${newItemPhotos.length} ภาพ)`);
+    }
+    if (Boolean(oldItem.photoUnavailable) !== Boolean(newItem.photoUnavailable)) {
+      itemChanges.push(
+        newItem.photoUnavailable
+          ? `ข้อ ${i + 1}: ระบุไม่สามารถถ่ายรูปได้`
+          : `ข้อ ${i + 1}: ยกเลิกสถานะไม่สามารถถ่ายรูปได้`
+      );
     }
   }
   if (itemChanges.length > 0) {
@@ -549,13 +563,13 @@ router.post('/', protect, handleInspectionSubmitUpload, async (req, res) => {
       for (let i = 0; i < parsedChecklist.length; i++) {
         const entry = parsedChecklist[i];
         const mustAttachPhoto = typeof requiredFlags[i] === 'boolean' ? requiredFlags[i] : true;
-        if ((entry.status === 'pass' || entry.status === 'fail') && mustAttachPhoto) {
+        if ((entry.status === 'pass' || entry.status === 'fail') && mustAttachPhoto && !entry.photoUnavailable) {
           const totalForItem = (entry.photos?.length || 0) + itemPhotoCounts[i];
           if (totalForItem === 0) {
             cleanupTempFiles(req.files);
             return res.status(400).json({
               success: false,
-              message: `กรุณาแนบรูปภาพประกอบข้อที่ ${i + 1} (${entry.item})`
+              message: `กรุณาแนบรูปภาพประกอบข้อที่ ${i + 1} (${entry.item}) หรือกดปุ่มไม่สามารถถ่ายรูปได้`
             });
           }
         }
@@ -618,6 +632,19 @@ router.post('/', protect, handleInspectionSubmitUpload, async (req, res) => {
 
     const isDefective = hasDefect === 'true' || hasDefect === true || overallResult === 'fail';
     const area = responsibleArea || req.user.responsibleArea || equipment.location || '';
+    const overallPhotoUnavailable =
+      req.body.overallPhotoUnavailable === 'true' || req.body.overallPhotoUnavailable === true;
+    const overallPhotoUnavailableReason = String(req.body.overallPhotoUnavailableReason ?? '').trim();
+    const hasChecklistUnavailable = parsedChecklist.some(item => item.photoUnavailable);
+    let finalNotes = String(notes || '').trim();
+    if (overallPhotoUnavailable && (!hasChecklistUnavailable || overallPhotoUnavailableReason)) {
+      const marker = overallPhotoUnavailableReason
+        ? `[ไม่สามารถถ่ายรูปได้: ${overallPhotoUnavailableReason}]`
+        : '[ไม่สามารถถ่ายรูปภาพรวมได้]';
+      if (!finalNotes.includes(marker)) {
+        finalNotes = finalNotes ? `${finalNotes}\n${marker}` : marker;
+      }
+    }
 
     // Create inspection record with all 5 main variables explicitly tracked
     const inspection = await DB.Inspection.create({
@@ -642,7 +669,7 @@ router.post('/', protect, handleInspectionSubmitUpload, async (req, res) => {
       hasDefect: isDefective,
       defectDescription: defectDescription || '',
       repairStatus: isDefective ? 'pending' : 'none',
-      notes: notes || '',
+      notes: finalNotes,
       submittedAt
     });
 

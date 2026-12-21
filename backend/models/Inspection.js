@@ -8,7 +8,9 @@ const checklistItemSchema = new mongoose.Schema({
     required: true
   },
   note: { type: String, default: '' },
-  photos: { type: [String], default: [] }
+  photos: { type: [String], default: [] },
+  photoUnavailable: { type: Boolean, default: false },
+  photoUnavailableReason: { type: String, default: '' }
 }, { _id: false });
 
 const inspectionSchema = new mongoose.Schema({

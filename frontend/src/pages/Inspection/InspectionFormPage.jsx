@@ -58,6 +58,8 @@ export default function InspectionFormPage() {
   const [itemPhotos, setItemPhotos] = useState({}) // { [idx]: { files: File[], previews: string[] } }
   const itemPhotosRef = useRef({})
   const [optionalPhotoExpanded, setOptionalPhotoExpanded] = useState(() => new Set())
+  const [overallPhotoUnavailable, setOverallPhotoUnavailable] = useState(false)
+  const [overallPhotoUnavailableReason, setOverallPhotoUnavailableReason] = useState('')
   const [photoViewerIndex, setPhotoViewerIndex] = useState(null)
   const [submitting, setSubmitting] = useState(false)
   const [crossDeptConfirmed, setCrossDeptConfirmed] = useState(() => Boolean(location.state?.confirmedCrossDept))
@@ -98,6 +100,8 @@ export default function InspectionFormPage() {
           item: `${idx + 1}. ${item}`,
           status: '',
           note: '',
+          photoUnavailable: false,
+          photoUnavailableReason: '',
           requirePhoto: typeof itemPhotoFlags[idx] === 'boolean'
             ? itemPhotoFlags[idx]
             : (tplReqPhoto && !isDefaultAudioItem(item))
@@ -218,8 +222,86 @@ export default function InspectionFormPage() {
     setItemPhotos(prev => ({ ...prev, [idx]: nextEntry }))
   }
 
+  const clearItemPhotoEntry = (idx) => {
+    const current = itemPhotosRef.current[idx]
+    if (current?.previews?.length) {
+      current.previews.forEach(url => {
+        URL.revokeObjectURL(url)
+        previewUrlsRef.current = previewUrlsRef.current.filter(u => u !== url)
+      })
+    }
+    const nextMap = { ...itemPhotosRef.current }
+    delete nextMap[idx]
+    itemPhotosRef.current = nextMap
+    setItemPhotos(prev => {
+      const copy = { ...prev }
+      delete copy[idx]
+      return copy
+    })
+  }
+
+  const toggleItemPhotoUnavailable = (idx, nextUnavailable) => {
+    const flag = Boolean(nextUnavailable)
+    if (flag) clearItemPhotoEntry(idx)
+    setChecklist(prev => prev.map((c, i) => (
+      i === idx
+        ? {
+            ...c,
+            photoUnavailable: flag,
+            photoUnavailableReason: flag ? (c.photoUnavailableReason || '') : ''
+          }
+        : c
+    )))
+  }
+
+  const setItemPhotoUnavailableReason = (idx, reason) => {
+    setChecklist(prev => prev.map((c, i) => (i === idx ? { ...c, photoUnavailableReason: reason } : c)))
+  }
+
+  const toggleOverallPhotoUnavailable = (nextUnavailable) => {
+    const flag = Boolean(nextUnavailable)
+    if (flag) {
+      previewAfter.forEach(url => {
+        URL.revokeObjectURL(url)
+        previewUrlsRef.current = previewUrlsRef.current.filter(u => u !== url)
+      })
+      photosAfterRef.current = []
+      setPreviewAfter([])
+    } else {
+      setOverallPhotoUnavailableReason('')
+    }
+    setOverallPhotoUnavailable(flag)
+  }
+
+  const photoRequiredItemCount = checklist.filter(c => c.requirePhoto).length
+  const unavailablePhotoItemCount = checklist.filter(c => c.requirePhoto && c.photoUnavailable).length
+  const isAllPhotoUnavailable =
+    (photoRequiredItemCount > 0 ? unavailablePhotoItemCount === photoRequiredItemCount : true) &&
+    (requirePhoto ? overallPhotoUnavailable : true) &&
+    (photoRequiredItemCount > 0 || requirePhoto)
+
+  const toggleAllEquipmentPhotoUnavailable = (nextUnavailable) => {
+    const flag = Boolean(nextUnavailable)
+    if (flag) {
+      checklist.forEach((c, idx) => {
+        if (c.requirePhoto) clearItemPhotoEntry(idx)
+      })
+    }
+    setChecklist(prev => prev.map(c => (
+      c.requirePhoto
+        ? {
+            ...c,
+            photoUnavailable: flag,
+            photoUnavailableReason: flag ? (c.photoUnavailableReason || overallPhotoUnavailableReason || '') : ''
+          }
+        : c
+    )))
+    toggleOverallPhotoUnavailable(flag)
+  }
+
   const totalAttachedItemPhotos = checklist.reduce((sum, c, idx) => {
     if (c.status !== 'pass' && c.status !== 'fail') return sum
+    if (c.photoUnavailable) return sum
     return sum + (itemPhotos[idx]?.files?.length || 0)
   }, 0)
   const hasAnyActiveItemRequiringPhoto = checklist.some(
@@ -227,7 +309,7 @@ export default function InspectionFormPage() {
   )
   const isAllNa = checklist.length > 0 && checklist.every(c => c.status === 'na')
   const mustHaveBottomPhoto =
-    requirePhoto && totalAttachedItemPhotos === 0 && !hasAnyActiveItemRequiringPhoto && !isAllNa
+    requirePhoto && !overallPhotoUnavailable && totalAttachedItemPhotos === 0 && !hasAnyActiveItemRequiringPhoto && !isAllNa
 
   const handleSubmit = async (e) => {
     e.preventDefault()
@@ -253,11 +335,11 @@ export default function InspectionFormPage() {
       return
     }
 
-    // ตรวจสอบการแนบรูปภาพรายข้อสำหรับข้อที่เลือก ผ่าน/ปกติ หรือ ไม่ผ่าน/ผิดปกติ และกำหนดให้แนบรูป (ยกเว้นข้อ N/A และข้อที่ปิดการแนบรูป)
+    // ตรวจสอบการแนบรูปภาพรายข้อสำหรับข้อที่เลือก ผ่าน/ปกติ หรือ ไม่ผ่าน/ผิดปกติ และกำหนดให้แนบรูป (ยกเว้นข้อ N/A, ข้อที่ปิดการแนบรูป และข้อที่ระบุไม่สามารถถ่ายรูปได้)
     const missingItemPhotoIdxs = []
     for (let idx = 0; idx < checklist.length; idx++) {
       const c = checklist[idx]
-      if ((c.status === 'pass' || c.status === 'fail') && c.requirePhoto) {
+      if ((c.status === 'pass' || c.status === 'fail') && c.requirePhoto && !c.photoUnavailable) {
         const files = itemPhotosRef.current[idx]?.files || []
         if (files.length === 0) {
           missingItemPhotoIdxs.push(idx)
@@ -270,13 +352,13 @@ export default function InspectionFormPage() {
         block: 'center'
       })
       const nums = missingItemPhotoIdxs.map(i => i + 1).join(', ')
-      toast.error(`⚠️ กรุณาถ่ายหรือแนบรูปภาพประกอบข้อที่ ${nums} ก่อนบันทึกผล`)
+      toast.error(`⚠️ กรุณาถ่ายหรือแนบรูปภาพประกอบข้อที่ ${nums} หรือกด "ไม่สามารถถ่ายรูปได้"`)
       return
     }
 
-    const filesToSend = photosAfterRef.current
+    const filesToSend = overallPhotoUnavailable ? [] : photosAfterRef.current
     if (mustHaveBottomPhoto && filesToSend.length === 0) {
-      toast.error('⚠️ กรุณาแนบภาพถ่ายหลังการตรวจอย่างน้อย 1 ภาพเพื่อยืนยันการตรวจจริงหน้างาน')
+      toast.error('⚠️ กรุณาแนบภาพถ่ายหลังการตรวจอย่างน้อย 1 ภาพ หรือกด "ไม่สามารถถ่ายรูปภาพรวมได้"')
       return
     }
 
@@ -301,24 +383,32 @@ export default function InspectionFormPage() {
     try {
       const fd = new FormData()
       fd.append('equipmentId', equipmentId)
-      const checklistPayload = checklist.map(({ item, status, note }) => ({
+      const checklistPayload = checklist.map(({ item, status, note, photoUnavailable, photoUnavailableReason }) => ({
         item,
         status,
         note: note || '',
+        photoUnavailable: status !== 'na' && Boolean(photoUnavailable),
+        photoUnavailableReason: status !== 'na' && photoUnavailable ? String(photoUnavailableReason || '').trim() : '',
         photos: []
       }))
       const itemPhotoCounts = checklist.map((c, idx) => {
-        if (c.status !== 'pass' && c.status !== 'fail') return 0
+        if ((c.status !== 'pass' && c.status !== 'fail') || c.photoUnavailable) return 0
         const files = itemPhotosRef.current[idx]?.files || []
         return files.length
       })
       fd.append('checklist', JSON.stringify(checklistPayload))
       fd.append('itemPhotoCounts', JSON.stringify(itemPhotoCounts))
       checklist.forEach((c, idx) => {
-        if (c.status !== 'pass' && c.status !== 'fail') return
+        if ((c.status !== 'pass' && c.status !== 'fail') || c.photoUnavailable) return
         const files = itemPhotosRef.current[idx]?.files || []
         files.forEach(f => fd.append('itemPhotos', f))
       })
+      if (overallPhotoUnavailable) {
+        fd.append('overallPhotoUnavailable', 'true')
+        if (overallPhotoUnavailableReason.trim()) {
+          fd.append('overallPhotoUnavailableReason', overallPhotoUnavailableReason.trim())
+        }
+      }
 
       fd.append('overallResult', overallResult)
       fd.append('hasDefect', hasDefect)
@@ -664,9 +754,9 @@ export default function InspectionFormPage() {
         {/* CHECKLIST CARD */}
         <div className="bg-white p-5 sm:p-6 rounded-3xl border border-gray-200 shadow-sm space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-gray-100">
-            <div>
+            <div className="min-w-0 flex-1">
               <h2 className="font-bold text-gray-900 text-base flex items-center gap-2">
-                <CheckCircle className="w-5 h-5 text-blue-600" />
+                <CheckCircle className="w-5 h-5 text-blue-600 flex-shrink-0" />
                 รายการตรวจสอบ: {equipment.type || 'เครื่องใช้ไฟฟ้า'} ({checklist.length} ข้อ)
               </h2>
               <p className="text-xs text-gray-500 mt-0.5">
@@ -677,8 +767,8 @@ export default function InspectionFormPage() {
             </div>
 
             {/* Status Counter */}
-            <div className="self-start sm:self-auto">
-              <span className={`text-xs font-bold px-3 py-1.5 rounded-xl border ${
+            <div className="self-start sm:self-auto flex-shrink-0">
+              <span className={`inline-flex items-center whitespace-nowrap text-xs font-bold px-3 py-1.5 rounded-xl border ${
                 isAllChecked
                   ? 'bg-green-50 text-green-700 border-green-200'
                   : 'bg-amber-50 text-amber-700 border-amber-200'
@@ -687,6 +777,56 @@ export default function InspectionFormPage() {
               </span>
             </div>
           </div>
+
+          {(photoRequiredItemCount > 0 || requirePhoto) && (
+            <div className={`p-3 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 ${
+              isAllPhotoUnavailable
+                ? 'bg-amber-50/90 border-amber-300'
+                : 'bg-slate-50 border-slate-200/80'
+            }`}>
+              <div className="min-w-0 flex-1 space-y-1">
+                <div className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+                  <CameraOff className={`w-4 h-4 flex-shrink-0 ${isAllPhotoUnavailable ? 'text-amber-600' : 'text-slate-500'}`} />
+                  <span>
+                    {isAllPhotoUnavailable
+                      ? 'ระบุแล้วว่าเครื่องใช้ไฟฟ้านี้ไม่สามารถถ่ายรูปได้ (ข้ามการแนบรูปทุกข้อ)'
+                      : 'กรณีเครื่องใช้ไฟฟ้านี้ไม่สามารถถ่ายรูปได้'}
+                  </span>
+                </div>
+                {isAllPhotoUnavailable ? (
+                  <input
+                    type="text"
+                    value={overallPhotoUnavailableReason}
+                    onChange={e => {
+                      const val = e.target.value
+                      setOverallPhotoUnavailableReason(val)
+                      setChecklist(prev => prev.map(item => (
+                        item.photoUnavailable ? { ...item, photoUnavailableReason: val } : item
+                      )))
+                    }}
+                    placeholder="ระบุเหตุผลสั้นๆ (ถ้ามี) เช่น เครื่องอยู่ในจุดอับ/ที่สูง/พื้นที่ห้ามถ่ายภาพ..."
+                    className="w-full px-3 py-1.5 rounded-xl border border-amber-200 bg-white text-xs text-slate-700 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-amber-400"
+                  />
+                ) : (
+                  <p className="text-[11px] text-slate-500">
+                    หากไม่สามารถถ่ายรูปทั้งเครื่องได้ สามารถกดปุ่มด้านขวาเพื่อข้ามการแนบรูปทั้งหมด หรือกดระบุเฉพาะบางข้อด้านล่างได้
+                  </p>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => toggleAllEquipmentPhotoUnavailable(!isAllPhotoUnavailable)}
+                className={`px-3.5 py-2 rounded-xl text-xs font-bold inline-flex items-center justify-center gap-1.5 whitespace-nowrap flex-shrink-0 transition-colors border ${
+                  isAllPhotoUnavailable
+                    ? 'bg-white hover:bg-amber-100 text-amber-800 border-amber-300'
+                    : 'bg-amber-50 hover:bg-amber-100 text-amber-800 border-amber-300'
+                }`}
+              >
+                <CameraOff className="w-3.5 h-3.5 flex-shrink-0" />
+                <span>{isAllPhotoUnavailable ? 'ยกเลิก (กลับมาถ่ายรูปได้)' : 'เครื่องนี้ไม่สามารถถ่ายรูปได้'}</span>
+              </button>
+            </div>
+          )}
 
           <div className="space-y-3">
             {checklist.map((c, idx) => {
@@ -723,6 +863,10 @@ export default function InspectionFormPage() {
                           {c.status === 'na' ? (
                             <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-200/80 text-slate-600">
                               <CameraOff className="w-3 h-3" /> เลือก N/A · ไม่ต้องแนบรูป
+                            </span>
+                          ) : c.photoUnavailable ? (
+                            <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-200">
+                              <CameraOff className="w-3 h-3" /> ไม่สามารถถ่ายรูปได้
                             </span>
                           ) : c.requirePhoto ? (
                             itemEntry.previews.length > 0 ? (
@@ -818,14 +962,21 @@ export default function InspectionFormPage() {
                             newPhotoPreviews={itemEntry.previews}
                             cameraLabel="ถ่ายรูปข้อนี้"
                             uploadLabel="เลือกไฟล์"
+                            photoUnavailable={Boolean(c.photoUnavailable)}
+                            photoUnavailableLabel="ไม่สามารถถ่ายรูปได้"
+                            photoUnavailableNote={c.photoUnavailableReason || ''}
+                            onTogglePhotoUnavailable={(c.requirePhoto || c.photoUnavailable)
+                              ? (val) => toggleItemPhotoUnavailable(idx, val)
+                              : undefined}
+                            onChangePhotoUnavailableNote={(val) => setItemPhotoUnavailableReason(idx, val)}
                             onSelectFiles={(files) => handleItemPhotoSelect(idx, files)}
                             onRemoveNew={(pIdx) => removeItemPhoto(idx, pIdx)}
                             onCompressingChange={handleCompressingChange}
                           />
-                          {c.requirePhoto && itemEntry.previews.length === 0 && (
+                          {c.requirePhoto && !c.photoUnavailable && itemEntry.previews.length === 0 && (
                             <p className="text-[11px] font-semibold text-amber-700 flex items-center gap-1">
                               <Camera className="w-3.5 h-3.5 flex-shrink-0" />
-                              กรุณาถ่ายหรือแนบรูปภาพของส่วนที่ตรวจเช็คในข้อนี้
+                              กรุณาถ่ายหรือแนบรูปภาพของส่วนที่ตรวจเช็คในข้อนี้ (หรือกด "ไม่สามารถถ่ายรูปได้")
                             </p>
                           )}
                         </div>
@@ -904,6 +1055,13 @@ export default function InspectionFormPage() {
             cameraLabel="ถ่ายรูปภาพรวม"
             uploadLabel="เลือกรูปภาพจากเครื่อง"
             helperText={`รองรับกล้องสมาร์ตโฟนและการเลือกไฟล์ ระบบจะย่อขนาดรูปภาพให้อัตโนมัติ (สูงสุด ${MAX_UPLOAD_PHOTOS} ภาพ)`}
+            photoUnavailable={overallPhotoUnavailable}
+            photoUnavailableLabel="ไม่สามารถถ่ายรูปภาพรวมได้"
+            photoUnavailableNote={overallPhotoUnavailableReason}
+            onTogglePhotoUnavailable={(mustHaveBottomPhoto || overallPhotoUnavailable || requirePhoto)
+              ? toggleOverallPhotoUnavailable
+              : undefined}
+            onChangePhotoUnavailableNote={setOverallPhotoUnavailableReason}
             onSelectFiles={handlePhotoSelect}
             onRemoveNew={removePhoto}
             onCompressingChange={handleCompressingChange}

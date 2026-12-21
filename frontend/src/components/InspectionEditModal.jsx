@@ -44,7 +44,9 @@ export default function InspectionEditModal({ item, onClose, onSaved }) {
           item: c.item || '',
           status: c.status || 'pass',
           note: c.note || '',
-          photos: Array.isArray(c.photos) ? c.photos.filter(Boolean) : []
+          photos: Array.isArray(c.photos) ? c.photos.filter(Boolean) : [],
+          photoUnavailable: Boolean(c.photoUnavailable),
+          photoUnavailableReason: c.photoUnavailableReason || ''
         }))
       : []
   )
@@ -94,6 +96,35 @@ export default function InspectionEditModal({ item, onClose, onSaved }) {
 
   const setCheckNote = (idx, note) => {
     setChecklist(prev => prev.map((c, i) => (i === idx ? { ...c, note } : c)))
+  }
+
+  const toggleItemPhotoUnavailable = (idx, nextUnavailable) => {
+    const flag = Boolean(nextUnavailable)
+    if (flag) {
+      const urls = itemPhotoPreviews[idx] || []
+      urls.forEach(u => {
+        URL.revokeObjectURL(u)
+        previewUrlsRef.current = previewUrlsRef.current.filter(p => p !== u)
+      })
+      itemPhotoFilesRef.current = { ...itemPhotoFilesRef.current, [idx]: [] }
+      setItemPhotoPreviews(prev => ({ ...prev, [idx]: [] }))
+    }
+    setChecklist(prev =>
+      prev.map((c, i) =>
+        i === idx
+          ? {
+              ...c,
+              photos: flag ? [] : c.photos,
+              photoUnavailable: flag,
+              photoUnavailableReason: flag ? (c.photoUnavailableReason || '') : ''
+            }
+          : c
+      )
+    )
+  }
+
+  const setItemPhotoUnavailableReason = (idx, reason) => {
+    setChecklist(prev => prev.map((c, i) => (i === idx ? { ...c, photoUnavailableReason: reason } : c)))
   }
 
   const handlePhotoSelect = async (files) => {
@@ -400,6 +431,11 @@ export default function InspectionEditModal({ item, onClose, onSaved }) {
                         maxPhotos={MAX_ITEM_PHOTOS}
                         cameraLabel="ถ่ายรูปข้อนี้"
                         uploadLabel="เลือกรูปข้อนี้"
+                        photoUnavailable={Boolean(c.photoUnavailable)}
+                        photoUnavailableLabel="ไม่สามารถถ่ายรูปได้"
+                        photoUnavailableNote={c.photoUnavailableReason || ''}
+                        onTogglePhotoUnavailable={(val) => toggleItemPhotoUnavailable(idx, val)}
+                        onChangePhotoUnavailableNote={(val) => setItemPhotoUnavailableReason(idx, val)}
                         onSelectFiles={(files) => handleItemPhotoSelect(idx, files)}
                         onRemoveExisting={(pi) => handleRemoveExistingItemPhoto(idx, pi)}
                         onRemoveNew={(pi) => handleRemoveNewItemPhoto(idx, pi)}

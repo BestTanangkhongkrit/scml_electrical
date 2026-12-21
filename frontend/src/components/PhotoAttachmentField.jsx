@@ -7,7 +7,7 @@ import {
   isCandidateImageFile,
   MAX_RAW_INPUT_BYTES
 } from '../utils/imageCompression'
-import { Camera, Upload, XCircle, Loader2 } from 'lucide-react'
+import { Camera, CameraOff, Upload, XCircle, Loader2 } from 'lucide-react'
 
 export const MAX_UPLOAD_PHOTOS = 5
 export const MAX_PHOTO_BYTES = 15 * 1024 * 1024
@@ -107,6 +107,11 @@ export default function PhotoAttachmentField({
   cameraLabel = 'ถ่ายรูปภาพ',
   uploadLabel = 'เลือกรูปภาพจากเครื่อง',
   helperText,
+  photoUnavailable = false,
+  photoUnavailableLabel = 'ไม่สามารถถ่ายรูปได้',
+  photoUnavailableNote = '',
+  onTogglePhotoUnavailable,
+  onChangePhotoUnavailableNote,
   onSelectFiles,
   onRemoveExisting,
   onRemoveNew,
@@ -135,20 +140,52 @@ export default function PhotoAttachmentField({
 
   return (
     <div className="space-y-2.5">
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between gap-2">
         <label className="text-xs font-semibold text-gray-700 flex items-center gap-1.5">
-          <Camera className="w-3.5 h-3.5 text-blue-600" />
+          {photoUnavailable ? (
+            <CameraOff className="w-3.5 h-3.5 text-amber-600 flex-shrink-0" />
+          ) : (
+            <Camera className="w-3.5 h-3.5 text-blue-600 flex-shrink-0" />
+          )}
           <span>
             {label}
-            {required && <span className="text-red-500 ml-1">*</span>}
+            {required && !photoUnavailable && <span className="text-red-500 ml-1">*</span>}
           </span>
         </label>
-        <span className="text-[11px] font-semibold text-gray-400">
-          {totalPhotos}/{maxPhotos} ภาพ
+        <span className={`text-[11px] font-semibold flex-shrink-0 ${photoUnavailable ? 'text-amber-700' : 'text-gray-400'}`}>
+          {photoUnavailable ? 'ไม่สามารถถ่ายรูปได้' : `${totalPhotos}/${maxPhotos} ภาพ`}
         </span>
       </div>
 
-      {totalPhotos < maxPhotos && (
+      {photoUnavailable ? (
+        <div className={`border-2 border-amber-200 bg-amber-50/75 rounded-2xl ${compact ? 'p-2.5 space-y-2' : 'p-3.5 space-y-2.5'}`}>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5 text-xs font-bold text-amber-900">
+              <CameraOff className="w-4 h-4 text-amber-600 flex-shrink-0" />
+              <span>ระบุแล้วว่าไม่สามารถถ่ายรูปได้ (ข้ามการแนบรูปส่วนนี้)</span>
+            </span>
+            {onTogglePhotoUnavailable && (
+              <button
+                type="button"
+                onClick={() => onTogglePhotoUnavailable(false)}
+                className="px-2.5 py-1 rounded-lg bg-white hover:bg-amber-100 text-amber-800 border border-amber-300 text-[11px] font-bold inline-flex items-center gap-1 transition-colors"
+              >
+                <Camera className="w-3 h-3" />
+                <span>กลับมาแนบรูปภาพ</span>
+              </button>
+            )}
+          </div>
+          {onChangePhotoUnavailableNote && (
+            <input
+              type="text"
+              value={photoUnavailableNote}
+              onChange={e => onChangePhotoUnavailableNote(e.target.value)}
+              placeholder="เหตุผลเพิ่มเติม (ถ้ามี) เช่น เครื่องอยู่ในที่สูง / พื้นที่ห้ามถ่ายภาพ / ปิดฝาครอบ..."
+              className="w-full px-3 py-1.5 rounded-xl border border-amber-200 bg-white text-xs text-slate-700 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-amber-400"
+            />
+          )}
+        </div>
+      ) : totalPhotos < maxPhotos && (
         <div className={`border-2 border-dashed border-blue-200 bg-blue-50/40 rounded-2xl ${compact ? 'p-2.5 space-y-1.5' : 'p-3.5 space-y-2'}`}>
           <div className={`grid gap-2 ${compact ? 'grid-cols-2' : 'grid-cols-1 sm:grid-cols-2'}`}>
             <label
@@ -192,13 +229,24 @@ export default function PhotoAttachmentField({
               />
             </label>
           </div>
+          {onTogglePhotoUnavailable && (
+            <button
+              type="button"
+              disabled={compressing}
+              onClick={() => onTogglePhotoUnavailable(true)}
+              className={`w-full flex items-center justify-center gap-1.5 px-3 ${compact ? 'py-1.5' : 'py-2'} rounded-xl border border-amber-300 bg-amber-50/90 hover:bg-amber-100 text-amber-800 text-xs font-bold transition-colors disabled:opacity-50`}
+            >
+              <CameraOff className="w-3.5 h-3.5 flex-shrink-0" />
+              <span>{photoUnavailableLabel}</span>
+            </button>
+          )}
           {helperText && (
             <p className="text-[11px] text-gray-500 text-center">{helperText}</p>
           )}
         </div>
       )}
 
-      {totalPhotos > 0 && (
+      {!photoUnavailable && totalPhotos > 0 && (
         <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
           {existingPhotos.map((src, i) => (
             <div key={`existing-${i}`} className="relative rounded-xl overflow-hidden border border-gray-200 bg-gray-50 shadow-xs">
