@@ -76,15 +76,49 @@ const DB = {
     return true;
   },
 
+  isConfigured() {
+    return azureSqlDb.isConfigured();
+  },
+
+  getWakeStatus() {
+    if (azureSqlDb.isConfigured()) {
+      return azureSqlDb.getWakeStatus();
+    }
+    return {
+      state: 'connected',
+      waking: false,
+      retryAttempt: 0,
+      lastError: '',
+      schemaVerified: true
+    };
+  },
+
   getStatus() {
     if (activeMode === 'azure-sql') {
       return azureSqlDb.getStatus();
+    }
+    const wake = azureSqlDb.isConfigured() ? azureSqlDb.getWakeStatus() : null;
+    if (wake && wake.waking) {
+      return {
+        engine: 'Microsoft Azure SQL Database',
+        mode: 'Azure SQL Waking Up (Auto-Pause)',
+        isLiveConfigured: true,
+        connected: false,
+        waking: true,
+        wakeState: wake.state,
+        retryAttempt: wake.retryAttempt,
+        lastError: wake.lastError,
+        schemaFile: 'database/schema.sql',
+        azureSqlCompatible: true
+      };
     }
     return {
       engine: 'Local SQL Emulation (Development)',
       mode: 'Local Emulation',
       isLiveConfigured: false,
       connected: true,
+      waking: false,
+      wakeState: 'connected',
       schemaFile: 'database/schema.sql',
       liveDumpFile: 'data/scml_safety_database.sql',
       azureSqlCompatible: true

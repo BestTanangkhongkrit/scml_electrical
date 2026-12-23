@@ -51,8 +51,13 @@
    - **Runtime stack**: `Node 24 LTS`
    - **Operating System**: `Linux`
    - **Region**: `Southeast Asia`
-   - **Pricing Plan**: แนะนำ `Basic B1` ขึ้นไป (รองรับ Always On และ Custom Domain + SSL)
+   - **Pricing Plan**: รองรับทั้ง **Free (`F1`)** และ **Basic (`B1`) ขึ้นไป** (ระบบปรับให้ประหยัด CPU/Bandwidth และรองรับ Auto-Pause ของ Azure SQL Free Offer แล้ว)
 3. คลิก **Review + create** → **Create**
+
+> **คำแนะนำเฉพาะสำหรับ Microsoft Azure Free Plan (`App Service F1` + `Azure SQL Serverless Free Offer` + `Blob Free`):**
+> - **App Service F1 (60 CPU นาที/วัน, 165 MB/วัน, 1 GB RAM/Disk):** ระบบเปิด **Gzip Compression**, **แยก Code-Splitting (`React.lazy`)**, แคชไฟล์ Static 30 วัน, แคชข้อมูลตั้งค่าใน RAM 5 นาที และลด Polling เบื้องหลังเป็น 5 นาทีให้อัตโนมัติ
+> - **ปิด Continuous Health Ping:** บน F1 และ SQL Serverless Free **ไม่ควรเปิด Ping `/api/health` ถี่ๆ ทุกนาที** เพราะจะปลุก SQL จนหมดโควต้า 100,000 vCore-sec/เดือน (หากต้องการเช็กแค่สถานะ App โดยไม่ปลุก SQL ให้เรียก `/api/health?probe=app`)
+> - **Azure SQL Auto-Pause Recovery:** เมื่อไม่มีคนใช้งานเกิน 1 ชั่วโมงแล้วเปิดเว็บใหม่ Backend จะรอปลุก SQL และคืน HTTP `503 (AZURE_SQL_WAKING)` พร้อมหน้าจอแจ้งเตือนให้ Frontend ลองเชื่อมใหม่อัตโนมัติ 15–45 วินาทีโดยไม่ทำให้ App Crash
 
 ---
 
@@ -70,15 +75,16 @@
 | `AZURE_STORAGE_CONTAINER_NAME` | `scml-safety-inspections` |
 | `AZURE_STORAGE_PUBLIC_ACCESS` | `false` |
 | `AUTO_SEED` | `true` *(สร้างข้อมูลตั้งต้นครั้งแรกเมื่อตาราง users ว่าง)* |
+| `AZURE_SQL_POOL_MAX` | `5` *(แนะนำสำหรับ Free Plan เพื่อประหยัด RAM และ SQL vCore)* |
+| `FREE_PLAN_CACHE_TTL_MS` | `300000` *(แคชข้อมูลคงที่ 5 นาที และล้างอัตโนมัติทันทีที่ Admin แก้ไข)* |
 
 จากนั้นไปที่ **Settings → Configuration → General settings**:
 - **Startup Command**: `node backend/server.js`
-- **Always On**: `On`
+- **Always On**: ปิด (`Off`) สำหรับ Free Plan F1 (F1 ไม่รองรับ และช่วยให้ประหยัดทรัพยากร) หรือเปิด (`On`) หากใช้ Basic B1 ขึ้นไป
 - **HTTPS Only** (ใน Settings → Configuration หรือ TLS/SSL): `On`
 
-และตั้งค่า **Monitoring → Health check**:
-- เปิด **Enable**
-- **Path**: `/api/health`
+และตั้งค่า **Monitoring → Health check** *(เฉพาะแผน Basic B1 ขึ้นไป; สำหรับ Free Plan F1 + SQL Free แนะนำให้ปิดไว้เพื่อไม่ให้ SQL ถูกปลุกตลอดเวลา)*:
+- **Path** (ถ้าเปิด): `/api/health?probe=app` *(เช็ก App โดยไม่ปลุก Azure SQL)* หรือ `/api/health`
 
 ---
 

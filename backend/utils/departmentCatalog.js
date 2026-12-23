@@ -1,4 +1,7 @@
 const DB = require('../database');
+const { getOrLoadCached, invalidateCachedKey } = require('./freePlanCache');
+
+const DEPT_CACHE_KEY = 'catalog:departments:all';
 
 const BUILTIN_DEPARTMENTS = [
   { code: 'PD',   name: 'ฝ่ายผลิต (Production : PD)',                   shortName: 'ฝ่ายผลิต (PD)' },
@@ -86,8 +89,16 @@ function sortDepartments(rows = []) {
   });
 }
 
+function invalidateDepartmentCache() {
+  invalidateCachedKey('catalog:departments:', DB.Department);
+}
+
 async function listDepartments({ activeOnly = false } = {}) {
-  const rows = await ensureDefaultDepartmentsSeeded();
+  const rows = await getOrLoadCached(
+    DEPT_CACHE_KEY,
+    () => ensureDefaultDepartmentsSeeded(),
+    { scope: DB.Department }
+  );
   const filtered = activeOnly ? rows.filter(r => r && r.isActive !== false) : rows;
   return sortDepartments(filtered);
 }
@@ -157,6 +168,7 @@ module.exports = {
   getBuiltinDepartmentId,
   buildDefaultDepartmentRow,
   ensureDefaultDepartmentsSeeded,
+  invalidateDepartmentCache,
   listDepartments,
   getValidDepartmentCodes,
   getBuiltinDepartmentDefault,

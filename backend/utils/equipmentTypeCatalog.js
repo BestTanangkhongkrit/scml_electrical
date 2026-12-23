@@ -1,4 +1,5 @@
 const DB = require('../database');
+const { getOrLoadCached, invalidateCachedKey } = require('./freePlanCache');
 const {
   EQUIPMENT_CHECKLISTS,
   ALIASES,
@@ -7,6 +8,8 @@ const {
   getDefaultChecklist
 } = require('../data/checklists');
 const { DAILY_EQUIPMENT_TYPES } = require('./inspectionSummary');
+
+const EQ_TYPES_CACHE_KEY = 'catalog:equipment_types:all';
 
 const VALID_FREQUENCIES = new Set(['monthly', 'daily']);
 const VALID_OPTION_STYLES = new Set(['pass_fail', 'normal_abnormal']);
@@ -131,8 +134,16 @@ function sortEquipmentTypes(rows = []) {
   });
 }
 
+function invalidateEquipmentTypeCache() {
+  invalidateCachedKey('catalog:equipment_types:', DB.EquipmentType);
+}
+
 async function listEquipmentTypes({ activeOnly = false } = {}) {
-  const rows = await ensureDefaultEquipmentTypesSeeded();
+  const rows = await getOrLoadCached(
+    EQ_TYPES_CACHE_KEY,
+    () => ensureDefaultEquipmentTypesSeeded(),
+    { scope: DB.EquipmentType }
+  );
   const filtered = activeOnly ? rows.filter(r => r && r.isActive !== false) : rows;
   return sortEquipmentTypes(filtered).map(row => {
     const items = Array.isArray(row.items) ? row.items : [];
@@ -363,6 +374,7 @@ module.exports = {
   getBuiltinNameById,
   buildDefaultTemplateForBuiltin,
   ensureDefaultEquipmentTypesSeeded,
+  invalidateEquipmentTypeCache,
   listEquipmentTypes,
   getDailyTypeSet,
   resolveChecklistTemplate,

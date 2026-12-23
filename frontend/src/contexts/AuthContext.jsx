@@ -1,7 +1,8 @@
-import { createContext, useContext, useState, useEffect, useCallback } from 'react'
+import { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react'
 import api from '../utils/api'
 
 const AuthContext = createContext(null)
+const MIN_AUTH_FOCUS_SYNC_MS = 60000
 
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(() => {
@@ -9,10 +10,16 @@ export const AuthProvider = ({ children }) => {
     return saved ? JSON.parse(saved) : null
   })
   const [loading, setLoading] = useState(true)
+  const lastAuthSyncRef = useRef(0)
 
-  const refreshUser = useCallback(async () => {
+  const refreshUser = useCallback(async ({ force = false } = {}) => {
     const token = localStorage.getItem('token')
     if (!token) return null
+    const now = Date.now()
+    if (!force && now - lastAuthSyncRef.current < MIN_AUTH_FOCUS_SYNC_MS) {
+      return null
+    }
+    lastAuthSyncRef.current = now
     try {
       const res = await api.get('/auth/me')
       if (res.data?.user) {
@@ -34,23 +41,23 @@ export const AuthProvider = ({ children }) => {
   useEffect(() => {
     const token = localStorage.getItem('token')
     if (token) {
-      refreshUser().finally(() => setLoading(false))
+      refreshUser({ force: true }).finally(() => setLoading(false))
     } else {
       setLoading(false)
     }
   }, [refreshUser])
 
-  // Refresh user state cleanly on focus / visibility restore and automatically when a temporary permission expires
+  // Refresh user state cleanly on focus / visibility restore (throttled for Azure F1 CPU) and when temp permission expires
   useEffect(() => {
     if (!user) return undefined
 
-    const onVisible = () => {
+    const onFocusOrVisible = () => {
       if (document.visibilityState === 'visible') {
         refreshUser()
       }
     }
-    window.addEventListener('focus', refreshUser)
-    document.addEventListener('visibilitychange', onVisible)
+    window.addEventListener('focus', onFocusOrVisible)
+    document.addEventListener('visibilitychange', onFocusOrVisible)
 
     const expiries = user.permissionExpiries || user.permissions?.expiries || {}
     const now = Date.now()
@@ -63,13 +70,13 @@ export const AuthProvider = ({ children }) => {
     if (nextExpiryMs) {
       const delayMs = Math.min(nextExpiryMs - now + 350, 12 * 60 * 60 * 1000)
       timerId = window.setTimeout(() => {
-        refreshUser()
+        refreshUser({ force: true })
       }, Math.max(500, delayMs))
     }
 
     return () => {
-      window.removeEventListener('focus', refreshUser)
-      document.removeEventListener('visibilitychange', onVisible)
+      window.removeEventListener('focus', onFocusOrVisible)
+      document.removeEventListener('visibilitychange', onFocusOrVisible)
       if (timerId) window.clearTimeout(timerId)
     }
   }, [user, refreshUser])

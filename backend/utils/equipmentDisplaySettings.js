@@ -1,6 +1,8 @@
 const DB = require('../database');
+const { getOrLoadCached, invalidateCachedKey } = require('./freePlanCache');
 
 const EQUIPMENT_DISPLAY_SETTING_KEY = 'equipment_display_fields';
+const EQUIPMENT_DISPLAY_CACHE_KEY = 'settings:equipment_display_fields';
 
 const EQUIPMENT_DISPLAY_FIELDS = [
   {
@@ -143,7 +145,11 @@ async function getEquipmentDisplaySettings() {
   if (!DB.AppSetting) {
     return buildDisplaySettingsResponse(null);
   }
-  const doc = await DB.AppSetting.findOne({ settingKey: EQUIPMENT_DISPLAY_SETTING_KEY });
+  const doc = await getOrLoadCached(
+    EQUIPMENT_DISPLAY_CACHE_KEY,
+    () => DB.AppSetting.findOne({ settingKey: EQUIPMENT_DISPLAY_SETTING_KEY }),
+    { scope: DB.AppSetting }
+  );
   return buildDisplaySettingsResponse(doc);
 }
 
@@ -167,6 +173,7 @@ async function saveEquipmentDisplaySettings(hiddenFields, updatedBy = '') {
       updatedBy
     });
   }
+  invalidateCachedKey(EQUIPMENT_DISPLAY_CACHE_KEY, DB.AppSetting);
   return buildDisplaySettingsResponse(saved);
 }
 

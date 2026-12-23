@@ -8,6 +8,7 @@ const {
   getBuiltinNameById,
   buildDefaultTemplateForBuiltin,
   ensureDefaultEquipmentTypesSeeded,
+  invalidateEquipmentTypeCache,
   listEquipmentTypes,
   validateAndNormalizeEquipmentTypeInput
 } = require('../utils/equipmentTypeCatalog');
@@ -71,6 +72,7 @@ router.post('/', protect, authorize('admin'), async (req, res) => {
       sortOrder: maxSort + 1,
       updatedBy: req.user.name || ''
     });
+    invalidateEquipmentTypeCache();
 
     res.status(201).json({
       success: true,
@@ -135,6 +137,7 @@ router.put('/:id', protect, authorize('admin'), async (req, res) => {
         { equipmentCategory: updated.name }
       );
     }
+    invalidateEquipmentTypeCache();
 
     res.json({
       success: true,
@@ -197,6 +200,7 @@ router.post('/:id/reset', protect, authorize('admin'), async (req, res) => {
       await DB.Equipment.updateMany({ type: current.name }, { type: defaults.name });
       await DB.Inspection.updateMany({ equipmentCategory: current.name }, { equipmentCategory: defaults.name });
     }
+    invalidateEquipmentTypeCache();
 
     res.json({
       success: true,
@@ -232,6 +236,7 @@ router.delete('/:id', protect, authorize('admin'), async (req, res) => {
     }
 
     await DB.EquipmentType.deleteMany({ _id: current._id || current.id });
+    invalidateEquipmentTypeCache();
     res.json({
       success: true,
       message: `ลบประเภทอุปกรณ์ "${current.name}" เรียบร้อย`

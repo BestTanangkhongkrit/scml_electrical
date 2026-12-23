@@ -1441,6 +1441,55 @@ export default function ManageAccountPage() {
               </div>
             </div>
           </div>
+
+          {/* Azure Free Plan Optimization Card */}
+          <div className="bg-white p-6 rounded-2xl border border-emerald-200/80 shadow-sm space-y-4 md:col-span-2">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <div className="p-3 bg-emerald-100 text-emerald-700 rounded-xl">
+                  <Shield className="w-6 h-6" />
+                </div>
+                <div>
+                  <h3 className="font-bold text-gray-900">
+                    โหมดประหยัดทรัพยากร Microsoft Azure Free Plan (App Service F1 + SQL Free)
+                  </h3>
+                  <p className="text-xs text-gray-500 mt-0.5">
+                    ปรับแต่งการบีบอัดข้อมูล แคชเมนูหลัก และการปลุกฐานข้อมูล Azure SQL Serverless Auto-Pause ให้อัตโนมัติ
+                  </p>
+                </div>
+              </div>
+              <span className="px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
+                {systemStatus?.azureFreePlan?.appServiceTier || 'Free (F1) Optimized'}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+              <div className="p-3.5 rounded-xl bg-emerald-50/60 border border-emerald-100">
+                <div className="text-gray-500">Gzip Compression</div>
+                <div className="font-bold text-emerald-800 mt-0.5">
+                  {systemStatus?.azureFreePlan?.gzipCompression ? 'เปิดใช้งานแล้ว (~75% smaller)' : 'พร้อมใช้งาน'}
+                </div>
+              </div>
+              <div className="p-3.5 rounded-xl bg-blue-50/60 border border-blue-100">
+                <div className="text-gray-500">Azure SQL Auto-Pause Wake</div>
+                <div className="font-bold text-blue-800 mt-0.5">
+                  Retry อัตโนมัติ (Pool Max: {systemStatus?.azureFreePlan?.sqlPoolMax || 5})
+                </div>
+              </div>
+              <div className="p-3.5 rounded-xl bg-indigo-50/60 border border-indigo-100">
+                <div className="text-gray-500">Catalog Memory Cache</div>
+                <div className="font-bold text-indigo-800 mt-0.5">
+                  Hit {systemStatus?.azureFreePlan?.catalogCache?.hits ?? 0} / Miss {systemStatus?.azureFreePlan?.catalogCache?.misses ?? 0}
+                </div>
+              </div>
+              <div className="p-3.5 rounded-xl bg-amber-50/60 border border-amber-100">
+                <div className="text-gray-500">Frontend Code Splitting</div>
+                <div className="font-bold text-amber-900 mt-0.5">
+                  React Lazy + 30d Asset Cache
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
       )}
 

@@ -4,6 +4,7 @@ const DB = require('../database');
 const { protect, authorize } = require('../middleware/auth');
 const {
   ensureDefaultDepartmentsSeeded,
+  invalidateDepartmentCache,
   listDepartments,
   getBuiltinDepartmentDefault,
   validateDepartmentInput
@@ -92,6 +93,7 @@ router.post('/', protect, authorize('admin'), async (req, res) => {
       sortOrder: maxSort + 1,
       updatedBy: req.user.name || ''
     });
+    invalidateDepartmentCache();
 
     res.status(201).json({
       success: true,
@@ -162,6 +164,7 @@ router.put('/:id', protect, authorize('admin'), async (req, res) => {
     if (codeChanged) {
       await DB.User.updateMany({ department: currentCode }, { department: updated.code });
     }
+    invalidateDepartmentCache();
 
     res.json({
       success: true,
@@ -205,6 +208,7 @@ router.post('/:id/reset', protect, authorize('admin'), async (req, res) => {
       },
       { new: true }
     );
+    invalidateDepartmentCache();
 
     res.json({
       success: true,
@@ -245,6 +249,7 @@ router.delete('/:id', protect, authorize('admin'), async (req, res) => {
     }
 
     await DB.Department.deleteMany({ _id: current._id || current.id });
+    invalidateDepartmentCache();
     res.json({
       success: true,
       message: `ลบแผนก "${code} — ${current.name}" เรียบร้อย`

@@ -5,6 +5,10 @@ const bcrypt = require('bcryptjs');
 const { v4: uuidv4 } = require('uuid');
 const { computeNextAvailableAssetId } = require('../utils/assetId');
 const { isBcryptHash, prepareUserPasswordWrite } = require('../utils/passwordVault');
+const { isTransientAzureSqlError, runWithAzureSqlRetry } = require('../utils/azureSqlResilience');
+
+const CURRENT_SCHEMA_VERSION = 'schema_2026_12_23';
+const SCHEMA_SETTING_KEY = 'db_schema_version_v2';
 
 /**
  * Column metadata for each Azure SQL table.
@@ -291,6 +295,9 @@ function normalizeSqlError(err) {
 function buildPoolConfig() {
   const connStr = (process.env.AZURE_SQL_CONNECTION_STRING || '').trim();
   const trustCert = process.env.AZURE_SQL_TRUST_SERVER_CERT === 'true';
+  const poolMax = Math.max(1, Number(process.env.AZURE_SQL_POOL_MAX || 5));
+  const connTimeout = Math.max(5000, Number(process.env.AZURE_SQL_CONNECTION_TIMEOUT_MS || 25000));
+  const reqTimeout = Math.max(5000, Number(process.env.AZURE_SQL_REQUEST_TIMEOUT_MS || 30000));
 
   if (connStr) {
     // mssql supports both mssql:// URI and ADO.NET key=value connection strings
@@ -298,14 +305,17 @@ function buildPoolConfig() {
     parsed.options = {
       encrypt: true,
       trustServerCertificate: trustCert,
+      enableArithAbort: true,
       ...(parsed.options || {})
     };
     parsed.pool = {
-      max: Number(process.env.AZURE_SQL_POOL_MAX || 10),
+      max: poolMax,
       min: 0,
       idleTimeoutMillis: 30000,
       ...(parsed.pool || {})
     };
+    parsed.connectionTimeout = Math.max(connTimeout, Number(parsed.connectionTimeout || 0));
+    parsed.requestTimeout = Math.max(reqTimeout, Number(parsed.requestTimeout || 0));
     return parsed;
   }
 
@@ -330,12 +340,12 @@ function buildPoolConfig() {
       enableArithAbort: true
     },
     pool: {
-      max: Number(process.env.AZURE_SQL_POOL_MAX || 10),
+      max: poolMax,
       min: 0,
       idleTimeoutMillis: 30000
     },
-    connectionTimeout: 30000,
-    requestTimeout: 30000
+    connectionTimeout: connTimeout,
+    requestTimeout: reqTimeout
   };
 }
 
@@ -344,6 +354,18 @@ class AzureSqlDatabase {
     this.pool = null;
     this.config = null;
     this.connected = false;
+    this._connectPromise = null;
+    this.schemaVerified = false;
+    this.wakeState = {
+      state: 'idle', // 'idle' | 'connecting' | 'waking' | 'connected' | 'degraded'
+      waking: false,
+      retryAttempt: 0,
+      maxRetries: Math.max(0, Number(process.env.AZURE_SQL_CONNECT_RETRIES || 4)),
+      lastError: '',
+      lastWakeStartedAt: null,
+      lastConnectedAt: null,
+      lastSchemaVerifiedAt: null
+    };
     this.tables = {
       users: new AzureSqlTable(this, 'users'),
       equipments: new AzureSqlTable(this, 'equipments'),
@@ -360,49 +382,226 @@ class AzureSqlDatabase {
     return Boolean(buildPoolConfig());
   }
 
-  async connect() {
-    if (this.pool && this.connected) return this.pool;
+  async _resetPool() {
+    const oldPool = this.pool;
+    this.pool = null;
+    this.connected = false;
+    if (oldPool && typeof oldPool.close === 'function') {
+      await oldPool.close().catch(() => {});
+    }
+  }
+
+  async connect(options = {}) {
+    if (this.pool && this.connected && this.schemaVerified) {
+      return this.pool;
+    }
+    if (this._connectPromise) {
+      return this._connectPromise;
+    }
 
     const cfg = buildPoolConfig();
     if (!cfg) {
       throw new Error('Azure SQL Database is not configured (set AZURE_SQL_CONNECTION_STRING or AZURE_SQL_SERVER/AZURE_SQL_DATABASE)');
     }
 
-    this.config = cfg;
-    this.pool = await new sql.ConnectionPool(cfg).connect();
-    this.connected = true;
+    const maxRetries = Math.max(0, Number(options.maxRetries ?? process.env.AZURE_SQL_CONNECT_RETRIES ?? 4));
+    const baseDelayMs = Number(options.baseDelayMs ?? 2000);
+    const maxDelayMs = Number(options.maxDelayMs ?? 8000);
 
-    this.pool.on('error', (err) => {
-      console.error('❌ Azure SQL Pool error:', err.message);
-      this.connected = false;
-    });
+    this._connectPromise = (async () => {
+      this.config = cfg;
+      this.wakeState = {
+        ...this.wakeState,
+        state: 'connecting',
+        waking: true,
+        retryAttempt: 0,
+        maxRetries,
+        lastError: '',
+        lastWakeStartedAt: new Date().toISOString()
+      };
 
-    await this.ensureSchema();
-    return this.pool;
+      try {
+        await runWithAzureSqlRetry(
+          async () => {
+            await this._resetPool();
+            const pool = await new sql.ConnectionPool(cfg).connect();
+            pool.on('error', (err) => {
+              console.error('❌ Azure SQL Pool error:', err.message);
+              this.connected = false;
+            });
+            this.pool = pool;
+            this.connected = true;
+            await this.ensureSchema();
+          },
+          {
+            maxRetries,
+            baseDelayMs,
+            maxDelayMs,
+            onRetry: async ({ err, attempt, delayMs }) => {
+              await this._resetPool();
+              this.wakeState = {
+                ...this.wakeState,
+                state: 'waking',
+                waking: true,
+                retryAttempt: attempt,
+                lastError: err?.message || 'Azure SQL Serverless is resuming from auto-pause'
+              };
+              console.warn(
+                `⏳ Azure SQL Serverless waking up (attempt ${attempt}/${maxRetries}, next retry in ${delayMs}ms): ${err?.message}`
+              );
+            }
+          }
+        );
+
+        this.wakeState = {
+          ...this.wakeState,
+          state: 'connected',
+          waking: false,
+          retryAttempt: 0,
+          lastError: '',
+          lastConnectedAt: new Date().toISOString()
+        };
+        return this.pool;
+      } catch (err) {
+        this.connected = false;
+        this.wakeState = {
+          ...this.wakeState,
+          state: isTransientAzureSqlError(err) ? 'waking' : 'degraded',
+          waking: isTransientAzureSqlError(err),
+          lastError: err?.message || 'Azure SQL connection failed'
+        };
+        throw err;
+      } finally {
+        this._connectPromise = null;
+      }
+    })();
+
+    return this._connectPromise;
   }
 
   async getPool() {
-    if (!this.pool || !this.connected) {
-      await this.connect();
+    if (this.pool && this.connected) {
+      return this.pool;
     }
-    return this.pool;
+    return await this.connect();
+  }
+
+  async executeWithRetry(opFn) {
+    return await runWithAzureSqlRetry(
+      async () => {
+        const pool = await this.getPool();
+        return await opFn(pool);
+      },
+      {
+        maxRetries: 2,
+        baseDelayMs: 1200,
+        maxDelayMs: 5000,
+        onRetry: async ({ err, attempt }) => {
+          await this._resetPool();
+          this.wakeState = {
+            ...this.wakeState,
+            state: 'waking',
+            waking: true,
+            retryAttempt: attempt,
+            lastError: err?.message || 'Reconnecting after Azure SQL auto-pause'
+          };
+          console.warn(`⏳ Reconnecting Azure SQL query (attempt ${attempt}): ${err?.message}`);
+        }
+      }
+    );
+  }
+
+  async _isSchemaUpToDate(pool) {
+    try {
+      const result = await pool.request().query(`
+        IF OBJECT_ID(N'dbo.app_settings', N'U') IS NOT NULL
+           AND OBJECT_ID(N'dbo.users', N'U') IS NOT NULL
+           AND COL_LENGTH(N'dbo.users', N'encrypted_password') IS NOT NULL
+           AND COL_LENGTH(N'dbo.stickers', N'sub_unit') IS NOT NULL
+           AND EXISTS (
+             SELECT 1 FROM dbo.app_settings
+             WHERE setting_key = N'${SCHEMA_SETTING_KEY}'
+               AND setting_value = N'"${CURRENT_SCHEMA_VERSION}"'
+           )
+          SELECT 1 AS ready;
+        ELSE
+          SELECT 0 AS ready;
+      `);
+      return Number(result.recordset?.[0]?.ready || 0) === 1;
+    } catch {
+      return false;
+    }
+  }
+
+  async _recordSchemaVersion(pool) {
+    try {
+      const req = pool.request();
+      req.input('verJson', sql.NVarChar(sql.MAX), JSON.stringify(CURRENT_SCHEMA_VERSION));
+      await req.query(`
+        IF OBJECT_ID(N'dbo.app_settings', N'U') IS NOT NULL
+        BEGIN
+          IF EXISTS (SELECT 1 FROM dbo.app_settings WHERE setting_key = N'${SCHEMA_SETTING_KEY}')
+            UPDATE dbo.app_settings SET setting_value = @verJson, updated_by = N'system', updated_at = SYSUTCDATETIME()
+            WHERE setting_key = N'${SCHEMA_SETTING_KEY}';
+          ELSE
+            INSERT INTO dbo.app_settings (id, setting_key, setting_value, updated_by)
+            VALUES (N'schema_ver_v2', N'${SCHEMA_SETTING_KEY}', @verJson, N'system');
+        END
+      `);
+    } catch {
+      // Non-fatal schema marker update
+    }
   }
 
   async ensureSchema() {
+    if (this.schemaVerified) return;
+    if (await this._isSchemaUpToDate(this.pool)) {
+      this.schemaVerified = true;
+      this.wakeState.lastSchemaVerifiedAt = new Date().toISOString();
+      return;
+    }
+
     const schemaPath = path.join(__dirname, 'schema.sql');
-    if (!fs.existsSync(schemaPath)) return;
-    const schemaSql = fs.readFileSync(schemaPath, 'utf-8');
-    await this.pool.request().batch(schemaSql);
+    if (fs.existsSync(schemaPath)) {
+      const schemaSql = fs.readFileSync(schemaPath, 'utf-8');
+      await this.pool.request().batch(schemaSql);
+      await this._recordSchemaVersion(this.pool);
+    }
+    this.schemaVerified = true;
+    this.wakeState.lastSchemaVerifiedAt = new Date().toISOString();
   }
 
   async ping() {
     try {
       const pool = await this.getPool();
       await pool.request().query('SELECT 1 AS ok');
+      this.wakeState = {
+        ...this.wakeState,
+        state: 'connected',
+        waking: false,
+        lastError: '',
+        lastConnectedAt: new Date().toISOString()
+      };
       return true;
-    } catch {
+    } catch (err) {
+      if (isTransientAzureSqlError(err)) {
+        this.connected = false;
+        this.wakeState = {
+          ...this.wakeState,
+          state: 'waking',
+          waking: true,
+          lastError: err.message
+        };
+      }
       return false;
     }
+  }
+
+  getWakeStatus() {
+    return {
+      ...this.wakeState,
+      schemaVerified: this.schemaVerified
+    };
   }
 
   getStatus() {
@@ -412,9 +611,13 @@ class AzureSqlDatabase {
       mode: 'Azure SQL Cloud Live',
       isLiveConfigured: true,
       connected: this.connected,
+      waking: this.wakeState.waking,
+      wakeState: this.wakeState.state,
+      poolMax: cfg?.pool?.max || 5,
       server: cfg?.server || 'configured',
       database: cfg?.database || 'configured',
       schemaFile: 'database/schema.sql',
+      schemaFastVerified: this.schemaVerified,
       azureSqlCompatible: true
     };
   }
@@ -465,23 +668,24 @@ class AzureSqlTable {
   }
 
   async countDocuments(query = {}) {
-    const pool = await this.db.getPool();
-    const request = pool.request();
-    const whereSql = this._buildWhere(request, query);
-    const result = await request.query(`SELECT COUNT(1) AS cnt FROM ${this.spec.table} ${whereSql}`);
-    return result.recordset[0]?.cnt || 0;
+    return await this.db.executeWithRetry(async (pool) => {
+      const request = pool.request();
+      const whereSql = this._buildWhere(request, query);
+      const result = await request.query(`SELECT COUNT(1) AS cnt FROM ${this.spec.table} ${whereSql}`);
+      return result.recordset[0]?.cnt || 0;
+    });
   }
 
   async deleteMany(query = {}) {
-    const pool = await this.db.getPool();
-    const request = pool.request();
-    const whereSql = this._buildWhere(request, query);
-    const result = await request.query(`DELETE FROM ${this.spec.table} ${whereSql}`);
-    return { acknowledged: true, deletedCount: result.rowsAffected?.[0] || 0 };
+    return await this.db.executeWithRetry(async (pool) => {
+      const request = pool.request();
+      const whereSql = this._buildWhere(request, query);
+      const result = await request.query(`DELETE FROM ${this.spec.table} ${whereSql}`);
+      return { acknowledged: true, deletedCount: result.rowsAffected?.[0] || 0 };
+    });
   }
 
   async create(doc) {
-    const pool = await this.db.getPool();
     const now = new Date();
     const id = doc._id ? String(doc._id) : (doc.id ? String(doc.id) : uuidv4());
     const data = {
@@ -596,34 +800,35 @@ class AzureSqlTable {
       if (data.updatedBy === undefined) data.updatedBy = '';
     }
 
-    const request = pool.request();
-    const cols = [];
-    const params = [];
-
-    for (const [jsKey, fieldSpec] of Object.entries(this.spec.fields)) {
-      if (data[jsKey] === undefined) continue;
-      const pName = `c_${fieldSpec.col}`;
-      request.input(pName, getSqlType(fieldSpec), serializeValue(fieldSpec, data[jsKey]));
-      cols.push(`[${fieldSpec.col}]`);
-      params.push(`@${pName}`);
-    }
-
     try {
-      const sqlText = `INSERT INTO ${this.spec.table} (${cols.join(', ')}) OUTPUT INSERTED.* VALUES (${params.join(', ')})`;
-      const result = await request.query(sqlText);
-      const inserted = deserializeRow(this.name, result.recordset[0]);
-      if (this.name === 'users' && inserted) {
-        delete inserted.password;
-        delete inserted.encryptedPassword;
-      }
-      return inserted;
+      return await this.db.executeWithRetry(async (pool) => {
+        const request = pool.request();
+        const cols = [];
+        const params = [];
+
+        for (const [jsKey, fieldSpec] of Object.entries(this.spec.fields)) {
+          if (data[jsKey] === undefined) continue;
+          const pName = `c_${fieldSpec.col}`;
+          request.input(pName, getSqlType(fieldSpec), serializeValue(fieldSpec, data[jsKey]));
+          cols.push(`[${fieldSpec.col}]`);
+          params.push(`@${pName}`);
+        }
+
+        const sqlText = `INSERT INTO ${this.spec.table} (${cols.join(', ')}) OUTPUT INSERTED.* VALUES (${params.join(', ')})`;
+        const result = await request.query(sqlText);
+        const inserted = deserializeRow(this.name, result.recordset[0]);
+        if (this.name === 'users' && inserted) {
+          delete inserted.password;
+          delete inserted.encryptedPassword;
+        }
+        return inserted;
+      });
     } catch (err) {
       throw normalizeSqlError(err);
     }
   }
 
   async findByIdAndUpdate(id, update, options = {}) {
-    const pool = await this.db.getPool();
     const data = { ...update, updatedAt: new Date() };
 
     if (this.name === 'users' && data.password && !isBcryptHash(data.password)) {
@@ -634,58 +839,66 @@ class AzureSqlTable {
       }
     }
 
-    const request = pool.request();
-    request.input('target_id', sql.NVarChar(50), String(id));
-
-    const sets = [];
-    for (const [jsKey, val] of Object.entries(data)) {
-      if (jsKey === '_id' || jsKey === 'id' || val === undefined) continue;
-      const fieldSpec = this._resolveField(jsKey);
-      if (!fieldSpec) continue;
-      const pName = `u_${fieldSpec.col}`;
-      request.input(pName, getSqlType(fieldSpec), serializeValue(fieldSpec, val));
-      sets.push(`[${fieldSpec.col}] = @${pName}`);
-    }
-
-    if (sets.length === 0) {
+    const hasSets = Object.entries(data).some(([jsKey, val]) =>
+      jsKey !== '_id' && jsKey !== 'id' && val !== undefined && Boolean(this._resolveField(jsKey))
+    );
+    if (!hasSets) {
       return await this.findById(id);
     }
 
     try {
-      const sqlText = `UPDATE ${this.spec.table} SET ${sets.join(', ')} OUTPUT INSERTED.* WHERE [id] = @target_id`;
-      const result = await request.query(sqlText);
-      if (!result.recordset[0]) return null;
-      const updated = deserializeRow(this.name, result.recordset[0]);
-      if (this.name === 'users' && updated) {
-        delete updated.password;
-        delete updated.encryptedPassword;
-      }
-      return updated;
+      return await this.db.executeWithRetry(async (pool) => {
+        const request = pool.request();
+        request.input('target_id', sql.NVarChar(50), String(id));
+
+        const sets = [];
+        for (const [jsKey, val] of Object.entries(data)) {
+          if (jsKey === '_id' || jsKey === 'id' || val === undefined) continue;
+          const fieldSpec = this._resolveField(jsKey);
+          if (!fieldSpec) continue;
+          const pName = `u_${fieldSpec.col}`;
+          request.input(pName, getSqlType(fieldSpec), serializeValue(fieldSpec, val));
+          sets.push(`[${fieldSpec.col}] = @${pName}`);
+        }
+
+        const sqlText = `UPDATE ${this.spec.table} SET ${sets.join(', ')} OUTPUT INSERTED.* WHERE [id] = @target_id`;
+        const result = await request.query(sqlText);
+        if (!result.recordset[0]) return null;
+        const updated = deserializeRow(this.name, result.recordset[0]);
+        if (this.name === 'users' && updated) {
+          delete updated.password;
+          delete updated.encryptedPassword;
+        }
+        return updated;
+      });
     } catch (err) {
       throw normalizeSqlError(err);
     }
   }
 
   async updateMany(query, update) {
-    const pool = await this.db.getPool();
     const data = { ...update, updatedAt: new Date() };
-    const request = pool.request();
+    const hasSets = Object.entries(data).some(([jsKey, val]) =>
+      jsKey !== '_id' && jsKey !== 'id' && val !== undefined && Boolean(this._resolveField(jsKey))
+    );
+    if (!hasSets) return { acknowledged: true, modifiedCount: 0 };
 
-    const sets = [];
-    for (const [jsKey, val] of Object.entries(data)) {
-      if (jsKey === '_id' || jsKey === 'id' || val === undefined) continue;
-      const fieldSpec = this._resolveField(jsKey);
-      if (!fieldSpec) continue;
-      const pName = `um_${fieldSpec.col}`;
-      request.input(pName, getSqlType(fieldSpec), serializeValue(fieldSpec, val));
-      sets.push(`[${fieldSpec.col}] = @${pName}`);
-    }
+    return await this.db.executeWithRetry(async (pool) => {
+      const request = pool.request();
+      const sets = [];
+      for (const [jsKey, val] of Object.entries(data)) {
+        if (jsKey === '_id' || jsKey === 'id' || val === undefined) continue;
+        const fieldSpec = this._resolveField(jsKey);
+        if (!fieldSpec) continue;
+        const pName = `um_${fieldSpec.col}`;
+        request.input(pName, getSqlType(fieldSpec), serializeValue(fieldSpec, val));
+        sets.push(`[${fieldSpec.col}] = @${pName}`);
+      }
 
-    if (sets.length === 0) return { acknowledged: true, modifiedCount: 0 };
-
-    const whereSql = this._buildWhere(request, query);
-    const result = await request.query(`UPDATE ${this.spec.table} SET ${sets.join(', ')} ${whereSql}`);
-    return { acknowledged: true, modifiedCount: result.rowsAffected?.[0] || 0 };
+      const whereSql = this._buildWhere(request, query);
+      const result = await request.query(`UPDATE ${this.spec.table} SET ${sets.join(', ')} ${whereSql}`);
+      return { acknowledged: true, modifiedCount: result.rowsAffected?.[0] || 0 };
+    });
   }
 
   find(query = {}) {
@@ -733,28 +946,29 @@ class AzureSqlQueryBuilder {
   }
 
   async _exec() {
-    const pool = await this.table.db.getPool();
-    const request = pool.request();
-    const whereSql = this.table._buildWhere(request, this.query);
+    let items = await this.table.db.executeWithRetry(async (pool) => {
+      const request = pool.request();
+      const whereSql = this.table._buildWhere(request, this.query);
 
-    let orderSql = '';
-    if (this._sort && typeof this._sort === 'object') {
-      const parts = [];
-      for (const [jsKey, dirVal] of Object.entries(this._sort)) {
-        const fieldSpec = this.table._resolveField(jsKey);
-        if (!fieldSpec) continue;
-        const dir = (dirVal === -1 || dirVal === 'desc' || dirVal === 'DESC') ? 'DESC' : 'ASC';
-        parts.push(`[${fieldSpec.col}] ${dir}`);
+      let orderSql = '';
+      if (this._sort && typeof this._sort === 'object') {
+        const parts = [];
+        for (const [jsKey, dirVal] of Object.entries(this._sort)) {
+          const fieldSpec = this.table._resolveField(jsKey);
+          if (!fieldSpec) continue;
+          const dir = (dirVal === -1 || dirVal === 'desc' || dirVal === 'DESC') ? 'DESC' : 'ASC';
+          parts.push(`[${fieldSpec.col}] ${dir}`);
+        }
+        if (parts.length > 0) orderSql = `ORDER BY ${parts.join(', ')}`;
       }
-      if (parts.length > 0) orderSql = `ORDER BY ${parts.join(', ')}`;
-    }
 
-    const topNum = this.isSingle ? 1 : (this._limit ? Math.max(1, Math.trunc(Number(this._limit))) : null);
-    const topSql = topNum ? `TOP (${topNum})` : '';
+      const topNum = this.isSingle ? 1 : (this._limit ? Math.max(1, Math.trunc(Number(this._limit))) : null);
+      const topSql = topNum ? `TOP (${topNum})` : '';
 
-    const sqlText = `SELECT ${topSql} * FROM ${this.table.spec.table} ${whereSql} ${orderSql}`;
-    const result = await request.query(sqlText);
-    let items = result.recordset.map(row => deserializeRow(this.table.name, row));
+      const sqlText = `SELECT ${topSql} * FROM ${this.table.spec.table} ${whereSql} ${orderSql}`;
+      const result = await request.query(sqlText);
+      return result.recordset.map(row => deserializeRow(this.table.name, row));
+    });
 
     // Handle populate joins efficiently with batched IN queries
     if (items.length > 0 && this._populates.length > 0) {

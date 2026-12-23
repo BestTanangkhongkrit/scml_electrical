@@ -1,6 +1,8 @@
 const DB = require('../database');
+const { getOrLoadCached, invalidateCachedKey } = require('./freePlanCache');
 
 const CUSTOMIZATION_SETTING_KEY = 'site_customization';
+const CUSTOMIZATION_CACHE_KEY = 'settings:site_customization';
 
 const COLOR_PRESETS = {
   navy: { primaryColor: '#2563eb', primaryHover: '#1d4ed8', sidebarColor: '#122844', surfaceColor: '#f8fafc' },
@@ -411,7 +413,11 @@ async function getCustomizationSettings() {
   if (!DB?.AppSetting?.findOne) {
     return buildCustomizationResponse(null);
   }
-  const doc = await DB.AppSetting.findOne({ settingKey: CUSTOMIZATION_SETTING_KEY });
+  const doc = await getOrLoadCached(
+    CUSTOMIZATION_CACHE_KEY,
+    () => DB.AppSetting.findOne({ settingKey: CUSTOMIZATION_SETTING_KEY }),
+    { scope: DB.AppSetting }
+  );
   return buildCustomizationResponse(doc);
 }
 
@@ -432,6 +438,7 @@ async function saveCustomizationSettings(patch, updatedBy = '') {
         updatedBy: String(updatedBy || '')
       });
 
+  invalidateCachedKey(CUSTOMIZATION_CACHE_KEY, DB.AppSetting);
   return buildCustomizationResponse(saved || { settingValue: normalized, updatedBy, updatedAt: new Date().toISOString() });
 }
 
@@ -455,6 +462,7 @@ async function resetCustomizationSettings(section = '', updatedBy = '') {
         settingValue: fresh,
         updatedBy: String(updatedBy || '')
       });
+  invalidateCachedKey(CUSTOMIZATION_CACHE_KEY, DB.AppSetting);
   return buildCustomizationResponse(saved || { settingValue: fresh, updatedBy, updatedAt: new Date().toISOString() });
 }
 

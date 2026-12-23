@@ -452,9 +452,11 @@ export default function DashboardPage() {
   const [defectWarning, setDefectWarning] = useState('')
   const [lastUpdated, setLastUpdated] = useState(null)
   const requestSeqRef = useRef(0)
+  const lastFetchedMsRef = useRef(0)
 
   const loadDashboard = useCallback(async ({ silent = false } = {}) => {
     const seq = ++requestSeqRef.current
+    lastFetchedMsRef.current = Date.now()
     if (silent) setRefreshing(true)
     else setLoading(true)
     setError('')
@@ -494,18 +496,21 @@ export default function DashboardPage() {
   }, [loadDashboard])
 
   useEffect(() => {
+    const MIN_FOCUS_REFRESH_MS = 60000
+    const PASSIVE_POLL_MS = 300000 // 5 minutes (prevents burning F1 CPU minutes & lets Azure SQL Free auto-pause when idle)
+
     const handleFocusOrVisible = () => {
-      if (document.visibilityState === 'visible') {
-        loadDashboard({ silent: true })
-      }
+      if (document.visibilityState !== 'visible') return
+      if (Date.now() - lastFetchedMsRef.current < MIN_FOCUS_REFRESH_MS) return
+      loadDashboard({ silent: true })
     }
     window.addEventListener('focus', handleFocusOrVisible)
     document.addEventListener('visibilitychange', handleFocusOrVisible)
     const timer = setInterval(() => {
-      if (document.visibilityState === 'visible') {
+      if (document.visibilityState === 'visible' && (typeof document.hasFocus !== 'function' || document.hasFocus())) {
         loadDashboard({ silent: true })
       }
-    }, 30000)
+    }, PASSIVE_POLL_MS)
 
     return () => {
       window.removeEventListener('focus', handleFocusOrVisible)

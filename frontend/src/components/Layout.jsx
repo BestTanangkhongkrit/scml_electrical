@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import { Outlet, NavLink, useNavigate } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext'
 import { useBranding } from '../contexts/BrandingContext'
@@ -31,12 +31,18 @@ export default function Layout() {
   const isGuest = user?.role === 'guest'
   const isAdmin = user?.role === 'admin'
   const [pendingResetCount, setPendingResetCount] = useState(0)
+  const lastResetPollMsRef = useRef(0)
 
-  const refreshResetCount = useCallback(async () => {
+  const refreshResetCount = useCallback(async ({ force = false } = {}) => {
     if (!isAdmin) {
       setPendingResetCount(0)
       return
     }
+    const now = Date.now()
+    if (!force && now - lastResetPollMsRef.current < 60000) {
+      return
+    }
+    lastResetPollMsRef.current = now
     try {
       const res = await api.get('/users/password-reset-requests')
       setPendingResetCount(Number(res.data?.pendingCount || 0))
@@ -47,12 +53,16 @@ export default function Layout() {
 
   useEffect(() => {
     if (!isAdmin) return undefined
-    refreshResetCount()
-    const onFocus = () => refreshResetCount()
-    const onCustom = () => refreshResetCount()
+    refreshResetCount({ force: true })
+    const onFocus = () => {
+      if (document.visibilityState === 'visible') refreshResetCount()
+    }
+    const onCustom = () => refreshResetCount({ force: true })
     window.addEventListener('focus', onFocus)
     window.addEventListener('scml-reset-requests-updated', onCustom)
-    const timerId = window.setInterval(refreshResetCount, 60000)
+    const timerId = window.setInterval(() => {
+      if (document.visibilityState === 'visible') refreshResetCount({ force: true })
+    }, 300000)
     return () => {
       window.removeEventListener('focus', onFocus)
       window.removeEventListener('scml-reset-requests-updated', onCustom)

@@ -1,7 +1,9 @@
 const DB = require('../database');
 const azureStorage = require('../middleware/azureStorage');
+const { getOrLoadCached, invalidateCachedKey } = require('./freePlanCache');
 
 const BRANDING_SETTING_KEY = 'site_branding';
+const BRANDING_CACHE_KEY = 'settings:site_branding';
 const VALID_LOGIN_THEMES = new Set(['coffee', 'blue']);
 
 const DEFAULT_BRANDING = {
@@ -65,7 +67,11 @@ function buildBrandingResponse(doc = null) {
 }
 
 async function getBrandingSettings() {
-  const doc = await DB.AppSetting.findOne({ settingKey: BRANDING_SETTING_KEY });
+  const doc = await getOrLoadCached(
+    BRANDING_CACHE_KEY,
+    () => DB.AppSetting.findOne({ settingKey: BRANDING_SETTING_KEY }),
+    { scope: DB.AppSetting }
+  );
   return buildBrandingResponse(doc);
 }
 
@@ -84,6 +90,7 @@ async function saveBrandingSettings(nextConfig, updatedBy = '') {
         updatedBy: String(updatedBy || '')
       });
 
+  invalidateCachedKey(BRANDING_CACHE_KEY, DB.AppSetting);
   return buildBrandingResponse(saved || { settingValue: normalized, updatedBy, updatedAt: new Date().toISOString() });
 }
 
