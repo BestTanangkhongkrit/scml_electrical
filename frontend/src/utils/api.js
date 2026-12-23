@@ -1,4 +1,10 @@
 import axios from 'axios'
+import {
+  createClientReadCache,
+  normalizeGetCacheKey,
+  isUncacheableGetPath,
+  cloneCachedPayload
+} from './clientReadCache'
 
 const rawApiBase = (import.meta.env.VITE_API_URL || '/api').replace(/\/+$/, '')
 
@@ -21,7 +27,24 @@ const api = axios.create({
 })
 
 const WAKE_RETRY_DELAYS_MS = [4000, 6000, 8000]
+const WRITE_HTTP_METHODS = new Set(['post', 'put', 'patch', 'delete'])
 let activeWakeTrackers = 0
+
+const clientReadCache = createClientReadCache()
+const inFlightGets = new Map()
+
+export function clearClientReadCache() {
+  inFlightGets.clear()
+  return clientReadCache.clear()
+}
+
+export function invalidateClientReadCache(prefixes) {
+  return clientReadCache.invalidate(prefixes)
+}
+
+export function getClientReadCacheStats() {
+  return clientReadCache.getStats()
+}
 
 function emitWakeEvent(detail) {
   if (typeof window === 'undefined') return
@@ -57,17 +80,25 @@ function isRetryableWakeError(err) {
   return status === 502 || status === 503 || status === 504 || (!err.response && err.code === 'ECONNABORTED')
 }
 
-// Attach token automatically
+// Attach token automatically & advance write epoch when any mutation begins
 api.interceptors.request.use(config => {
   const token = localStorage.getItem('token')
   if (token) config.headers.Authorization = `Bearer ${token}`
+  const method = String(config.method || 'get').toLowerCase()
+  if (WRITE_HTTP_METHODS.has(method)) {
+    clientReadCache.bumpWriteEpoch()
+  }
   return config
 })
 
-// Handle 401 globally + automatic retry when Azure SQL Serverless Free resumes from Auto-Pause
+// Handle 401 globally, mutation cache invalidation, and automatic Azure SQL Serverless resume retry
 api.interceptors.response.use(
   res => {
     releaseWakeTracker(res?.config)
+    const method = String(res?.config?.method || 'get').toLowerCase()
+    if (WRITE_HTTP_METHODS.has(method)) {
+      clientReadCache.invalidateForMutation(res?.config?.url)
+    }
     return res
   },
   async err => {
@@ -100,6 +131,7 @@ api.interceptors.response.use(
     releaseWakeTracker(config)
 
     if (err.response?.status === 401 && window.location.pathname !== '/login') {
+      clearClientReadCache()
       localStorage.removeItem('token')
       localStorage.removeItem('user')
       window.location.href = '/login'
@@ -107,5 +139,70 @@ api.interceptors.response.use(
     return Promise.reject(err)
   }
 )
+
+const rawGet = api.get.bind(api)
+
+api.get = async (url, config = {}) => {
+  const {
+    cache: cacheEnabled = true,
+    forceRefresh = false,
+    ...axiosConfig
+  } = config || {}
+
+  if (cacheEnabled === false || isUncacheableGetPath(url)) {
+    return rawGet(url, axiosConfig)
+  }
+
+  const cacheKey = normalizeGetCacheKey(url, axiosConfig.params)
+  if (!forceRefresh) {
+    const cached = clientReadCache.get(cacheKey)
+    if (cached) {
+      return {
+        status: cached.status,
+        statusText: cached.statusText,
+        headers: cached.headers,
+        config: { ...axiosConfig, url, method: 'get' },
+        data: cached.data,
+        _fromClientCache: true,
+        _cachedAt: cached.cachedAt
+      }
+    }
+    if (!axiosConfig.signal && inFlightGets.has(cacheKey)) {
+      const sharedRes = await inFlightGets.get(cacheKey)
+      return {
+        ...sharedRes,
+        data: cloneCachedPayload(sharedRes.data)
+      }
+    }
+  }
+
+  const startEpoch = clientReadCache.getWriteEpoch()
+  const requestPromise = rawGet(url, axiosConfig).then(res => {
+    if (res && res.status >= 200 && res.status < 300) {
+      if (clientReadCache.getWriteEpoch() === startEpoch) {
+        res._cachedAt = clientReadCache.set(cacheKey, res.data, {
+          status: res.status,
+          statusText: res.statusText,
+          headers: res.headers
+        })
+      } else {
+        res._cachedAt = Date.now()
+      }
+    }
+    return res
+  })
+
+  const trackInFlight = !axiosConfig.signal && !forceRefresh
+  if (trackInFlight) {
+    inFlightGets.set(cacheKey, requestPromise)
+  }
+  try {
+    return await requestPromise
+  } finally {
+    if (trackInFlight && inFlightGets.get(cacheKey) === requestPromise) {
+      inFlightGets.delete(cacheKey)
+    }
+  }
+}
 
 export default api

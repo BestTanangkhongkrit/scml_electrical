@@ -26,7 +26,7 @@ import {
   User, Shield, KeyRound, Save, Plus, Pencil, UserX, UserCheck, Search,
   Building, MapPin, Phone, Hash, Database, Cloud, ListChecks, Briefcase, LogOut,
   SlidersHorizontal, Check, XCircle, Clock, Pin, PinOff, Trash2, Eye, EyeOff, Copy,
-  Palette, Bell, RotateCcw
+  Palette, Bell, RotateCcw, RefreshCw
 } from 'lucide-react'
 
 async function copyPasswordText(text, onCopied) {
@@ -66,7 +66,7 @@ const ROLE_AVATAR_GRADIENTS = {
 }
 
 export default function ManageAccountPage() {
-  const { user, updateProfile, logout } = useAuth()
+  const { user, updateProfile, refreshUser, logout } = useAuth()
   const { departments, getDeptName, getDeptShortName } = useDepartments()
   const { customization, getRoleLabel } = useCustomization()
   const navigate = useNavigate()
@@ -122,6 +122,7 @@ export default function ManageAccountPage() {
 
   // System & Cloud Storage State
   const [systemStatus, setSystemStatus] = useState(null)
+  const [loadingSystemStatus, setLoadingSystemStatus] = useState(false)
 
   useEffect(() => {
     if (user) {
@@ -149,47 +150,20 @@ export default function ManageAccountPage() {
     if (isAdmin) {
       loadResetRequests()
     }
-    loadSystemStatus()
   }, [])
 
   useEffect(() => {
-    if (!isAdminOrShe) return undefined
-    const intervalId = setInterval(() => setNowTick(Date.now()), 30000)
-
-    const now = Date.now()
-    let earliestMs = null
-    for (const u of usersList) {
-      const expMap = u?.permissionExpiries
-      if (!expMap || typeof expMap !== 'object') continue
-      for (const val of Object.values(expMap)) {
-        if (!val) continue
-        const ms = Date.parse(val)
-        if (Number.isFinite(ms) && ms > now && (earliestMs === null || ms < earliestMs)) {
-          earliestMs = ms
-        }
-      }
+    if (isAdmin && activeTab === 'system') {
+      loadSystemStatus()
     }
+  }, [isAdmin, activeTab])
 
-    let timeoutId = null
-    if (earliestMs !== null) {
-      const delay = Math.min(Math.max(500, earliestMs - now + 400), 12 * 60 * 60 * 1000)
-      timeoutId = setTimeout(() => {
-        setNowTick(Date.now())
-        loadUsers()
-      }, delay)
-    }
-
-    return () => {
-      clearInterval(intervalId)
-      if (timeoutId) clearTimeout(timeoutId)
-    }
-  }, [isAdminOrShe, usersList])
-
-  const loadUsers = async () => {
+  const loadUsers = async ({ force = false } = {}) => {
     setLoadingUsers(true)
     try {
-      const res = await api.get('/users')
+      const res = await api.get('/users', { forceRefresh: force })
       setUsersList(res.data.data || [])
+      setNowTick(Date.now())
     } catch {
       // silent or handled
     } finally {
@@ -247,11 +221,17 @@ export default function ManageAccountPage() {
     }
   }
 
-  const loadSystemStatus = async () => {
+  const loadSystemStatus = async ({ force = false } = {}) => {
+    if (loadingSystemStatus && force) return
+    setLoadingSystemStatus(true)
     try {
-      const res = await api.get('/system/status')
+      const res = await api.get('/system/status', { forceRefresh: force })
       setSystemStatus(res.data)
-    } catch {}
+    } catch {
+      // keep existing status card clean
+    } finally {
+      setLoadingSystemStatus(false)
+    }
   }
 
   const handleProfileSubmit = async (e) => {
@@ -360,7 +340,7 @@ export default function ManageAccountPage() {
 
     setLoadingPasswordIds(prev => ({ ...prev, [uid]: true }))
     try {
-      const res = await api.get(`/users/${uid}/password`)
+      const res = await api.get(`/users/${uid}/password`, { cache: false, forceRefresh: true })
       const data = res.data?.data || {}
       const entry = {
         password: data.password ?? null,
@@ -1454,13 +1434,25 @@ export default function ManageAccountPage() {
                     โหมดประหยัดทรัพยากร Microsoft Azure Free Plan (App Service F1 + SQL Free)
                   </h3>
                   <p className="text-xs text-gray-500 mt-0.5">
-                    ปรับแต่งการบีบอัดข้อมูล แคชเมนูหลัก และการปลุกฐานข้อมูล Azure SQL Serverless Auto-Pause ให้อัตโนมัติ
+                    บีบอัด Gzip + แคชฝั่งเว็บ (อัปเดตเมื่อ เพิ่ม/ลบ/แก้ไข/กดรีเฟรชเท่านั้น ไม่ยิงพื้นหลัง) และปลุก SQL Auto-Pause อัตโนมัติ
                   </p>
                 </div>
               </div>
-              <span className="px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
-                {systemStatus?.azureFreePlan?.appServiceTier || 'Free (F1) Optimized'}
-              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => loadSystemStatus({ force: true })}
+                  disabled={loadingSystemStatus}
+                  className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold border border-gray-200 bg-gray-50 hover:bg-gray-100 text-gray-700 transition-colors disabled:opacity-60"
+                  title="รีเฟรชสถานะระบบล่าสุด"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 ${loadingSystemStatus ? 'animate-spin text-emerald-700' : ''}`} />
+                  รีเฟรชสถานะ
+                </button>
+                <span className="px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
+                  {systemStatus?.azureFreePlan?.appServiceTier || 'Free (F1) Optimized'}
+                </span>
+              </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
@@ -1477,9 +1469,9 @@ export default function ManageAccountPage() {
                 </div>
               </div>
               <div className="p-3.5 rounded-xl bg-indigo-50/60 border border-indigo-100">
-                <div className="text-gray-500">Catalog Memory Cache</div>
+                <div className="text-gray-500">โหมดดึงข้อมูล &amp; แคช</div>
                 <div className="font-bold text-indigo-800 mt-0.5">
-                  Hit {systemStatus?.azureFreePlan?.catalogCache?.hits ?? 0} / Miss {systemStatus?.azureFreePlan?.catalogCache?.misses ?? 0}
+                  อัปเดตเฉพาะ เพิ่ม/ลบ/แก้ไข (Hit {systemStatus?.azureFreePlan?.catalogCache?.hits ?? 0})
                 </div>
               </div>
               <div className="p-3.5 rounded-xl bg-amber-50/60 border border-amber-100">
@@ -1516,6 +1508,9 @@ export default function ManageAccountPage() {
             }
             setUserModal(null)
             loadUsers()
+            if (editedId && editedId === String(user?._id || user?.id)) {
+              refreshUser?.({ force: true })
+            }
             if (isAdmin) {
               loadResetRequests()
               window.dispatchEvent(new Event('scml-reset-requests-updated'))
@@ -1604,7 +1599,9 @@ export default function ManageAccountPage() {
             onClose={() => setShowDeptManager(false)}
             onChanged={(code, action) => {
               loadUsers()
-              loadSystemStatus()
+              if (activeTab === 'system') {
+                loadSystemStatus({ force: true })
+              }
               if (action === 'create' && code) {
                 setCreatedDeptEvent({ code, ts: Date.now() })
               }

@@ -452,28 +452,25 @@ export default function DashboardPage() {
   const [defectWarning, setDefectWarning] = useState('')
   const [lastUpdated, setLastUpdated] = useState(null)
   const requestSeqRef = useRef(0)
-  const lastFetchedMsRef = useRef(0)
 
-  const loadDashboard = useCallback(async ({ silent = false } = {}) => {
+  const loadDashboard = useCallback(async ({ silent = false, force = false } = {}) => {
     const seq = ++requestSeqRef.current
-    lastFetchedMsRef.current = Date.now()
     if (silent) setRefreshing(true)
     else setLoading(true)
     setError('')
     setDefectWarning('')
 
     try {
-      const cacheBust = Date.now()
       const [sumResult, defResult] = await Promise.allSettled([
-        api.get('/dashboard/summary', { params: { month, _t: cacheBust } }),
-        api.get('/dashboard/defects', { params: { month, _t: cacheBust } })
+        api.get('/dashboard/summary', { params: { month }, forceRefresh: force }),
+        api.get('/dashboard/defects', { params: { month }, forceRefresh: force })
       ])
 
       if (seq !== requestSeqRef.current) return
 
       if (sumResult.status === 'fulfilled') {
         setData(sumResult.value.data)
-        setLastUpdated(new Date())
+        setLastUpdated(new Date(sumResult.value._cachedAt || Date.now()))
       } else {
         setError(sumResult.reason?.response?.data?.message || 'ไม่สามารถโหลดข้อมูล Dashboard ได้ กรุณาลองใหม่อีกครั้ง')
       }
@@ -495,30 +492,6 @@ export default function DashboardPage() {
     loadDashboard({ silent: false })
   }, [loadDashboard])
 
-  useEffect(() => {
-    const MIN_FOCUS_REFRESH_MS = 60000
-    const PASSIVE_POLL_MS = 300000 // 5 minutes (prevents burning F1 CPU minutes & lets Azure SQL Free auto-pause when idle)
-
-    const handleFocusOrVisible = () => {
-      if (document.visibilityState !== 'visible') return
-      if (Date.now() - lastFetchedMsRef.current < MIN_FOCUS_REFRESH_MS) return
-      loadDashboard({ silent: true })
-    }
-    window.addEventListener('focus', handleFocusOrVisible)
-    document.addEventListener('visibilitychange', handleFocusOrVisible)
-    const timer = setInterval(() => {
-      if (document.visibilityState === 'visible' && (typeof document.hasFocus !== 'function' || document.hasFocus())) {
-        loadDashboard({ silent: true })
-      }
-    }, PASSIVE_POLL_MS)
-
-    return () => {
-      window.removeEventListener('focus', handleFocusOrVisible)
-      document.removeEventListener('visibilitychange', handleFocusOrVisible)
-      clearInterval(timer)
-    }
-  }, [loadDashboard])
-
   if (loading && !data) {
     return (
       <div className="flex flex-col items-center justify-center py-24">
@@ -536,7 +509,7 @@ export default function DashboardPage() {
         <p className="text-xs text-red-600">{error || 'เกิดข้อผิดพลาดในการเชื่อมต่อกับเซิร์ฟเวอร์'}</p>
         <button
           type="button"
-          onClick={() => loadDashboard({ silent: false })}
+          onClick={() => loadDashboard({ silent: false, force: true })}
           className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-blue-600 text-white text-xs font-bold hover:bg-blue-700 transition-colors"
         >
           <RefreshCw className="w-3.5 h-3.5" />
@@ -1206,7 +1179,7 @@ export default function DashboardPage() {
           <span>⚠️ {error || defectWarning}</span>
           <button
             type="button"
-            onClick={() => loadDashboard({ silent: true })}
+            onClick={() => loadDashboard({ silent: true, force: true })}
             className="font-bold underline hover:text-amber-950 whitespace-nowrap"
           >
             รีเฟรชข้อมูล
@@ -1244,7 +1217,7 @@ export default function DashboardPage() {
           />
           <button
             type="button"
-            onClick={() => loadDashboard({ silent: true })}
+            onClick={() => loadDashboard({ silent: true, force: true })}
             disabled={refreshing}
             className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-gray-200 bg-gray-50 hover:bg-gray-100 text-xs font-bold text-gray-700 transition-colors disabled:opacity-60"
             title="รีเฟรชข้อมูล Dashboard"

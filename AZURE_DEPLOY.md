@@ -55,7 +55,7 @@
 3. คลิก **Review + create** → **Create**
 
 > **คำแนะนำเฉพาะสำหรับ Microsoft Azure Free Plan (`App Service F1` + `Azure SQL Serverless Free Offer` + `Blob Free`):**
-> - **App Service F1 (60 CPU นาที/วัน, 165 MB/วัน, 1 GB RAM/Disk):** ระบบเปิด **Gzip Compression**, **แยก Code-Splitting (`React.lazy`)**, แคชไฟล์ Static 30 วัน, แคชข้อมูลตั้งค่าใน RAM 5 นาที และลด Polling เบื้องหลังเป็น 5 นาทีให้อัตโนมัติ
+> - **App Service F1 (60 CPU นาที/วัน, 165 MB/วัน, 1 GB RAM/Disk):** ระบบเปิด **Gzip Compression**, **แยก Code-Splitting (`React.lazy`)**, แคชไฟล์ Static 30 วัน, แคชข้อมูลฝั่งเว็บไม่ให้ยิงซ้ำเมื่อสลับหน้า + อัปเดตเมื่อมี **เพิ่ม/ลบ/แก้ไข/ตรวจเช็ค/กดรีเฟรชเท่านั้น**, และ **ตัดการดึงข้อมูลอัตโนมัติพื้นหลังออกทั้งหมด** (ช่วยให้ Azure SQL เข้าโหมด Auto-Pause ได้เต็มที่)
 > - **ปิด Continuous Health Ping:** บน F1 และ SQL Serverless Free **ไม่ควรเปิด Ping `/api/health` ถี่ๆ ทุกนาที** เพราะจะปลุก SQL จนหมดโควต้า 100,000 vCore-sec/เดือน (หากต้องการเช็กแค่สถานะ App โดยไม่ปลุก SQL ให้เรียก `/api/health?probe=app`)
 > - **Azure SQL Auto-Pause Recovery:** เมื่อไม่มีคนใช้งานเกิน 1 ชั่วโมงแล้วเปิดเว็บใหม่ Backend จะรอปลุก SQL และคืน HTTP `503 (AZURE_SQL_WAKING)` พร้อมหน้าจอแจ้งเตือนให้ Frontend ลองเชื่อมใหม่อัตโนมัติ 15–45 วินาทีโดยไม่ทำให้ App Crash
 
